@@ -1,179 +1,240 @@
 import * as T from 'three'
-import { box, ball, paint, label, slab, block } from './parts'
+import { box, rod, paint, label, slab, block } from './parts'
 import { concrete } from './surface'
 import {
-  hall, arcade, passageCentres, pylonCentres,
+  hall, arcade, arcadeStart, passageCentres, pylonCentres,
   materials as baseMaterials, type Finishes,
   panel, floorPlane, archOutline, onWall, metreUVs, archedWall, archFrame,
-  centralVaultProfile, centralVault, escalators, pylons, servicePlate,
+  centralVault, escalators, servicePlate,
   sideHalls, track, tunnels, poster, platformEndGates,
-  inlay, steel, doorRed, soot, tube, bandGlow,
+  steel, doorRed, bandGlow, darkBronze,
 } from './baku'
 
-// 28 May, Baku Metro (opened 6 November 1967 as 28 Aprel; renamed 1992).
-// Architects: Y. Khachiev and Sh. Kuliev.
-// Key visual traits: Ural "Ufaley" cool grey-blue marble pylons and walls,
-// red-and-black granite carpet-ornament floor, stamped aluminium 8-pointed
-// star ventilation grilles, concealed cornice lighting, and the 1918-1920
-// national independence motif on the end wall.
+// 28 May, Baku Metro (opened 6 November 1967; renovated 2013-2015).
+// Built to match the real station interior:
+// - Warm-white/cream veined marble pylons with vertical panel joints, stepped
+//   cornices, and dark granite plinths;
+// - Continuous backlit geometric triangular/star-lattice ceiling panels down
+//   both the central hall and the side platforms, plus concealed cove strips;
+// - Dark grey polished granite floor with light-grey X-diagonal & square grid
+//   inlays in the central hall and square grid inlays on the platforms;
+// - Wooden slat benches on marble bases in both the central hall and platforms;
+// - Silver louvered ventilation grilles above the platform-side pylon cornices;
+// - Continuous white LED safety strip along each platform edge.
 
-const ufaleyPlinth = paint(0x282b2f,.38,.08)
-const darkGranite = paint(0x1b1c1e,.32,.05)
-const gold = paint(0xc69c46,.34,.88)
-const aluminium = paint(0xbac2ca,.32,.88)
-const darkAlum = paint(0x4b5158,.45,.82)
-const crimson = paint(0x6e191e,.48,.06)
+const darkPlinth = paint(0x232629,.35,.08)
+const lightGranite = paint(0xc6c3bb,.28,.04)
+const woodSlat = paint(0x6e4126,.42,.04)
+const aluminium = paint(0xc2c8ce,.32,.85)
+const seamDark = paint(0x7c7b76,.6,.1)
+const ledEdge = paint(0xf4f8ff,.2,0,6)
 
 function materials28May(): Finishes {
   const base = baseMaterials()
-  const marble = concrete('marble_01',0xdce4ec,.28,.55)
-  const pylonMarble = concrete('marble_01',0xcfd9e3,.28,.55)
-  const trackMarble = concrete('marble_01',0xd6dfe8,.32,.5)
-  const floor = concrete('terrazzo_tiles',0x7a2420,.52,.35)
-  floor.envMapIntensity = .08
-  const sideFloor = concrete('granite_tile_03',0x62666b,.38,.45)
-  const passageFloor = concrete('granite_tile_03',0x7c8085,.38,.45)
-  const edgeStone = concrete('marble_01',0xdbe0e6,.36,.3)
-  const plinthStone = concrete('granite_tile_03',0x282b2f,.3,.35)
-  const vault = paint(0xf2f4f7,.82,0)
-  const ribs = paint(0xdce2e8,.34,.08,.04)
+  const marble = concrete('marble_01',0xf0eee8,.24,.55)
+  const pylonMarble = concrete('marble_01',0xebe9e2,.24,.55)
+  const trackMarble = concrete('marble_01',0xe6e4dd,.28,.5)
+  const floor = concrete('granite_tile_03',0x3d4145,.24,.35)
+  floor.envMapIntensity = .12
+  const sideFloor = concrete('granite_tile_03',0x464a4e,.26,.4)
+  const passageFloor = concrete('granite_tile_03',0x44484c,.26,.4)
+  const edgeStone = concrete('marble_01',0xe0ded8,.32,.3)
+  const plinthStone = concrete('granite_tile_03',0x25282b,.3,.35)
+  const vault = paint(0xf4f4f2,.82,0)
+  const ribs = paint(0xe2e0da,.35,.06,.04)
   return { ...base, marble, pylonMarble, trackMarble, floor, sideFloor, passageFloor, edgeStone, plinthStone, vault, ribs }
 }
 
-// Stamped aluminium ventilation grille with Azerbaijani 8-pointed star motif.
-function starGrille(variant=0) {
-  return label(512,512,c=>{
-    c.fillStyle='#2a2e33'
+// Backlit geometric triangular/starburst lattice panel (matches 28 May's
+// continuous ceiling light band in both central hall and side platforms).
+function ceilingLatticeMat(repeatX=2, repeatY=28) {
+  const mat = label(512,512,c=>{
+    c.fillStyle='#f7f9fc'
     c.fillRect(0,0,512,512)
-    c.strokeStyle='#b8c0c8'
-    c.fillStyle='#9aa3ac'
-    c.lineWidth=10
-    c.strokeRect(16,16,480,480)
-    // Repeating 8-pointed star medallions (səkkizguşəli ulduz).
-    const cells = variant ? 3 : 2
-    const step = 460/cells
-    for (let gx=0;gx<cells;gx++) for (let gy=0;gy<cells;gy++) {
-      const cx = 26 + (gx+.5)*step
-      const cy = 26 + (gy+.5)*step
-      const rOuter = step*.42
-      const rInner = step*.22
-      // Two overlapping squares rotated 45° form an 8-pointed star.
-      c.save()
-      c.translate(cx,cy)
-      for (const rot of [0, Math.PI/4]) {
-        c.save()
-        c.rotate(rot)
-        c.strokeStyle='#c8d0d8'
-        c.lineWidth=7
-        const s = rOuter*1.25
-        c.strokeRect(-s/2,-s/2,s,s)
-        c.restore()
-      }
-      c.beginPath()
-      for (let i=0;i<16;i++) {
-        const a = i*Math.PI/8
-        const r = i%2===0 ? rOuter : rInner
-        if (i===0) c.moveTo(Math.cos(a)*r,Math.sin(a)*r)
-        else c.lineTo(Math.cos(a)*r,Math.sin(a)*r)
-      }
-      c.closePath()
-      c.strokeStyle='#d6dde4'
-      c.lineWidth=5
-      c.stroke()
-      c.beginPath()
-      c.arc(0,0,rInner*.45,0,Math.PI*2)
-      c.fillStyle='#c4ccd4'
-      c.fill()
-      c.restore()
+    c.strokeStyle='#4c5258'
+    c.lineWidth=18
+    c.strokeRect(0,0,512,512)
+    for (const p of [256]) {
+      c.beginPath(); c.moveTo(p,0); c.lineTo(p,512); c.stroke()
+      c.beginPath(); c.moveTo(0,p); c.lineTo(512,p); c.stroke()
+    }
+    for (const [x0,y0] of [[0,0],[256,0],[0,256],[256,256]]) {
+      c.beginPath(); c.moveTo(x0,y0); c.lineTo(x0+256,y0+256); c.stroke()
+      c.beginPath(); c.moveTo(x0+256,y0); c.lineTo(x0,y0+256); c.stroke()
+    }
+  }, 5.5)
+  const map = mat.map!
+  map.wrapS = map.wrapT = T.RepeatWrapping
+  map.repeat.set(repeatX, repeatY)
+  return mat
+}
+
+// Horizontal silver louvered ventilation grille above the platform-side pylons.
+function louverGrille() {
+  return label(512,256,c=>{
+    c.fillStyle='#2a2e32'
+    c.fillRect(0,0,512,256)
+    c.strokeStyle='#b8bec4'
+    c.lineWidth=8
+    c.strokeRect(6,6,500,244)
+    for (let y=22;y<240;y+=16) {
+      c.fillStyle='#cdd3d9'
+      c.fillRect(14,y,484,7)
+      c.fillStyle='#5c6268'
+      c.fillRect(14,y+7,484,3)
     }
   })
 }
 
-// Azerbaijani national carpet-style red-and-black granite floor.
-function carpetFloor28May(root:T.Group, f:Finishes) {
+// Dark grey polished granite floor with light-grey X-diagonal & square grid.
+function floor28May(root:T.Group, f:Finishes) {
   floorPlane(root,f.floor,-hall.half,hall.half,-hall.hallEnd,hall.hallEnd,0,2.4)
-  const y=.0015, band=.24, edge=hall.half-.72
-  // Outer dark granite & cream marble carpet border.
+  const y=.0015, thin=.075, wide=.18, edge=hall.half-.72
   for (const s of [-1,1]) {
-    box(root,darkGranite,s*edge,y,0,band,.003,2*hall.hallEnd-1.4)
-    box(root,inlay,s*(edge-.2),y,0,.08,.003,2*hall.hallEnd-1.8)
+    box(root,lightGranite,s*edge,y,0,wide,.003,2*hall.hallEnd-1.4)
+    box(root,lightGranite,s*(edge-.28),y,0,thin,.003,2*hall.hallEnd-1.8)
     for (const z of passageCentres) {
-      const w=arcade.passage+.5
-      box(root,darkGranite,s*(edge+.36),y,z-w/2,.72,.003,band)
-      box(root,darkGranite,s*(edge+.36),y,z+w/2,.72,.003,band)
+      const w=arcade.passage+.4
+      box(root,lightGranite,s*(edge+.36),y,z-w/2,.72,.003,wide)
+      box(root,lightGranite,s*(edge+.36),y,z+w/2,.72,.003,wide)
     }
   }
-  // Carpet medallions (göl) centred on each pylon bay.
-  for (const z of pylonCentres) {
-    box(root,darkGranite,0,y,z,2.5,.003,2.5)
-    box(root,f.floor,0,y+.0005,z,2.1,.003,2.1)
-    box(root,inlay,0,y+.001,z,1.5,.003,1.5,0,Math.PI/4,0)
-    box(root,darkGranite,0,y+.0015,z,.95,.003,.95)
-    box(root,inlay,0,y+.002,z,.45,.003,.45,0,Math.PI/4,0)
+  const bayW = (edge-.32)*2
+  const step = 3.4
+  for (let z=-hall.hallEnd+1.7; z<=hall.hallEnd-1.7; z+=step) {
+    box(root,lightGranite,0,y,z-step/2,bayW,.003,thin)
+    const diagLen = Math.hypot(bayW,step)
+    const ang = Math.atan2(bayW,step)
+    box(root,lightGranite,0,y+.0003,z,thin*.85,.003,diagLen,0,ang,0)
+    box(root,lightGranite,0,y+.0003,z,thin*.85,.003,diagLen,0,-ang,0)
   }
-  for (const z of passageCentres) {
-    box(root,darkGranite,0,y,z,2*edge,.003,.28)
-    box(root,inlay,0,y+.0005,z,2*edge-.3,.003,.08)
-  }
-  for (const s of [-1,1]) box(root,darkGranite,0,y,s*(hall.hallEnd-.75),2*edge+band,.003,band)
+  box(root,lightGranite,0,y+.0005,0,thin,.003,2*hall.hallEnd-2)
 }
 
-function centralWalls28May(root:T.Group, f:Finishes, grilleMat:T.Material) {
+// Wooden slat bench on a white marble plinth base (central hall & platforms).
+function woodBench(root:T.Group, x:number, z:number, dir:number, blockWalk=true) {
+  const bx = x + dir*.34
+  slab(root,paint(0xe8e6df,.28,.1),bx,.2,z,.54,.4,2.1,.02)
+  box(root,darkPlinth,bx,.04,z,.58,.08,2.14)
+  for (let k=-2;k<=2;k++) {
+    slab(root,woodSlat,bx+k*.085,.425,z,.065,.04,2.04,.01)
+  }
+  if (blockWalk) block(bx,z,.62,2.15,.5)
+}
+
+function centralWalls28May(root:T.Group, f:Finishes) {
   const holes = passageCentres.map(z=>[z,arcade.passage,2.25,3.55])
   const z0=-hall.hallEnd, z1=hall.hallEnd
   for (const s of [-1,1]) {
     const facing=-s
     onWall(root,archedWall(z0,z1,hall.spring,holes,1.6),f.pylonMarble,s*hall.half,facing)
-    // Dark granite plinth along the base of the Ufaley marble pylons.
     let from=z0
     for (const z of [...passageCentres,z1+arcade.passage/2]) {
       const to=Math.min(z1,z-arcade.passage/2-.28)
-      if (to>from) box(root,ufaleyPlinth,s*(hall.half-.02),.1,(from+to)/2,.05,.2,to-from)
+      if (to>from) box(root,darkPlinth,s*(hall.half-.02),.09,(from+to)/2,.05,.18,to-from)
       from=z+arcade.passage/2+.28
     }
     for (const z of passageCentres) {
       const frame=onWall(root,archFrame(arcade.passage,2.25,3.55,.28,.06),f.marble,s*(hall.half-.005),facing)
       frame.position.z=z
     }
-    // Pylon faces: framed Ufaley marble panels with stamped aluminium 8-star grilles.
     for (const z of pylonCentres) {
-      const w=2.9, h=1.85, cy=2.15
-      panel(root,f.marble,s*(hall.half-.015),cy,z,w,h,facing<0?-Math.PI/2:Math.PI/2,1.6)
-      // Stamped aluminium grille inset on each pylon.
-      const gMesh=new T.Mesh(new T.PlaneGeometry(1.5,1.5),grilleMat)
-      gMesh.position.set(s*(hall.half-.035),cy,z)
-      gMesh.rotation.y=facing<0?-Math.PI/2:Math.PI/2
-      root.add(gMesh)
-      // Aluminium frame around the grille.
-      for (const e of [-1,1]) {
-        box(root,aluminium,s*(hall.half-.04),cy+e*.78,z,.04,.06,1.62)
-        box(root,aluminium,s*(hall.half-.04),cy,z+e*.78,.04,1.62,.06)
+      for (const dz of [-1.45,0,1.45]) {
+        box(root,seamDark,s*(hall.half-.01),1.75,z+dz,.02,3.1,.02)
       }
-      // Dark granite dado band below.
-      box(root,ufaleyPlinth,s*(hall.half-.02),.55,z,.04,.08,w+.4)
+      box(root,f.marble,s*(hall.half-.05),3.48,z,.1,.14,arcade.pylon+.15)
+      box(root,f.marble,s*(hall.half-.09),3.62,z,.12,.14,arcade.pylon+.25)
+      woodBench(root,s*hall.half,z,facing,true)
     }
   }
 }
 
-// Concealed cornice lighting and geometric coffered luminaires along the vault.
-function luminaires28May(root:T.Group) {
-  // Continuous warm concealed cornice strips along both sides of the central hall.
+// Continuous backlit star-lattice ceiling down the central hall + side platforms.
+function ceiling28May(root:T.Group) {
+  const centralMat = ceilingLatticeMat(2, 32)
+  const centralBand = new T.Mesh(new T.PlaneGeometry(3.1, 2*hall.hallEnd), centralMat)
+  centralBand.rotation.x = Math.PI/2
+  centralBand.position.set(0, hall.crown-.14, 0)
+  root.add(centralBand)
   for (const s of [-1,1]) {
-    box(root,aluminium,s*(hall.half-.08),hall.spring+.06,0,.18,.12,2*hall.hallEnd)
+    box(root,aluminium,s*1.58,hall.crown-.12,0,.08,.12,2*hall.hallEnd)
+    box(root,aluminium,s*(hall.half-.08),hall.spring+.06,0,.16,.12,2*hall.hallEnd)
     box(root,bandGlow,s*(hall.half-.12),hall.spring+.14,0,.08,.04,2*hall.hallEnd-.6)
   }
-  // Monumental geometric ceiling luminaires aligned with every passage bay.
-  for (const z of passageCentres) {
-    const y=hall.crown-.22
-    slab(root,darkAlum,0,y+.08,z,3.4,.12,1.15,.03)
-    slab(root,aluminium,0,y+.02,z,3.2,.08,.95,.02)
-    box(root,tube,0,y-.03,z,2.9,.03,.68)
-    // Flanking star medallions in bronze/gold.
-    for (const s of [-1,1]) {
-      box(root,gold,s*1.25,y-.02,z,.24,.04,.24,0,Math.PI/4,0)
-      box(root,gold,s*1.25,y-.02,z,.24,.04,.24)
+
+  const sideMat = ceilingLatticeMat(1, 38)
+  const sideMidX = (hall.pylon + hall.wall) / 2
+  for (const s of [-1,1]) {
+    const band = new T.Mesh(new T.PlaneGeometry(1.75, 2*hall.platformEnd), sideMat)
+    band.rotation.x = Math.PI/2
+    band.position.set(s*sideMidX, 4.72, 0)
+    root.add(band)
+    box(root,ledEdge,s*(hall.edge-.26),.0025,0,.07,.005,2*hall.platformEnd)
+    for (let z=-hall.platformEnd+2; z<=hall.platformEnd-2; z+=2.4) {
+      box(root,lightGranite,s*((hall.pylon+hall.edge)/2),.0015,z,hall.edge-hall.pylon-.4,.003,.06)
     }
   }
+}
+
+function pylons28May(root:T.Group, f:Finishes) {
+  const depth=hall.pylon-hall.half, mid=(hall.pylon+hall.half)/2
+  const louver = louverGrille()
+  for (const s of [-1,1]) {
+    for (const z of passageCentres) {
+      for (const e of [-1,1]) {
+        const zz=z+e*arcade.passage/2
+        panel(root,f.pylonMarble,s*mid,1.125,zz,depth,2.25,e<0?0:Math.PI,1.6)
+        box(root,darkBronze,s*mid,.06,zz-e*.05,depth-.4,.1,.06)
+      }
+      const arc=archOutline(arcade.passage,2.25,3.55,14).slice(1,-1)
+      const soffit=new T.Mesh(sweepMirror(arc,-depth/2,depth/2),f.pylonMarble)
+      soffit.rotation.y=Math.PI/2
+      soffit.position.set(s*mid,0,z)
+      root.add(soffit)
+      floorPlane(root,f.passageFloor,s>0?hall.half:-hall.pylon,s>0?hall.pylon:-hall.half,z-arcade.passage/2,z+arcade.passage/2,0,2)
+      box(root,lightGranite,s*mid,.0015,z,depth-.4,.003,.14)
+    }
+    for (const z of pylonCentres) block(s*mid,z,depth,arcade.pylon,4)
+    const tail=hall.platformEnd+arcadeStart
+    for (const e of [-1,1]) block(s*mid,e*(hall.platformEnd-tail/2),depth,tail,4)
+
+    const holes=passageCentres.map(z=>[z,arcade.passage,2.25,3.55])
+    onWall(root,archedWall(-hall.platformEnd,hall.platformEnd,hall.sideSpring,holes,1.6),f.pylonMarble,s*hall.pylon,s)
+    for (const z of passageCentres) {
+      const frame=onWall(root,archFrame(arcade.passage,2.25,3.55,.26,.06),f.marble,s*(hall.pylon+.005),s)
+      frame.position.z=z
+    }
+    for (const z of pylonCentres) {
+      woodBench(root,s*hall.pylon,z,s,true)
+      const gr = new T.Mesh(new T.PlaneGeometry(2.6,1.05),louver)
+      gr.position.set(s*(hall.pylon+.03),2.9,z)
+      gr.rotation.y=s>0?Math.PI/2:-Math.PI/2
+      root.add(gr)
+    }
+    box(root,darkPlinth,s*(hall.pylon+.02),.09,0,.04,.18,2*hall.platformEnd)
+  }
+}
+
+function sweepMirror(profile:T.Vector2[], z0:number, z1:number) {
+  const n=profile.length, pos:number[]=[], uv:number[]=[], idx:number[]=[]
+  const len=[0]
+  for (let i=1;i<n;i++) len.push(len[i-1]+profile[i].distanceTo(profile[i-1]))
+  for (const [k,z] of [[0,z0],[1,z1]] as const) {
+    for (let i=0;i<n;i++) {
+      pos.push(profile[i].x,profile[i].y,z)
+      uv.push(len[i]/1.6,k*(z1-z0)/1.6)
+    }
+  }
+  for (let i=0;i<n-1;i++) {
+    const a=i,b=i+1,c=n+i,d=n+i+1
+    idx.push(a,b,d,a,d,c)
+  }
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  g.setIndex(idx)
+  g.computeVertexNormals()
+  return g
 }
 
 function independenceMural() {
@@ -183,19 +244,12 @@ function independenceMural() {
     g.addColorStop(0.5,'#2b3748')
     g.addColorStop(1,'#18202c')
     c.fillStyle=g; c.fillRect(0,0,1024,1024)
-    // Gold double border.
     c.strokeStyle='#c9a24a'; c.lineWidth=16
     c.strokeRect(36,36,952,952)
     c.lineWidth=6
     c.strokeRect(60,60,904,904)
-    // Subtle geometric 8-pointed star watermark.
     c.save()
     c.translate(512,440)
-    c.strokeStyle='rgba(201,162,74,0.22)'; c.lineWidth=8
-    for (let i=0;i<2;i++) {
-      c.save(); c.rotate(i*Math.PI/4); c.strokeRect(-220,-220,440,440); c.restore()
-    }
-    // Crescent & 8-pointed star.
     c.fillStyle='#e5c16c'
     c.beginPath(); c.arc(-20,0,130,0,Math.PI*2); c.fill()
     c.fillStyle='#243040'
@@ -210,7 +264,6 @@ function independenceMural() {
     }
     c.closePath(); c.fill(); c.restore()
     c.restore()
-    // Inscription.
     c.fillStyle='#f3dfb0'; c.textAlign='center'; c.textBaseline='middle'
     c.font='700 108px Georgia, serif'; c.fillText('28 MAY',512,720)
     c.fillStyle='#c9a24a'; c.font='600 54px Georgia, serif'; c.fillText('1918 — 1920',512,820)
@@ -221,7 +274,10 @@ function independenceMural() {
 function hallEnds28May(root:T.Group, f:Finishes) {
   const outline = (holes:T.Vector2[][]=[])=>{
     const pts=[new T.Vector2(-hall.half,0),new T.Vector2(hall.half,0)]
-    for (const p of centralVaultProfile(36)) pts.push(p)
+    for (const p of Array.from({length:37},(_,i)=>{
+      const a=Math.PI*i/36
+      return new T.Vector2(hall.half*Math.cos(a),hall.spring+(hall.crown-hall.spring)*Math.sin(a))
+    })) pts.push(p)
     const s=new T.Shape(pts)
     s.holes=holes.map(h=>new T.Path(h))
     return metreUVs(new T.ShapeGeometry(s,4),1.4)
@@ -232,7 +288,7 @@ function hallEnds28May(root:T.Group, f:Finishes) {
   const panelMesh = new T.Mesh(new T.PlaneGeometry(3.2,4.2),independenceMural())
   panelMesh.position.set(0,2.7,-hall.hallEnd+.02)
   root.add(panelMesh)
-  box(root,ufaleyPlinth,0,.25,-hall.hallEnd+.04,3.6,.5,.08)
+  box(root,darkPlinth,0,.25,-hall.hallEnd+.04,3.6,.5,.08)
   for (const x of [-2.05,2.05]) {
     box(root,doorRed,x,1.05,-hall.hallEnd+.03,1,2.1,.05)
     box(root,steel,x+(x<0?.38:-.38),1.05,-hall.hallEnd+.07,.03,.18,.03)
@@ -240,10 +296,8 @@ function hallEnds28May(root:T.Group, f:Finishes) {
     s.position.set(x,1.72,-hall.hallEnd+.06)
     root.add(s)
   }
-  for (let i=0;i<7;i++) ball(root,crimson,-.3+i*.1,.55,-hall.hallEnd+.12,.045,.045,.045)
   block(0,-hall.hallEnd,2*hall.half,.4,2)
 
-  // Escalator portal at +hall.hallEnd.
   const w=6.4, spring=2.6, apex=4.7
   const hole = archOutline(w,spring,apex,16,.001).reverse()
   const portal = new T.Mesh(outline([hole]),f.marble)
@@ -254,25 +308,26 @@ function hallEnds28May(root:T.Group, f:Finishes) {
   frame.position.z=hall.hallEnd-.01
   frame.rotation.y=Math.PI
   root.add(frame)
-  // Transfer / exit sign above the escalator portal.
-  const exitBanner = label(1024,180,c=>{
-    c.fillStyle='#14181e'; c.fillRect(0,0,1024,180)
-    c.fillStyle='#0f7a5c'; c.fillRect(0,0,28,180)
-    c.fillStyle='#c4122f'; c.fillRect(28,0,16,180)
-    c.fillStyle='#f4f6f8'; c.textAlign='left'; c.textBaseline='middle'
-    c.font='700 54px Arial, sans-serif'; c.fillText('ÇIXIŞ · Dəmir Yolu Vağzalı',72,66,920)
-    c.fillStyle='#9dd6be'; c.font='600 38px Arial, sans-serif'; c.fillText('Cəfər Cabbarlı stansiyasına keçid · Transfer',72,130,920)
-  },.9)
-  const banner = new T.Mesh(new T.PlaneGeometry(4.4,.77),exitBanner)
-  banner.position.set(0,5.08,hall.hallEnd-.04)
+
+  const exitBanner = label(1024,220,c=>{
+    c.fillStyle='#f4f8ff'; c.fillRect(0,0,1024,220)
+    c.fillStyle='#0f7a5c'; c.fillRect(0,0,34,220)
+    c.fillStyle='#1d2230'; c.textAlign='left'; c.textBaseline='middle'
+    c.font='700 56px Arial, sans-serif'; c.fillText('ÇIXIŞ · Dəmir Yolu Vağzalı',72,74,920)
+    c.fillStyle='#0f7a5c'; c.font='600 40px Arial, sans-serif'; c.fillText('Cəfər Cabbarlı stansiyasına keçid · Exit',72,152,920)
+  }, 2.4)
+  const banner = new T.Mesh(new T.PlaneGeometry(3.2,.68),exitBanner)
+  banner.position.set(0,3.85,hall.hallEnd-6.5)
   banner.rotation.y=Math.PI
   root.add(banner)
+  for (const dx of [-1.2,1.2]) rod(root,aluminium,dx,4.19,hall.hallEnd-6.5,dx,hall.crown-.2,hall.hallEnd-6.5,.02,6)
+
   escalators(root,f,w)
 }
 
 function nameplate28May() {
   return label(1024,192,c=>{
-    c.fillStyle='#cfd8e2'; c.fillRect(0,0,1024,192)
+    c.fillStyle='#eae8e1'; c.fillRect(0,0,1024,192)
     c.strokeStyle='#2a2f36'; c.lineWidth=10; c.strokeRect(10,10,1004,172)
     c.fillStyle='#1c2128'; c.textAlign='center'; c.textBaseline='middle'
     c.font='700 108px "Times New Roman", Georgia, serif'
@@ -285,12 +340,12 @@ export async function build28May(root:T.Group) {
   const g = new T.Group()
   g.name = '28 May'
   root.add(g)
-  carpetFloor28May(g,f)
-  centralWalls28May(g,f,starGrille(0))
+  floor28May(g,f)
+  centralWalls28May(g,f)
   centralVault(g,f)
-  luminaires28May(g)
+  ceiling28May(g)
   hallEnds28May(g,f)
-  pylons(g,f,starGrille(1))
+  pylons28May(g,f)
   sideHalls(g,f,nameplate28May(),[poster(0),poster(1),poster(2)])
   track(g,f)
   tunnels(g,f)

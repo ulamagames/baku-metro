@@ -118,7 +118,7 @@ export class Soundscape {
   private clips=new Map<string,AudioBuffer>()
   private listener={x:0,z:0,yaw:0}
   private async loadClips(ctx:AudioContext){
-    for(const name of ['depart-28may','depart','arrive','arrive-nizami','next-nizami']){
+    for(const name of ['depart-28may','depart','arrive','arrive-nizami','next-nizami','next-28may','arrive-28may']){
       try{
         const r=await fetch(import.meta.env.BASE_URL+'audio/'+name+'.mp3')
         this.clips.set(name,await ctx.decodeAudioData(await r.arrayBuffer()))
@@ -163,40 +163,7 @@ export class Soundscape {
       this.impact(this.escalator!,420,.012,.4,.08,2)
     }
   }
-  // Synthesised station chime + "Qarabağ şikəstəsi"-inspired approach motif
-  // for 28 May when no recorded voice file is bundled.
-  private playChime28May(arrive:boolean){
-    const ctx=this.ctx
-    if(!ctx||this.muted)return
-    const now=ctx.currentTime
-    // Bayatı-Şiraz / Qarabağ şikəstəsi motif (Hz): D5-F#5-G5-A5-G5-F#5-E5-D5.
-    const notes=arrive?[587.33,739.99,783.99,880,783.99,739.99,659.25,587.33]:[587.33,739.99,880,783.99]
-    const step=arrive?.28:.24
-    notes.forEach((freq,i)=>{
-      const osc=ctx.createOscillator(), g=ctx.createGain()
-      osc.type='sine'
-      osc.frequency.setValueAtTime(freq,now+i*step)
-      const t0=now+i*step
-      g.gain.setValueAtTime(.0001,t0)
-      g.gain.linearRampToValueAtTime(.14,t0+.03)
-      g.gain.exponentialRampToValueAtTime(.0001,t0+step*1.6)
-      osc.connect(g).connect(this.master!)
-      osc.start(t0)
-      osc.stop(t0+step*1.7)
-    })
-    if(this.music2){
-      const end=now+notes.length*step+.5
-      const g=this.music2.gain
-      g.cancelScheduledValues(now)
-      g.setTargetAtTime(musicLevel*.12,now,.25)
-      g.setTargetAtTime(musicLevel,end,.8)
-    }
-  }
   play(name:string,x:number,z:number,offset=0){
-    if(name==='next-28may'||name==='arrive-28may'){
-      this.playChime28May(name==='arrive-28may')
-      return
-    }
     const ctx=this.ctx, buffer=this.clips.get(name)
     if(!ctx||!buffer||this.muted)return
     const {x:lx,z:lz,yaw}=this.listener

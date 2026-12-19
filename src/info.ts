@@ -103,25 +103,25 @@ function spots(captions:string[]):Spot[] {
 const STATION_28MAY:Note = {
   title:'28 May',
   english:'Baku Metro · Red & Green lines · opened 6 November 1967',
-  text:'One of Baku\'s first stations and its busiest interchange, designed by Y. Khachiev and Sh. Kuliev. '+
-    'Its pylons are clad in cool grey-blue Ural "Ufaley" marble, paired with a red-and-black granite floor '+
-    'in Azerbaijani carpet patterns and stamped aluminium eight-pointed star grilles.',
+  text:'One of Baku\'s first stations and its busiest interchange, designed by Y. Khachiev and Sh. Kuliev and '+
+    'renovated in 2013–2015. Bright veined marble pylons, a continuous backlit geometric lattice ceiling, and a '+
+    'dark-grey granite floor with diagonal inlays define the hall.',
 }
 
 function spots28May():Spot[] {
   const list:Spot[]=[]
   for (const s of [-1,1]) list.push({x:s*(hall.half-1.2),z:pylonCentres[4],y:0,radius:2.6,
-    title:'Ufaley mərməri və ulduz şəbəkə',english:'Ufaley marble & eight-pointed star grilles',
-    text:'The massive pylons are clad in Ural Ufaley marble, punctuated by stamped aluminium ventilation grilles '+
-      'featuring the traditional Azerbaijani eight-pointed star (səkkizguşəli ulduz).'})
+    title:'Mərmər pilonlar və oturacaqlar',english:'Marble pylons & wooden benches',
+    text:'Warm-white veined marble pylons with stepped cornices and dark granite plinths alternate with wide arches. '+
+      'Wooden slat benches sit on marble bases along both the central hall and the platforms.'})
   list.push({x:0,z:-hall.hallEnd+3,y:0,radius:4.5,title:'28 May · 1918–1920',
     english:'Azerbaijan Democratic Republic',
     text:'Originally opened in 1967 as "28 April", the station was renamed "28 May" in 1992 to honour the '+
-      'proclamation of the Azerbaijan Democratic Republic on 28 May 1918. The crescent and eight-pointed star '+
-      'close the central hall.'})
-  list.push({x:0,z:passageCentres[4],y:0,radius:2.5,title:'Xalça naxışlı döşəmə',
-    english:'Carpet-ornament granite floor',
-    text:'Red and black granite inlays down the central hall echo traditional Azerbaijani carpet medallions (göl).'})
+      'proclamation of the Azerbaijan Democratic Republic on 28 May 1918.'})
+  list.push({x:0,z:passageCentres[4],y:0,radius:2.5,title:'Tavan və döşəmə şəbəkəsi',
+    english:'Geometric ceiling & granite floor',
+    text:'A continuous backlit triangular lattice runs down both the central vault and the side platforms, '+
+      'mirroring the light-grey diagonal granite grid across the dark-grey floor.'})
   for (const s of [-1,1]) list.push({x:s*(hall.edge-.6),z:s*22,y:0,radius:3,title:'28 MAY',
     english:'The track wall',
     text:'From 28 May you can transfer to Cəfər Cabbarlı station for the Green line branch to Xətai, or ride '+

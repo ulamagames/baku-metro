@@ -32,6 +32,7 @@ const params=new URLSearchParams(location.search)
 // Baku: the 2126 future mode is disabled.
 const startInFuture=false
 const showPerf=params.get('perf')==='1'
+const enableCrowd=params.has('crowd') && Number(params.get('crowd'))>0
 const ui=stationUI(startInFuture)
 
 async function boot() {
@@ -130,7 +131,7 @@ async function boot() {
   ui.progress(86)
   await yieldPage()
   const train=await passingTrain(scene,probes)
-  const people=await crowd(scene,probes,camera)
+  const people=enableCrowd?await crowd(scene,probes,camera):()=>{}
   const clocks=intervalClocks(scene)
   const notes=visitorNotes(KHAMSA)
   const steps=movingSteps(scene,probes)
