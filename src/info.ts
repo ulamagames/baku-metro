@@ -1,0 +1,137 @@
+import * as T from 'three'
+import { hall, passageCentres, pylonCentres, vestibule } from './baku'
+
+// Short English notes for visitors, shown as a card when you walk up to
+// something worth explaining. Titles keep their Azerbaijani names.
+type Note = { title:string, english:string, text:string }
+type Spot = Note & { x:number, z:number, y:number, radius:number }
+
+const STATION:Note = {
+  title:'Nizami Gəncəvi',
+  english:'Baku Metro · Green line · opened 31 December 1976',
+  text:'A deep-level pylon station with three vaults, designed by the architect Mikayil Useynov. '+
+    'Its eighteen smalt mosaics by Mikayil Abdullayev illustrate the Khamsa, the "Five Poems" of the '+
+    '12th-century poet Nizami Ganjavi. The station was restored in 2017. Walk up to the mosaics, the '+
+    'portrait and the escalators to learn more.',
+}
+
+// The Khamsa panels, keyed by their Azerbaijani captions.
+const KHAMSA_NOTES:Record<string,[string,string]> = {
+  'Leylinin qəbri üstündə':['At Leyli\'s Grave',
+    'From Leyli and Majnun (1188). Kept apart from his beloved, Qays — "Majnun", the one possessed by love — '+
+    'wanders the desert among wild animals. When Leyli dies he comes to her grave and dies there of grief, '+
+    'the animals still guarding him.'],
+  'Daranın ölümü':['The Death of Darius',
+    'From the Iskandar-nameh. Alexander the Great defeats the Persian king Darius, finds him mortally wounded '+
+    'by his own men, and mourns him with the dying king\'s head in his lap.'],
+  'Leyli və Məcnun':['Leyli and Majnun',
+    'Qays and Leyli fall in love as schoolchildren. Forbidden to marry, Qays loses himself in love and becomes '+
+    'Majnun. In 1908 Üzeyir Hacıbəyov turned Nizami\'s story into "Leyli and Majnun", the first opera of the '+
+    'Muslim East.'],
+  'Nüşabə və İsgəndər':['Nushaba and Iskandar',
+    'Iskandar visits Queen Nushaba of Barda in disguise, pretending to be his own envoy. The wise queen recognises '+
+    'him from a portrait she keeps and receives him with honour — wisdom outweighs power.'],
+  'Məcnun və atası':['Majnun and His Father',
+    'Hoping to cure his son, Majnun\'s father takes him to the Kaaba to pray to be freed from love. Instead Majnun '+
+    'prays that his love for Leyli may only grow.'],
+  'Yeddi alim':['The Seven Sages',
+    'From the Iskandar-nameh. At Iskandar\'s court seven philosophers, among them Aristotle, Plato and Socrates, '+
+    'each explain how the world began.'],
+  'Fərhad və Şirin':['Farhad and Shirin',
+    'From Khosrow and Shirin (1180). The sculptor Farhad falls in love with Princess Shirin and, for her, cuts a '+
+    'channel through solid rock to bring milk down from the mountain pastures.'],
+  'İsgəndər və çoban':['Iskandar and the Shepherd',
+    'One of the moral episodes of the Iskandar-nameh: the world conqueror meets a simple shepherd whose plain '+
+    'wisdom puts a king\'s ambitions in their place.'],
+  'Nəqqaş Mani':['Mani the Painter',
+    'The legendary painter Mani, whose art was said to be so lifelike it could deceive the eye. The panel honours '+
+    'the craft of the artist — fitting for a station made by artists.'],
+  'Xosrov və Şirin':['Khosrow and Shirin',
+    'Riding through the forest, Prince Khosrow comes upon Shirin bathing in a spring and falls in love: the famous '+
+    'opening of Nizami\'s romance of the Persian king and the Armenian princess.'],
+  'Fitnə':['Fitna',
+    'From the Seven Beauties (1197). The slave girl Fitna carries a calf up a staircase every day until it is a '+
+    'full-grown bull, showing the king that anything can be mastered with practice.'],
+  'Sultan Səncər və qarı':['Sultan Sanjar and the Old Woman',
+    'From the Treasury of Mysteries. An old woman stops Sultan Sanjar and boldly reproaches him for the injustice '+
+    'of his officials — Nizami\'s call for rulers to be just.'],
+  'Fərhad Bisütunda':['Farhad on Mount Bisotun',
+    'Farhad carves the mountain of Bisotun for Shirin. Told falsely that she has died, he throws himself from the '+
+    'cliff — one of the great tragic scenes of the poem.'],
+}
+
+function spots(captions:string[]):Spot[] {
+  const list:Spot[]=[]
+  let n=0
+  for (const s of [-1,1]) for (const z of pylonCentres) {
+    const caption=captions[n++]
+    const [english,text]=KHAMSA_NOTES[caption]??['','']
+    list.push({x:s*(hall.half-1.2),z,y:0,radius:2.4,title:caption,english:'Mosaic · '+english,text})
+  }
+  list.push({x:0,z:-hall.hallEnd+3,y:0,radius:4.5,title:'Nizami Gəncəvi',english:'Nizami Ganjavi (c. 1141–1209)',
+    text:'The great poet of Ganja, author of the Khamsa: the Treasury of Mysteries, Khosrow and Shirin, Leyli and '+
+      'Majnun, the Seven Beauties and the Iskandar-nameh. His portrait in pastel smalt closes the central hall; '+
+      'people often leave flowers beneath it.'})
+  list.push({x:0,z:passageCentres[5],y:0,radius:2.2,title:'Çilçıraqlar',english:'The chandeliers',
+    text:'Stylised muqarnas — the honeycomb "stalactite" vaults of Islamic architecture — cast in bronze-coloured '+
+      'aluminium. A band of lit cells hangs above every passage, so the light follows the rhythm of the arches.'})
+  for (const s of [-1,1]) list.push({x:s*(hall.half+hall.pylon)/2,z:passageCentres[3],y:0,radius:1.4,
+    title:'Şəbəkə',english:'Lattice screens',
+    text:'Geometric lattices like these are a classic Azerbaijani craft: in the Palace of the Shaki Khans, şəbəkə '+
+      'windows are assembled from thousands of wooden pieces without glue or nails. Here the pattern is cast in metal.'})
+  for (const s of [-1,1]) list.push({x:s*(hall.edge-.6),z:s*22,y:0,radius:3,title:'NİZAMİ GƏNCƏVİ',
+    english:'The track wall',
+    text:'Bronze letters spell the station\'s full name on the marble. The enamel plates below map the network: '+
+      'red for the Red line, green for the Green line, and the dark plate marks Nizami — you are here.'})
+  for (const s of [-1,1]) list.push({x:s*(hall.edge-.8),z:s*(hall.platformEnd-4),y:0,radius:3.2,
+    title:'Interval saatı',english:'The platform clock',
+    text:'Above each tunnel: the direction of travel, the time in Baku, and how long ago the last train left. '+
+      'Trains here have five cars and open their doors on the platform side only.'})
+  list.push({x:0,z:hall.hallEnd+1.5,y:0,radius:3,title:'Eskalatorlar',english:'Escalators',
+    text:'Deep-level stations like Nizami are reached by long escalators in an inclined shaft. Step onto one of the '+
+      'left escalators to ride up to the vestibule; the right one comes back down. Stand on the right, walk on the left.'})
+  list.push({x:0,z:vestibule.z0+5,y:vestibule.y,radius:4,title:'Bakı Metropoliteni',english:'The Baku Metro',
+    text:'Opened on 6 November 1967. Three lines — Red, Green and Purple — run under the city, and many of the '+
+      'stations, like this one, are decorated with marble, mosaics and motifs of Azerbaijani art.'})
+  list.push({x:0,z:93.5,y:vestibule.y,radius:3.5,title:'Çıxış',english:'Way out',
+    text:'The vestibule opens onto Cəfər Cabbarlı Street in central Baku. To go back down, take the escalator on '+
+      'the right.'})
+  return list
+}
+
+export function visitorNotes(captions:string[]) {
+  const card=document.getElementById('note')!
+  const title=card.querySelector('h2')!
+  const english=card.querySelector('h3')!
+  const text=card.querySelector('p')!
+  const list=spots(captions)
+  let current:Note|null=null
+  let welcome=0
+  const dir=new T.Vector3()
+  function show(note:Note|null){
+    if(note===current)return
+    current=note
+    card.classList.toggle('on',!!note)
+    if(!note)return
+    title.textContent=note.title
+    english.textContent=note.english
+    text.textContent=note.text
+  }
+  return (dt:number,x:number,z:number,y:number,camera:T.Camera)=>{
+    // The station card greets you for the first seconds of the walk.
+    welcome+=dt
+    if(welcome<9){show(STATION);return}
+    camera.getWorldDirection(dir)
+    let best:Spot|null=null,score=Infinity
+    for(const s of list){
+      if(Math.abs(s.y-y)>3)continue
+      const dx=s.x-x,dz=s.z-z,d=Math.hypot(dx,dz)
+      if(d>s.radius)continue
+      // Prefer what you are looking at.
+      const facing=d>.3?(dx*dir.x+dz*dir.z)/(d*Math.hypot(dir.x,dir.z)||1):1
+      const cost=d/s.radius-.4*facing
+      if(cost<score){score=cost;best=s}
+    }
+    show(best)
+  }
+}
