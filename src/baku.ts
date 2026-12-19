@@ -2,7 +2,7 @@ import * as T from 'three'
 import { box, block, rod, ball, paint, label, random, slab } from './parts'
 import { concrete } from './surface'
 import { escalator, lower, upper } from './escalator'
-import { waitingPassenger } from './npc'
+import { portraitPassenger } from './npc'
 
 // Nizami Gəncəvi, Baku Metro (1976): a deep three-vault pylon station with
 // one island platform. Axes match the rest of the scene: x across the hall,
@@ -1266,7 +1266,7 @@ export async function buildBaku(root:T.Group) {
     block((x0+x1)/2,z,Math.abs(x1-x0),.2,1.2)
   }
   // A passenger waiting for the train on the right-hand platform.
-  await waitingPassenger(g,7.9,12,Math.PI/2)
+  await portraitPassenger(g,7.9,12,Math.PI/2)
   sosColumn(g,hall.pylon+.45,-hall.platformEnd+6,Math.PI/2)
   sosColumn(g,-hall.pylon-.45,hall.platformEnd-6,-Math.PI/2)
   for (const s of [-1,1]) for (const z of passageCentres.filter((_,i)=>i%3===1)) cctv(g,s*(hall.pylon+.12),3.2,z+1.8,s)

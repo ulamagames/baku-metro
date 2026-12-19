@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { label, paint, block } from './parts'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 // A passenger waiting on the platform, built after a photo: a broad-
 // shouldered young man (about 1.80 m) in a black Replay T-shirt with a
@@ -134,4 +135,21 @@ export async function waitingPassenger(root:T.Group, x:number, z:number, facing:
   h.position.set(0,1.665,.02)
   g.add(h)
   block(x,z,.55,.45,1.9)
+}
+
+// The passenger as a full 3D model (portret.glb, ~1.80 m, feet at y = 0,
+// facing +z), standing on the platform.
+export async function portraitPassenger(root:T.Group, x:number, z:number, facing:number) {
+  const gltf=await new GLTFLoader().loadAsync(import.meta.env.BASE_URL+'mosaics/portret.glb')
+  const g=gltf.scene
+  g.position.set(x,0,z)
+  g.rotation.y=facing
+  g.traverse(o=>{
+    if(o instanceof T.Mesh && !(o.material instanceof T.MeshStandardMaterial)){
+      const m=o.material as T.MeshBasicMaterial
+      o.material=new T.MeshStandardMaterial({color:m.color,map:m.map,roughness:.7})
+    }
+  })
+  root.add(g)
+  block(x,z,.6,.5,1.9)
 }
