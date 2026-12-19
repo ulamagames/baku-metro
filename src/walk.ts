@@ -55,7 +55,15 @@ function constrainAboard(p:T.Vector2,i:number){
   // Seats and screens line both walls between the doors: walk only in the
   // aisle there; the full width is free in the door vestibules, and through
   // the platform-side doors when they are open.
-  const vestibule=s.doors.some(z=>Math.abs(p.y-z)<.62)
+  const nearest=s.doors.reduce((a,z)=>Math.abs(p.y-z)<Math.abs(p.y-a)?z:a,s.doors[0]??p.y)
+  let vestibule=Math.abs(p.y-nearest)<.62
+  // Walking out of a door vestibule towards the seats: hold at the edge of
+  // the vestibule and ease you sideways into the aisle instead of stopping.
+  if(!vestibule && Math.abs(p.x-s.x)>.5 && Math.abs(p.y-nearest)<1.2){
+    p.y=nearest+Math.sign(p.y-nearest)*.62
+    p.x+=(s.x+Math.sign(p.x-s.x)*.48-p.x)*.35
+    vestibule=true
+  }
   const atDoor=s.open>.85 && s.doors.some(z=>Math.abs(p.y-z)<doorHalf)
   const room=vestibule?carHalf-.25:.5
   const toPlatform=-Math.sign(s.x)
