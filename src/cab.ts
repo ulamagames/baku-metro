@@ -287,8 +287,8 @@ export function createCabRig(scene: T.Scene): CabRig {
   const shellTop = new T.MeshBasicMaterial({ color: 0xadb3b9 })    // subtle highlight top surface
   const shellDark = new T.MeshBasicMaterial({ color: 0x4b5259 })   // recessed shadow apron
   const fasciaMat = new T.MeshBasicMaterial({ color: 0x1b2025 })   // matte charcoal control face
-  const cabWall = new T.MeshBasicMaterial({ color: 0x8d949a })     // cab interior, in the dim cab light
-  const cabCeil = new T.MeshBasicMaterial({ color: 0x7c8389 })
+  const cabWall = new T.MeshBasicMaterial({ color: 0x787f85 })     // cab interior, in the dim cab light
+  const cabCeil = new T.MeshBasicMaterial({ color: 0x6b7278 })
   const rubber = new T.MeshBasicMaterial({ color: 0x16191c })
   const chrome = new T.MeshBasicMaterial({ color: 0xaab2ba })
   const blackGrip = new T.MeshBasicMaterial({ color: 0x0f1215 })
@@ -307,13 +307,52 @@ export function createCabRig(scene: T.Scene): CabRig {
   modG.add(glass)
   addBox(modG, rubber, 0, 2.35, -1.31, 2.36, 0.14, 0.08)
   addBox(modG, rubber, 0, 1.27, -1.31, 2.36, 0.06, 0.08)
-  const sideGlass = new T.MeshBasicMaterial({ color: 0x0a0e12 })
+  const sideGlass = new T.MeshBasicMaterial({ color: 0x0b1016, transparent: true, opacity: 0.18, depthWrite: false })
+  const seam = new T.MeshBasicMaterial({ color: 0x6f767c })
   for (const s of [-1, 1]) {
     addBox(modG, rubber, s * 1.10, 1.80, -1.31, 0.16, 1.16, 0.08)
-    addBox(modG, cabWall, s * 1.28, 1.40, -0.40, 0.10, 2.80, 1.90)
-    // Side window with its rubber frame.
-    addBox(modG, rubber, s * 1.225, 1.85, -0.85, 0.02, 0.62, 0.62)
-    addBox(modG, sideGlass, s * 1.222, 1.85, -0.85, 0.02, 0.56, 0.56)
+    // Side wall built round a real window opening (1.55-2.15 m, z -1.15..-0.55),
+    // so the tunnel shows through it.
+    const x = s * 1.28
+    addBox(modG, cabWall, x, 0.775, -0.40, 0.10, 1.55, 1.90)
+    addBox(modG, cabWall, x, 2.475, -0.40, 0.10, 0.65, 1.90)
+    addBox(modG, cabWall, x, 1.85, -1.25, 0.10, 0.60, 0.20)
+    addBox(modG, cabWall, x, 1.85, 0.075, 0.10, 0.60, 1.25)
+    const pane = new T.Mesh(new T.PlaneGeometry(0.60, 0.60), sideGlass)
+    pane.position.set(s * 1.235, 1.85, -0.85); pane.rotation.y = -s * Math.PI / 2
+    modG.add(pane)
+    // Rubber surround and a rounded-look frame.
+    addBox(modG, rubber, s * 1.228, 2.17, -0.85, 0.03, 0.04, 0.66)
+    addBox(modG, rubber, s * 1.228, 1.53, -0.85, 0.03, 0.04, 0.66)
+    addBox(modG, rubber, s * 1.228, 1.85, -1.17, 0.03, 0.66, 0.04)
+    addBox(modG, rubber, s * 1.228, 1.85, -0.53, 0.03, 0.66, 0.04)
+    // Panel seams and a grab handle below the window.
+    for (const z of [-0.30, 0.30]) addBox(modG, seam, s * 1.228, 1.30, z, 0.005, 2.3, 0.008)
+    addBox(modG, seam, s * 1.228, 1.15, -0.40, 0.005, 0.008, 1.88)
+    addCyl(modG, chrome, 0.014, 0.014, 0.40, 10, s * 1.19, 1.42, -0.85, Math.PI / 2, 0, 0)
+  }
+  // Electrical panel with switch rows on the left wall, as in the photos.
+  const elec = makeFasciaPlate(256, 512, c => {
+    c.fillStyle = '#d9dde0'; c.fillRect(0, 0, 256, 512)
+    c.strokeStyle = '#8f969c'; c.lineWidth = 3; c.strokeRect(4, 4, 248, 504)
+    for (let r = 0; r < 9; r++) for (let k = 0; k < 4; k++) {
+      c.fillStyle = '#2b3036'; c.fillRect(26 + k * 56, 40 + r * 50, 36, 26)
+      c.fillStyle = r % 3 === 0 && k === 1 ? '#e63946' : '#f2f4f6'; c.fillRect(38 + k * 56, 44 + r * 50, 12, 18)
+    }
+  })
+  const ep = new T.Mesh(new T.PlaneGeometry(0.34, 0.68), elec)
+  ep.position.set(-1.225, 1.05, -0.05); ep.rotation.y = Math.PI / 2
+  modG.add(ep)
+  // Ceiling: ventilation grilles either side of the light panel.
+  const grille = makeFasciaPlate(256, 128, c => {
+    c.fillStyle = '#9aa1a7'; c.fillRect(0, 0, 256, 128)
+    c.fillStyle = '#5f666c'
+    for (let i = 0; i < 16; i++) c.fillRect(10 + i * 15, 12, 8, 104)
+  })
+  for (const x of [-0.75, 0.75]) {
+    const g = new T.Mesh(new T.PlaneGeometry(0.5, 0.25), grille)
+    g.position.set(x, 2.468, -0.55); g.rotation.x = Math.PI / 2
+    modG.add(g)
   }
   addBox(modG, cabCeil, 0, 2.52, -0.40, 2.60, 0.10, 1.90)
   addBox(modG, new T.MeshBasicMaterial({ color: 0xe9eef2 }), 0, 2.465, -0.20, 0.50, 0.01, 0.9)
