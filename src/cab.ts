@@ -283,86 +283,108 @@ export function createCabRig(scene: T.Scene): CabRig {
   // ===================== 1. MODERN 81-765 "MOSKVA" CAB =====================
   const modG = new T.Group()
   root.add(modG)
-  const shellGrey = new T.MeshBasicMaterial({ color: 0x7c838a })   // cool sculpted fiberglass
-  const shellTop = new T.MeshBasicMaterial({ color: 0x939aa2 })    // subtle highlight top surface
+  const shellGrey = new T.MeshBasicMaterial({ color: 0x9ba1a7 })   // cool sculpted fiberglass
+  const shellTop = new T.MeshBasicMaterial({ color: 0xadb3b9 })    // subtle highlight top surface
   const shellDark = new T.MeshBasicMaterial({ color: 0x4b5259 })   // recessed shadow apron
   const fasciaMat = new T.MeshBasicMaterial({ color: 0x1b2025 })   // matte charcoal control face
-  const cabWall = new T.MeshBasicMaterial({ color: 0x4c5258 })     // cab interior, in the dim cab light
-  const cabCeil = new T.MeshBasicMaterial({ color: 0x43494f })
+  const cabWall = new T.MeshBasicMaterial({ color: 0x8d949a })     // cab interior, in the dim cab light
+  const cabCeil = new T.MeshBasicMaterial({ color: 0x7c8389 })
   const rubber = new T.MeshBasicMaterial({ color: 0x16191c })
   const chrome = new T.MeshBasicMaterial({ color: 0xaab2ba })
   const blackGrip = new T.MeshBasicMaterial({ color: 0x0f1215 })
 
-  // Cab shell, sized from the driver's eye (1.75 m, 0.3 m behind the
-  // origin): a one-piece windscreen from 1.30 to 2.28 m, side walls, ceiling
-  // and the front wall below the screen.
+  // Laid out after photos of the 81-765 cab: the driver sits right of the
+  // centre line (eye 1.75 m, local x +0.35); the light-grey console wraps
+  // round him from the front-left: a large CCTV monitor angled on the left
+  // wing, the arc-speedometer screen with its button rows in the middle, the
+  // diagnostics screen and two round gauges on the right, a lower deck with
+  // the emergency mushroom, the controller and button plates, and a keypad
+  // telephone low on the left. Light walls, side windows, fire extinguishers.
+  const CX = 0.05
   const glassMat = new T.MeshBasicMaterial({ color: 0x0b1016, transparent: true, opacity: 0.12, depthWrite: false })
   const glass = new T.Mesh(new T.PlaneGeometry(2.04, 0.98), glassMat)
   glass.position.set(0, 1.79, -1.31)
   modG.add(glass)
   addBox(modG, rubber, 0, 2.35, -1.31, 2.36, 0.14, 0.08)
   addBox(modG, rubber, 0, 1.27, -1.31, 2.36, 0.06, 0.08)
+  const sideGlass = new T.MeshBasicMaterial({ color: 0x0a0e12 })
   for (const s of [-1, 1]) {
     addBox(modG, rubber, s * 1.10, 1.80, -1.31, 0.16, 1.16, 0.08)
     addBox(modG, cabWall, s * 1.28, 1.40, -0.40, 0.10, 2.80, 1.90)
+    // Side window with its rubber frame.
+    addBox(modG, rubber, s * 1.225, 1.85, -0.85, 0.02, 0.62, 0.62)
+    addBox(modG, sideGlass, s * 1.222, 1.85, -0.85, 0.02, 0.56, 0.56)
   }
   addBox(modG, cabCeil, 0, 2.52, -0.40, 2.60, 0.10, 1.90)
   addBox(modG, new T.MeshBasicMaterial({ color: 0xe9eef2 }), 0, 2.465, -0.20, 0.50, 0.01, 0.9)
-  addBox(modG, shellDark, 0, 0.62, -1.36, 2.60, 1.24, 0.10)
+  addBox(modG, cabWall, 0, 0.62, -1.36, 2.60, 1.24, 0.10)
+  // Two red fire extinguishers on the right-hand wall.
+  const red = new T.MeshBasicMaterial({ color: 0xc0262b })
+  for (const [z, y] of [[0.05, 1.15], [0.35, 0.95]] as const) {
+    addCyl(modG, red, 0.06, 0.06, 0.40, 14, 1.15, y, z)
+    addCyl(modG, blackGrip, 0.02, 0.03, 0.07, 10, 1.15, y + 0.23, z)
+    addBox(modG, chrome, 1.21, y, z, 0.02, 0.05, 0.12)
+  }
 
-  // Driver's desk: a wide grey console with a light top skin.
+  // Console body: front section across the cab and a wing to the driver's left.
   const mDesk = new T.Group()
-  mDesk.position.set(0, 1.06, -0.95)
+  mDesk.position.set(CX, 1.0, -1.0)
   modG.add(mDesk)
-  addBox(mDesk, shellGrey, 0, 0, 0, 2.36, 0.20, 0.72)
-  addBox(mDesk, shellTop, 0, 0.105, 0.02, 2.34, 0.012, 0.66)
-  addBox(mDesk, shellDark, 0, -0.55, 0.30, 2.30, 0.90, 0.10)
-  addBox(mDesk, rubber, 0, 0.09, 0.36, 2.36, 0.04, 0.03)
+  addBox(mDesk, shellGrey, 0, 0, 0, 1.80, 0.16, 0.62)
+  addBox(mDesk, shellTop, 0, 0.085, 0.02, 1.78, 0.012, 0.58)
+  addBox(mDesk, shellGrey, 0, -0.50, 0.27, 1.76, 0.86, 0.08)
+  addBox(mDesk, rubber, 0, 0.075, 0.31, 1.80, 0.035, 0.03)
 
-  // Instrument binnacle under the windscreen, tilted up towards the driver:
-  // CCTV on the left wing, the speed / ALS screen in the middle, then the
-  // diagnostics screen and the brake-pipe gauges.
-  const binn = new T.Group()
-  binn.position.set(0, 1.26, -1.17)
-  binn.rotation.x = -0.5
-  modG.add(binn)
-  addBox(binn, shellGrey, 0, 0, -0.04, 1.98, 0.26, 0.10)
-  addBox(binn, shellTop, 0, 0.135, -0.04, 2.0, 0.02, 0.12)
-  addBox(binn, fasciaMat, 0, 0, 0.012, 1.90, 0.22, 0.01)
+  // Instrument tier, tilted up towards the driver, in three angled sections.
+  const tier = (x: number, z: number, ry: number) => {
+    const g = new T.Group()
+    g.position.set(CX + x, 1.20, -1.17 + z)
+    g.rotation.order = 'YXZ'
+    g.rotation.set(-0.55, ry, 0)
+    modG.add(g)
+    return g
+  }
+  const wingL = tier(-0.66, 0.16, 0.55)
+  const mid = tier(0.0, 0, 0.12)
+  const wingR = tier(0.62, -0.02, -0.08)
+  for (const [g, w] of [[wingL, 0.46], [mid, 0.76], [wingR, 0.5]] as const) {
+    addBox(g, shellGrey, 0, 0, -0.04, w, 0.30, 0.10)
+    addBox(g, shellTop, 0, 0.155, -0.04, w + 0.02, 0.02, 0.12)
+    addBox(g, fasciaMat, 0, 0, 0.012, w - 0.04, 0.27, 0.01)
+  }
 
   const mCenter = makeCanvas(768, 256)
   const mDiag = makeCanvas(256, 256)
   const mCctv = makeCanvas(256, 192)
   const mMano = makeCanvas(160, 320)
-  const screen = (mat: T.Material, w: number, h: number, x: number, ry = 0) => {
+  const screen = (g: T.Group, mat: T.Material, w: number, h: number, x: number, y = 0) => {
     const m = new T.Mesh(new T.PlaneGeometry(w, h), mat)
-    m.position.set(x, 0, 0.019); m.rotation.y = ry
-    binn.add(m)
-    addBox(binn, rubber, x, 0, 0.015, w + 0.02, h + 0.02, 0.004, 0, ry, 0)
+    m.position.set(x, y, 0.019)
+    g.add(m)
+    addBox(g, rubber, x, y, 0.015, w + 0.02, h + 0.02, 0.004)
   }
-  screen(mCctv.mat, 0.26, 0.17, -0.70, 0.18)
-  screen(mCenter.mat, 0.66, 0.19, -0.10)
-  screen(mDiag.mat, 0.24, 0.17, 0.42)
-  screen(mMano.mat, 0.11, 0.19, 0.68)
+  screen(wingL, mCctv.mat, 0.38, 0.25, 0)
+  screen(mid, mCenter.mat, 0.70, 0.22, 0, 0.01)
+  screen(wingR, mDiag.mat, 0.26, 0.21, -0.08)
+  screen(wingR, mMano.mat, 0.10, 0.22, 0.17)
 
-  // Gooseneck PA microphone beside the centre screen.
-  addCyl(binn, blackGrip, 0.006, 0.006, 0.16, 8, -0.47, 0.06, 0.07, 0.9, 0, 0)
-  addCyl(binn, blackGrip, 0.013, 0.013, 0.03, 10, -0.47, 0.11, 0.14, 0.9, 0, 0)
+  // Gooseneck PA microphone between the left wing and the centre screen.
+  addCyl(mid, blackGrip, 0.006, 0.006, 0.18, 8, -0.40, 0.08, 0.08, 0.9, 0, 0)
+  addCyl(mid, blackGrip, 0.013, 0.013, 0.03, 10, -0.40, 0.13, 0.16, 0.9, 0, 0)
 
-  // Control deck on the desk top, sloping gently towards the driver, with
-  // white-bordered plates: door and emergency buttons left, signals right.
+  // Lower deck on the console top: emergency mushroom and door buttons on
+  // the left, the controller in the middle, the signal buttons on the right.
   const deckPlate = new T.Group()
-  deckPlate.position.set(0, 1.19, -0.86)
-  deckPlate.rotation.x = 0.08
+  deckPlate.position.set(CX, 1.11, -0.88)
+  deckPlate.rotation.x = 0.10
   modG.add(deckPlate)
   const leftPlateMat = makeFasciaPlate(256, 128, c => {
     c.fillStyle = '#1d2227'; c.fillRect(0, 0, 256, 128)
     c.strokeStyle = '#dde3e8'; c.lineWidth = 4; c.strokeRect(6, 6, 244, 116)
-    c.fillStyle = '#e02828'; c.beginPath(); c.arc(72, 46, 15, 0, Math.PI * 2); c.fill()
-    c.fillStyle = '#111'; c.beginPath(); c.arc(146, 46, 14, 0, Math.PI * 2); c.fill()
-    for (const [bx, by] of [[72, 90], [122, 90], [176, 90]]) {
-      c.fillStyle = '#c8d0d6'; c.beginPath(); c.arc(bx, by, 10, 0, Math.PI * 2); c.fill()
+    for (const [bx, by] of [[150, 46], [196, 46], [150, 90], [196, 90]]) {
+      c.fillStyle = '#c8d0d6'; c.beginPath(); c.arc(bx, by, 12, 0, Math.PI * 2); c.fill()
     }
+    c.fillStyle = '#f5b700'; c.fillRect(30, 24, 74, 80)
   })
   const rightPlateMat = makeFasciaPlate(384, 128, c => {
     c.fillStyle = '#1d2227'; c.fillRect(0, 0, 384, 128)
@@ -376,24 +398,40 @@ export function createCabRig(scene: T.Scene): CabRig {
       c.fillStyle = '#d4dce2'; c.beginPath(); c.arc(x, 32, 8, 0, Math.PI * 2); c.fill()
     }
   })
-  const lp = new T.Mesh(new T.PlaneGeometry(0.34, 0.17), leftPlateMat)
-  lp.rotation.x = -Math.PI / 2; lp.position.set(-0.52, 0, 0); deckPlate.add(lp)
-  const rp = new T.Mesh(new T.PlaneGeometry(0.50, 0.17), rightPlateMat)
-  rp.rotation.x = -Math.PI / 2; rp.position.set(0.40, 0, 0); deckPlate.add(rp)
+  const lp = new T.Mesh(new T.PlaneGeometry(0.30, 0.15), leftPlateMat)
+  lp.rotation.x = -Math.PI / 2; lp.position.set(-0.36, 0, 0.06); deckPlate.add(lp)
+  const rp = new T.Mesh(new T.PlaneGeometry(0.46, 0.15), rightPlateMat)
+  rp.rotation.x = -Math.PI / 2; rp.position.set(0.44, 0, 0.02); deckPlate.add(rp)
+  // Red emergency-stop mushroom on the yellow pad.
+  addCyl(deckPlate, red, 0.03, 0.03, 0.03, 16, -0.43, 0.02, 0.06)
+  addCyl(deckPlate, red, 0.045, 0.04, 0.02, 16, -0.43, 0.045, 0.06)
 
-  // Controller: a slotted barrel with a short chrome stem and T-grip, left
-  // of centre under the driver's left hand.
-  addBox(deckPlate, blackGrip, -0.16, 0.008, 0.02, 0.12, 0.02, 0.12)
-  addCyl(deckPlate, blackGrip, 0.05, 0.05, 0.10, 16, -0.16, 0.02, 0.02, 0, 0, Math.PI / 2)
+  // Controller: chrome stem and T-grip in a slotted barrel.
+  addBox(deckPlate, blackGrip, 0, 0.008, 0.03, 0.12, 0.02, 0.14)
+  addCyl(deckPlate, blackGrip, 0.05, 0.05, 0.10, 16, 0, 0.02, 0.03, 0, 0, Math.PI / 2)
   const modLever = new T.Group()
-  modLever.position.set(-0.16, 0.03, 0.02)
+  modLever.position.set(0, 0.03, 0.03)
   deckPlate.add(modLever)
   addCyl(modLever, chrome, 0.008, 0.008, 0.09, 10, 0, 0.045, 0)
   addCyl(modLever, blackGrip, 0.017, 0.015, 0.10, 12, 0, 0.092, 0, 0, 0, Math.PI / 2)
 
-  // Radio handset parked on the left wing of the desk.
-  addBox(deckPlate, blackGrip, -0.92, 0.02, 0.04, 0.17, 0.035, 0.11, 0, 0.25, 0)
-  addBox(deckPlate, rubber, -0.92, 0.042, 0.04, 0.18, 0.016, 0.042, 0, 0.25, 0)
+  // Keypad telephone on a low angled panel at the left.
+  const phone = new T.Group()
+  phone.position.set(CX - 0.78, 0.92, -0.62)
+  phone.rotation.order = 'YXZ'
+  phone.rotation.set(-0.5, 0.6, 0)
+  modG.add(phone)
+  addBox(phone, shellGrey, 0, 0, -0.02, 0.36, 0.26, 0.06)
+  const keypad = makeFasciaPlate(256, 192, c => {
+    c.fillStyle = '#16191c'; c.fillRect(0, 0, 256, 192)
+    c.fillStyle = '#9fb7c4'; c.fillRect(20, 16, 120, 56)
+    c.fillStyle = '#d7dde2'
+    for (let r = 0; r < 4; r++) for (let k = 0; k < 3; k++) c.fillRect(24 + k * 40, 88 + r * 24, 30, 16)
+  })
+  const kp = new T.Mesh(new T.PlaneGeometry(0.22, 0.17), keypad)
+  kp.position.set(-0.05, 0, 0.012)
+  phone.add(kp)
+  addBox(phone, blackGrip, 0.12, 0, 0.03, 0.05, 0.22, 0.05)
 
   // Windscreen wiper, parked along the bottom of the glass.
   const modWiper = new T.Group()

@@ -496,7 +496,8 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
       // Smooth left/right cab lean + glance maneuver (A/← left, D/→ right).
       const leanTarget=clamp((down('KeyA')||down('ArrowLeft'))-(down('KeyD')||down('ArrowRight')),-1,1)
       driver.lean=damp(driver.lean,leanTarget,7.5,dt)
-      const camX=trackX+dir*driver.lean*.14+Math.sin(t*7.2)*.008*sway
+      // The driver sits right of the centre line (cab x +0.35).
+      const camX=trackX-dir*.35+dir*driver.lean*.14+Math.sin(t*7.2)*.008*sway
       const camY=1.75+Math.sin(t*14.5)*.006*sway
       const yawNow=clamp(driver.lookYaw+driver.lean*.22,-.46,.46)
       camera.position.set(camX,camY,cabZ)
