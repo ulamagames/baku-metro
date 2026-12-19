@@ -181,7 +181,12 @@ function cabNotice(){
 // Live line map above the windows, as in Baku's cars: the line with its
 // stations, those already behind the train greyed out, and the station the
 // train is heading for blinking red; at a station it stays lit.
-const GREEN=['Dərnəgül','Azadlıq pr.','Nəsimi','Memar Əcəmi','20 Yanvar','İnşaatçılar','Elmlər Akademiyası','Nizami','28 May','Gənclik','N. Nərimanov','Ulduz','Həzi Aslanov']
+const GREEN=[
+  'Dərnəgül','Azadlıq pr.','Nəsimi','Memar Əcəmi','20 Yanvar',
+  'İnşaatçılar','Elmlər Akademiyası','Nizami','28 May','Gənclik',
+  'N. Nərimanov','Ulduz','Koroğlu','Qara Qarayev','Neftçilər',
+  'Xalqlar dostluğu','Əhmədli','Həzi Aslanov',
+]
 function lineFor(terminus:string, _here:string) {
   return {stops:GREEN,colour:'#1f9a48',dir:terminus==='DƏRNƏGÜL'?-1:1}
 }
@@ -211,7 +216,7 @@ function drawRouteMap(s:ReturnType<typeof makeLiveScreen>, terminus:string, here
     c.beginPath(); c.arc(x,103,isTarget?22:14,0,Math.PI*2); c.fill()
     if(isTarget){c.stroke()}
     c.fillStyle='#fff'; c.beginPath(); c.arc(x,103,isTarget?8:6,0,Math.PI*2); c.fill()
-    txt(c,n,x,i%2?162:46,isTarget?28:24,isTarget?'#c4121b':grey?'#9aa0a8':'#1d2230',isTarget?800:600)
+    txt(c,n,x,i%2?166:42,isTarget?22:19,isTarget?'#c4121b':grey?'#9aa0a8':'#1d2230',isTarget?800:600)
   })
   s.map.needsUpdate=true
 }
@@ -646,6 +651,8 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
       const leads:Record<string,number>={
         nizami:5.5, elmler:11.5, ganclik:13.8, '28may':16.2,
         narimanov:10.2, ulduz:7.2, inshaatchilar:9.1,
+        koroglu:11.2, qaraqarayev:11.9, neftchilar:11.0,
+        xalqlar:12.1, ahmadli:11.2, haziaslanov:23.0,
       }
       const leadArrive=leads[dest]??10
       if(r.u>=r.arrived-leadArrive && r.u<r.arrived && toldHere!==r.cycle){

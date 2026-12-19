@@ -15,6 +15,12 @@ const VOICE=new Set([
   'next-narimanov','arrive-narimanov',
   'next-ulduz','arrive-ulduz',
   'next-inshaatchilar','arrive-inshaatchilar',
+  'next-koroglu','arrive-koroglu',
+  'next-qaraqarayev','arrive-qaraqarayev',
+  'next-neftchilar','arrive-neftchilar',
+  'next-xalqlar','arrive-xalqlar',
+  'next-ahmadli','arrive-ahmadli',
+  'next-haziaslanov','arrive-haziaslanov',
 ])
 const musicLevel=.55
 import { transit } from './transit'
@@ -136,6 +142,12 @@ export class Soundscape {
       'next-narimanov','arrive-narimanov',
       'next-ulduz','arrive-ulduz',
       'next-inshaatchilar','arrive-inshaatchilar',
+      'next-koroglu','arrive-koroglu',
+      'next-qaraqarayev','arrive-qaraqarayev',
+      'next-neftchilar','arrive-neftchilar',
+      'next-xalqlar','arrive-xalqlar',
+      'next-ahmadli','arrive-ahmadli',
+      'next-haziaslanov','arrive-haziaslanov',
     ]){
       try{
         const r=await fetch(import.meta.env.BASE_URL+'audio/'+name+'.mp3')

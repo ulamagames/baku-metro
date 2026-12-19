@@ -6,6 +6,12 @@ export type StationId =
   | 'ganclik'
   | 'narimanov'
   | 'ulduz'
+  | 'koroglu'
+  | 'qaraqarayev'
+  | 'neftchilar'
+  | 'xalqlar'
+  | 'ahmadli'
+  | 'haziaslanov'
 
 export type TrackRoute = {
   terminus: string
@@ -110,8 +116,86 @@ export const STATIONS: Record<StationId, StationMeta> = {
     opened: '5 May 1970',
     shallow: true,
     routes: [
-      { terminus: 'HƏZİ ASLANOV', nextStation: 'ulduz', nextName: 'Ulduz' },
+      { terminus: 'HƏZİ ASLANOV', nextStation: 'koroglu', nextName: 'Koroğlu' },
       { terminus: 'DƏRNƏGÜL', nextStation: 'narimanov', nextName: 'Nəriman Nərimanov' },
+    ],
+  },
+  koroglu: {
+    id: 'koroglu',
+    name: 'Koroğlu',
+    fullName: 'Koroğlu',
+    english: 'Koroglu',
+    line: 'Red & Green lines',
+    opened: '6 November 1972',
+    shallow: true,
+    routes: [
+      { terminus: 'HƏZİ ASLANOV', nextStation: 'qaraqarayev', nextName: 'Qara Qarayev' },
+      { terminus: 'DƏRNƏGÜL', nextStation: 'ulduz', nextName: 'Ulduz' },
+    ],
+  },
+  qaraqarayev: {
+    id: 'qaraqarayev',
+    name: 'Qara Qarayev',
+    fullName: 'Qara Qarayev',
+    english: 'Gara Garayev',
+    line: 'Red & Green lines',
+    opened: '6 November 1972',
+    shallow: true,
+    routes: [
+      { terminus: 'HƏZİ ASLANOV', nextStation: 'neftchilar', nextName: 'Neftçilər' },
+      { terminus: 'DƏRNƏGÜL', nextStation: 'koroglu', nextName: 'Koroğlu' },
+    ],
+  },
+  neftchilar: {
+    id: 'neftchilar',
+    name: 'Neftçilər',
+    fullName: 'Neftçilər',
+    english: 'Neftchilar (Oil Workers)',
+    line: 'Red & Green lines',
+    opened: '6 November 1972',
+    shallow: true,
+    routes: [
+      { terminus: 'HƏZİ ASLANOV', nextStation: 'xalqlar', nextName: 'Xalqlar dostluğu' },
+      { terminus: 'DƏRNƏGÜL', nextStation: 'qaraqarayev', nextName: 'Qara Qarayev' },
+    ],
+  },
+  xalqlar: {
+    id: 'xalqlar',
+    name: 'Xalqlar dostluğu',
+    fullName: 'Xalqlar dostluğu',
+    english: 'Friendship of Peoples',
+    line: 'Red & Green lines',
+    opened: '28 April 1989',
+    shallow: true,
+    routes: [
+      { terminus: 'HƏZİ ASLANOV', nextStation: 'ahmadli', nextName: 'Əhmədli' },
+      { terminus: 'DƏRNƏGÜL', nextStation: 'neftchilar', nextName: 'Neftçilər' },
+    ],
+  },
+  ahmadli: {
+    id: 'ahmadli',
+    name: 'Əhmədli',
+    fullName: 'Əhmədli',
+    english: 'Ahmadli',
+    line: 'Red & Green lines',
+    opened: '28 April 1989',
+    shallow: true,
+    routes: [
+      { terminus: 'HƏZİ ASLANOV', nextStation: 'haziaslanov', nextName: 'Həzi Aslanov' },
+      { terminus: 'DƏRNƏGÜL', nextStation: 'xalqlar', nextName: 'Xalqlar dostluğu' },
+    ],
+  },
+  haziaslanov: {
+    id: 'haziaslanov',
+    name: 'Həzi Aslanov',
+    fullName: 'Həzi Aslanov',
+    english: 'Hazi Aslanov',
+    line: 'Red & Green lines',
+    opened: '10 December 2002',
+    shallow: true,
+    routes: [
+      { terminus: 'HƏZİ ASLANOV', nextStation: 'haziaslanov', nextName: 'Həzi Aslanov' },
+      { terminus: 'DƏRNƏGÜL', nextStation: 'ahmadli', nextName: 'Əhmədli' },
     ],
   },
 }

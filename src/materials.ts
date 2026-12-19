@@ -47,11 +47,13 @@ class RadianceOnlyEnvironmentNode extends EnvironmentNode {
 const lod0=float(0)
 const matRef=(name:string,type:string):any=>materialReference(name,type)
 
-export type AmbientPreset = '28may' | 'elmler' | 'ganclik' | 'narimanov' | 'ulduz' | 'inshaatchilar'
+export type AmbientPreset =
+  | '28may' | 'elmler' | 'ganclik' | 'narimanov' | 'ulduz' | 'inshaatchilar'
+  | 'koroglu' | 'qaraqarayev' | 'neftchilar' | 'xalqlar' | 'ahmadli' | 'haziaslanov'
 
 function proceduralStationLightTSL(preset:AmbientPreset, p:any, n:any, needBack:boolean){
   const ny=n.y.mul(.5).add(.5)
-  const shallow=preset==='ganclik'||preset==='narimanov'||preset==='ulduz'||preset==='inshaatchilar'
+  const shallow=preset!=='28may'&&preset!=='elmler'
   const inShaft=shallow
     ? step(42.5,p.z).mul(step(p.z,58.5)).mul(step(abs(p.x),3.6)).mul(step(-.2,p.y))
     : step(42.5,p.z).mul(step(p.z,97)).mul(step(abs(p.x),8.2)).mul(step(-.2,p.y))
@@ -59,8 +61,26 @@ function proceduralStationLightTSL(preset:AmbientPreset, p:any, n:any, needBack:
   const zMask=smoothstep(51.2,54.5,abs(p.z)).oneMinus()
   const xMask=smoothstep(13.2,13.9,abs(p.x)).oneMinus()
   const inside=max(zMask.mul(xMask),inShaft).toVar()
-  const lo=preset==='28may'?vec3(.21,.215,.225):preset==='elmler'?vec3(.19,.16,.12):preset==='ulduz'?vec3(.21,.22,.235):preset==='narimanov'?vec3(.22,.21,.175):vec3(.22,.21,.195)
-  const hi=preset==='28may'?vec3(.34,.35,.365):preset==='elmler'?vec3(.34,.28,.205):preset==='ulduz'?vec3(.34,.35,.37):preset==='narimanov'?vec3(.34,.33,.28):vec3(.35,.34,.315)
+  const lo=preset==='28may'?vec3(.21,.215,.225)
+    :preset==='elmler'?vec3(.19,.16,.12)
+    :preset==='ulduz'?vec3(.21,.22,.235)
+    :preset==='narimanov'?vec3(.22,.21,.175)
+    :preset==='koroglu'?vec3(.20,.215,.22)
+    :preset==='qaraqarayev'?vec3(.22,.195,.155)
+    :preset==='neftchilar'?vec3(.21,.21,.215)
+    :preset==='xalqlar'?vec3(.22,.205,.175)
+    :preset==='haziaslanov'?vec3(.225,.225,.225)
+    :vec3(.22,.21,.195)
+  const hi=preset==='28may'?vec3(.34,.35,.365)
+    :preset==='elmler'?vec3(.34,.28,.205)
+    :preset==='ulduz'?vec3(.34,.35,.37)
+    :preset==='narimanov'?vec3(.34,.33,.28)
+    :preset==='koroglu'?vec3(.33,.35,.36)
+    :preset==='qaraqarayev'?vec3(.36,.32,.255)
+    :preset==='neftchilar'?vec3(.34,.345,.355)
+    :preset==='xalqlar'?vec3(.36,.335,.29)
+    :preset==='haziaslanov'?vec3(.37,.365,.36)
+    :vec3(.35,.34,.315)
   // Gentle vertical grounding AO near the floor and slight ceiling brightness so
   // white vaults and plaster ceilings don't turn dark grey.
   const ao=mix(.84,1,smoothstep(-.15,1.2,p.y))

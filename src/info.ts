@@ -213,6 +213,79 @@ function spotsInshaatchilar():Spot[] {
   ]
 }
 
+const STATION_KOROGLU:Note = {
+  title:'Koroğlu',
+  english:'Baku Metro · Red & Green lines · opened 6 November 1972',
+  text:'Originally opened as Məşədi Əzizbəyov and thoroughly reconstructed in 2011. Split columns combine '+
+    'veined grey marble lower shafts with sleek black metallic uppers beneath a slatted ceiling with '+
+    'recessed 2×2 square LED panels.',
+}
+
+const STATION_QARAQARAYEV:Note = {
+  title:'Qara Qarayev',
+  english:'Baku Metro · Red & Green lines · opened 6 November 1972',
+  text:'Named after composer Qara Qarayev. Thirty-two pairs of slender luminous marble columns support a '+
+    'ribbed ceiling glowing through traditional Azerbaijani şəbəkə lattice screens above Karelian granite floors.',
+}
+
+const STATION_NEFTCHILAR:Note = {
+  title:'Neftçilər',
+  english:'Baku Metro · Red & Green lines · opened 6 November 1972',
+  text:'A tribute to Caspian oil workers. Silver corrugated metallic columns line the hall between colourful '+
+    'smalt mosaic panels inspired by Arif Ağamalov\'s offshore derrick and sea compositions.',
+}
+
+const STATION_XALQLAR:Note = {
+  title:'Xalqlar dostluğu',
+  english:'Baku Metro · Red & Green lines · opened 28 April 1989',
+  text:'Cylindrical cream-beige marble columns rise into bold flared golden-bronze capitals supporting '+
+    'large circular white ceiling discs. Track walls feature carved botanical floral reliefs.',
+}
+
+const STATION_AHMADLI:Note = {
+  title:'Əhmədli',
+  english:'Baku Metro · Red & Green lines · opened 28 April 1989',
+  text:'Designed by L. Kochubey and L. Avramenko. Rectangular columns clad in white marble and brown granite '+
+    'stand over a grey granite floor inlaid with hexagonal white marble borders.',
+}
+
+const STATION_HAZIASLANOV:Note = {
+  title:'Həzi Aslanov',
+  english:'Baku Metro · Red & Green lines · opened 10 December 2002',
+  text:'The first station opened in independent Azerbaijan, designed by Rasim Əliyev and Akif Abdullayev. '+
+    'Three crystalline stalactite chandeliers hang between granite columns with console-beam capitals.',
+}
+
+function spotsKoroglu():Spot[] {
+  return [{x:4.65,z:0,y:0,radius:3.2,title:'Koroğlu · 2011',english:'Reconstructed interchange hub',
+    text:'Grey marble and black metal columns lead up to the major transport hub on Heydər Əliyev Avenue.'}]
+}
+
+function spotsQaraQarayev():Spot[] {
+  return [{x:0,z:0,y:0,radius:3.5,title:'Şəbəkə tavanı',english:'Şəbəkə luminous ceiling',
+    text:'Traditional Azerbaijani latticework softens the warm ceiling lamps between paired columns.'}]
+}
+
+function spotsNeftchilar():Spot[] {
+  return [{x:0,z:0,y:0,radius:3.5,title:'Neft daşları mozaikası',english:'Oil workers mosaics',
+    text:'Bright smalt mosaics along the track walls celebrate the oilmen of the Caspian Sea.'}]
+}
+
+function spotsXalqlar():Spot[] {
+  return [{x:4.65,z:0,y:0,radius:3.2,title:'Bürünc sütun başlıqları',english:'Bronze capitals & ceiling discs',
+    text:'Golden-bronze capitals support wide circular white discs beneath the coffered hall ceiling.'}]
+}
+
+function spotsAhmadli():Spot[] {
+  return [{x:4.65,z:0,y:0,radius:3.2,title:'Altıbucaqlı döşəmə',english:'Hexagonal floor inlays',
+    text:'White marble border lines intersect in hexagonal motifs between white-and-brown granite columns.'}]
+}
+
+function spotsHaziAslanov():Spot[] {
+  return [{x:0,z:0,y:0,radius:3.8,title:'Büllur çilçıraqlar',english:'Stalactite chandeliers',
+    text:'Three grand glass-lattice chandeliers illuminate the eastern terminus of the line.'}]
+}
+
 export function visitorNotes(captions:string[]) {
   const card=document.getElementById('note')!
   const title=card.querySelector('h2')!
@@ -226,6 +299,12 @@ export function visitorNotes(captions:string[]) {
     ganclik: spotsGanclik(),
     narimanov: spotsNarimanov(),
     ulduz: spotsUlduz(),
+    koroglu: spotsKoroglu(),
+    qaraqarayev: spotsQaraQarayev(),
+    neftchilar: spotsNeftchilar(),
+    xalqlar: spotsXalqlar(),
+    ahmadli: spotsAhmadli(),
+    haziaslanov: spotsHaziAslanov(),
   }
   const greetings = {
     inshaatchilar: STATION_INSHAATCHILAR,
@@ -235,6 +314,12 @@ export function visitorNotes(captions:string[]) {
     ganclik: STATION_GANCLIK,
     narimanov: STATION_NARIMANOV,
     ulduz: STATION_ULDUZ,
+    koroglu: STATION_KOROGLU,
+    qaraqarayev: STATION_QARAQARAYEV,
+    neftchilar: STATION_NEFTCHILAR,
+    xalqlar: STATION_XALQLAR,
+    ahmadli: STATION_AHMADLI,
+    haziaslanov: STATION_HAZIASLANOV,
   }
   let lastStation=stationState.current
   let list=lists[lastStation]

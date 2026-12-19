@@ -18,6 +18,12 @@ import { buildGanclik } from './stationGanclik'
 import { buildNarimanov } from './stationNarimanov'
 import { buildUlduz } from './stationUlduz'
 import { buildInshaatchilar } from './stationInshaatchilar'
+import { buildKoroglu } from './stationKoroglu'
+import { buildQaraQarayev } from './stationQaraQarayev'
+import { buildNeftchilar } from './stationNeftchilar'
+import { buildXalqlar } from './stationXalqlar'
+import { buildAhmadli } from './stationAhmadli'
+import { buildHaziAslanov } from './stationHaziAslanov'
 import { clearStationObstacles } from './parts'
 import { stationState, type StationId } from './stations'
 
@@ -32,6 +38,12 @@ export async function buildStationModel(id:StationId=stationState.current) {
   else if(id==='narimanov') await buildNarimanov(raw)
   else if(id==='ulduz') await buildUlduz(raw)
   else if(id==='inshaatchilar') await buildInshaatchilar(raw)
+  else if(id==='koroglu') await buildKoroglu(raw)
+  else if(id==='qaraqarayev') await buildQaraQarayev(raw)
+  else if(id==='neftchilar') await buildNeftchilar(raw)
+  else if(id==='xalqlar') await buildXalqlar(raw)
+  else if(id==='ahmadli') await buildAhmadli(raw)
+  else if(id==='haziaslanov') await buildHaziAslanov(raw)
   else await buildBaku(raw)
   return raw
 }
