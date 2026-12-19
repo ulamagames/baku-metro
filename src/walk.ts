@@ -27,13 +27,20 @@ const isRunKey=(code:string)=>code==='ShiftLeft'||code==='ShiftRight'
 const lane=(x:number)=>escalator.lanes.reduce((a,b)=>Math.abs(b-x)<Math.abs(a-x)?b:a)
 const decks=3.65
 function inShaft(p:T.Vector2){
+  if(stationState.current==='ganclik')return Math.abs(p.x)<3.2 && p.y>42.6
   // The landing and shaft between the end walls, then the vestibule upstairs.
   return Math.abs(p.x)<4.6 && p.y>42.6 && (Math.abs(p.x)<3 || p.y>43.3) || Math.abs(p.x)<8.1 && p.y>85.5
 }
 function onSteps(p:T.Vector2,upstairs:boolean){
+  if(stationState.current==='ganclik')return false
   return p.y>lower && p.y<upper+.25 && Math.abs(p.x)<decks && !(upstairs && p.y>upper)
 }
 function elevation(p:T.Vector2,upstairs:boolean){
+  if(stationState.current==='ganclik'){
+    if(p.y<=44.5)return 0
+    if(p.y>=52.5)return 3.6
+    return 3.6*(p.y-44.5)/8
+  }
   if(!inShaft(p))return 0
   if(onSteps(p,upstairs))return heightAt(p.y)
   return p.y>escalator.top?escalator.rise:0
@@ -85,6 +92,11 @@ function constrain(p:T.Vector2,upstairs=false) {
     return
   }
   if(inShaft(p)){
+    if(stationState.current==='ganclik'){
+      p.x=clamp(p.x,-3+r,3-r)
+      p.y=clamp(p.y,42.6,56.8)
+      return
+    }
     if(p.y<43.3)p.x=clamp(p.x,-3+r,3-r)
     else if(p.y<lower)p.x=clamp(p.x,-4.2+r,4.2-r)
     else if(upstairs && (p.y>upper+.25 || Math.abs(p.x)>decks)){

@@ -1,12 +1,12 @@
 import * as T from 'three'
-import { box, rod, paint, label, slab, block } from './parts'
+import { box, rod, paint, label, block } from './parts'
 import { concrete } from './surface'
 import {
   hall, arcade, arcadeStart, passageCentres, pylonCentres,
   materials as baseMaterials, type Finishes,
   panel, floorPlane, archOutline, onWall, metreUVs, archedWall, archFrame,
   centralVault, escalators, servicePlate,
-  sideHalls, track, tunnels, poster, platformEndGates,
+  sideHalls, track, tunnels, poster, platformEndGates, stationNameplate,
   steel, doorRed, bandGlow, darkBronze,
 } from './baku'
 
@@ -24,7 +24,6 @@ import {
 
 const darkPlinth = paint(0x232629,.35,.08)
 const lightGranite = paint(0xc6c3bb,.28,.04)
-const woodSlat = paint(0x6e4126,.42,.04)
 const aluminium = paint(0xc2c8ce,.32,.85)
 const seamDark = paint(0x7c7b76,.6,.1)
 const ledEdge = paint(0xf4f8ff,.2,0,6)
@@ -111,17 +110,6 @@ function floor28May(root:T.Group, f:Finishes) {
   box(root,lightGranite,0,y+.0005,0,thin,.003,2*hall.hallEnd-2)
 }
 
-// Wooden slat bench on a white marble plinth base (central hall & platforms).
-function woodBench(root:T.Group, x:number, z:number, dir:number, blockWalk=true) {
-  const bx = x + dir*.34
-  slab(root,paint(0xe8e6df,.28,.1),bx,.2,z,.54,.4,2.1,.02)
-  box(root,darkPlinth,bx,.04,z,.58,.08,2.14)
-  for (let k=-2;k<=2;k++) {
-    slab(root,woodSlat,bx+k*.085,.425,z,.065,.04,2.04,.01)
-  }
-  if (blockWalk) block(bx,z,.62,2.15,.5)
-}
-
 function centralWalls28May(root:T.Group, f:Finishes) {
   const holes = passageCentres.map(z=>[z,arcade.passage,2.25,3.55])
   const z0=-hall.hallEnd, z1=hall.hallEnd
@@ -144,7 +132,6 @@ function centralWalls28May(root:T.Group, f:Finishes) {
       }
       box(root,f.marble,s*(hall.half-.05),3.48,z,.1,.14,arcade.pylon+.15)
       box(root,f.marble,s*(hall.half-.09),3.62,z,.12,.14,arcade.pylon+.25)
-      woodBench(root,s*hall.half,z,facing,true)
     }
   }
 }
@@ -205,7 +192,6 @@ function pylons28May(root:T.Group, f:Finishes) {
       frame.position.z=z
     }
     for (const z of pylonCentres) {
-      woodBench(root,s*hall.pylon,z,s,true)
       const gr = new T.Mesh(new T.PlaneGeometry(2.6,1.05),louver)
       gr.position.set(s*(hall.pylon+.03),2.9,z)
       gr.rotation.y=s>0?Math.PI/2:-Math.PI/2
@@ -325,16 +311,6 @@ function hallEnds28May(root:T.Group, f:Finishes) {
   escalators(root,f,w)
 }
 
-function nameplate28May() {
-  return label(1024,192,c=>{
-    c.fillStyle='#eae8e1'; c.fillRect(0,0,1024,192)
-    c.strokeStyle='#2a2f36'; c.lineWidth=10; c.strokeRect(10,10,1004,172)
-    c.fillStyle='#1c2128'; c.textAlign='center'; c.textBaseline='middle'
-    c.font='700 108px "Times New Roman", Georgia, serif'
-    c.fillText('28 MAY',512,102,940)
-  })
-}
-
 export async function build28May(root:T.Group) {
   const f = materials28May()
   const g = new T.Group()
@@ -346,7 +322,7 @@ export async function build28May(root:T.Group) {
   ceiling28May(g)
   hallEnds28May(g,f)
   pylons28May(g,f)
-  sideHalls(g,f,nameplate28May(),[poster(0),poster(1),poster(2)])
+  sideHalls(g,f,stationNameplate('28 MAY'),[poster(0),poster(1),poster(2)])
   track(g,f)
   tunnels(g,f)
   platformEndGates(g)

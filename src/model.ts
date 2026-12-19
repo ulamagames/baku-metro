@@ -11,7 +11,7 @@ import { afterRails } from './afterRails'
 import { damageRoof } from './roofDecay'
 import { reclaim } from './overgrowth'
 import { yieldPage } from './startup'
-import { buildBaku } from './baku'
+import { buildBaku, clearStationLabelCaches } from './baku'
 import { build28May } from './station28May'
 import { buildElmler } from './stationElmler'
 import { buildGanclik } from './stationGanclik'
@@ -20,6 +20,7 @@ import { stationState, type StationId } from './stations'
 
 export async function buildStationModel(id:StationId=stationState.current) {
   clearStationObstacles()
+  clearStationLabelCaches()
   const raw=new T.Group()
   await yieldPage()
   if(id==='28may') await build28May(raw)

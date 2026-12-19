@@ -10,6 +10,7 @@ import { windAt } from './wind'
 const VOICE=new Set(['depart-28may','next-nizami','arrive-nizami','next-28may','arrive-28may'])
 const musicLevel=.55
 import { transit } from './transit'
+import { stationState } from './stations'
 
 // Spatially quiet layers of traffic, overhead air and fluorescent ballast.
 // Sound only starts on user interaction.
@@ -129,11 +130,31 @@ export class Soundscape {
   private gust?:GainNode
   private music2?:GainNode
   private radio(ctx:AudioContext){
-    const tracks=['music-retro','music-sensiz']
+    const tracks=[
+      'music-retro','music-sensiz','music-arshin','music-bahar',
+      'music-benovshe','music-nizami-dance','music-saribulbul',
+      'music-alagozlu','music-sevgilim',
+    ]
     const el=new Audio()
     el.crossOrigin='anonymous'
-    let k=0
-    const next=()=>{el.src=import.meta.env.BASE_URL+'audio/'+tracks[k++%tracks.length]+'.mp3';void el.play().catch(()=>{})}
+    let queue:string[]=[], last=''
+    const refill=()=>{
+      queue=[...tracks]
+      for(let i=queue.length-1;i>0;i--){
+        const j=Math.floor(Math.random()*(i+1))
+        ;[queue[i],queue[j]]=[queue[j],queue[i]]
+      }
+      if(queue[queue.length-1]===last && queue.length>1){
+        ;[queue[0],queue[queue.length-1]]=[queue[queue.length-1],queue[0]]
+      }
+    }
+    const next=()=>{
+      if(!queue.length)refill()
+      const pick=queue.pop()!
+      last=pick
+      el.src=import.meta.env.BASE_URL+'audio/'+pick+'.mp3'
+      void el.play().catch(()=>{})
+    }
     el.addEventListener('ended',next)
     const src=ctx.createMediaElementSource(el)
     const band=ctx.createBiquadFilter()
@@ -151,6 +172,10 @@ export class Soundscape {
   private nextClack=0
   private escalatorSound(x:number,z:number){
     const ctx=this.ctx!
+    if(stationState.current==='ganclik'){
+      this.escalator!.gain.setTargetAtTime(0,ctx.currentTime,.15)
+      return
+    }
     // Distance from the listener to the escalator run (z 45.8..88, |x|<4).
     const dz=Math.max(45.8-z,z-88,0), dx=Math.max(Math.abs(x)-4,0)
     const d=Math.hypot(dx,dz)

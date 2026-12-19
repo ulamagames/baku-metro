@@ -1026,7 +1026,7 @@ export function tunnels(root:T.Group, f:Finishes) {
 
 // ---------------------------------------------------------------- printed signs
 
-function nameplate() {
+export function stationNameplate(title:string) {
   const m = label(2048,200,c=>{
     c.clearRect(0,0,2048,200)
     c.textAlign='center'; c.textBaseline='middle'
@@ -1035,12 +1035,16 @@ function nameplate() {
     g.addColorStop(0,'#f4d48a'); g.addColorStop(.5,'#b98a3e'); g.addColorStop(1,'#e8c474')
     c.fillStyle=g
     c.letterSpacing='18px'
-    c.fillText('NİZAMİ GƏNCƏVİ',1024,108)
+    c.fillText(title,1024,108,1960)
   })
   m.alphaTest=.5
   m.metalness=.7
   m.roughness=.35
   return m
+}
+
+function nameplate() {
+  return stationNameplate('NİZAMİ GƏNCƏVİ')
 }
 
 // Network map mounted on the track wall as separate enamel plates, laid out
@@ -1063,6 +1067,12 @@ function networkPlates():Plate[] {
   return plates
 }
 const plateCache=new Map<string,T.Material>()
+export function clearStationLabelCaches() {
+  plateCache.clear()
+  serviceMaterial=null
+  noEntryMaterial=null
+  staffMaterial=null
+}
 function plateFace(p:Plate) {
   const key=p.color+p.name+(p.kind??'')
   if (plateCache.has(key)) return plateCache.get(key)!

@@ -4,9 +4,9 @@ import { concrete } from './surface'
 import {
   hall, passageCentres, pylonCentres,
   materials as baseMaterials, type Finishes,
-  floorPlane, archOutline, metreUVs, archFrame,
-  escalators, servicePlate,
-  sideHalls, track, tunnels, poster, platformEndGates,
+  floorPlane, archOutline, metreUVs,
+  servicePlate,
+  sideHalls, track, tunnels, poster, platformEndGates, stationNameplate,
   steel, doorRed, tube,
 } from './baku'
 
@@ -110,9 +110,66 @@ function youthMural() {
   })
 }
 
+function stairsGanclik(root:T.Group, f:Finishes) {
+  const z0=hall.hallEnd, z1=z0+1.5, z2=z1+8, z3=z2+4.5, rise=3.6
+  const w=6.4, hw=w/2, ceilH=rise+3.3
+  // Landing at the bottom of the stairs.
+  floorPlane(root,f.passageFloor,-hw,hw,z0,z1,0,2)
+  // 20 clean granite steps with marble risers.
+  const steps=20, dz=(z2-z1)/steps, dy=rise/steps
+  for (let i=0;i<steps;i++) {
+    const sy=(i+.5)*dy, sz=z1+(i+.5)*dz
+    box(root,f.passageFloor,0,sy,sz,w,dy,dz)
+    box(root,darkBorder,0,sy+dy/2+.001,sz-dz/2+.04,w-.2,.004,.05)
+  }
+  // Upper exit landing.
+  floorPlane(root,f.passageFloor,-hw,hw,z2,z3,rise,2)
+  // Full-height side walls (0 to ceilH) — zero gaps anywhere.
+  for (const s of [-1,1]) {
+    box(root,f.marble,s*(hw+.15),ceilH/2,(z0+z3)/2,.3,ceilH,z3-z0)
+    box(root,darkBorder,s*(hw-.01),.09,(z0+z1)/2,.04,.18,z1-z0)
+    box(root,darkBorder,s*(hw-.01),rise+.09,(z2+z3)/2,.04,.18,z3-z2)
+  }
+  // Continuous ceiling + recessed warm light coves.
+  box(root,f.vault,0,ceilH+.1,(z0+z3)/2,w+.6,.2,z3-z0)
+  for (const s of [-1,1]) {
+    box(root,f.ribs,s*1.6,ceilH-.04,(z0+z3)/2,.3,.08,z3-z0-.4)
+  }
+  box(root,tube,0,ceilH-.02,(z1+z3)/2,.55,.04,z3-z1-1.2)
+  // Handrails with vertical support posts anchored to the stairs.
+  for (const x of [-hw+.16,0,hw-.16]) {
+    rod(root,steel,x,.92,z1,x,rise+.92,z2,.028,8)
+    rod(root,steel,x,rise+.92,z2,x,rise+.92,z2+.8,.028,8)
+    for (let k=0;k<=4;k++) {
+      const t=k/4, py=t*rise, pz=z1+t*(z2-z1)
+      rod(root,steel,x,py,pz,x,py+.92,pz,.02,8)
+    }
+    rod(root,steel,x,rise,z2+.8,x,rise+.92,z2+.8,.02,8)
+  }
+  // Upper end wall with glass exit doors & directional sign.
+  box(root,f.marble,0,rise+1.7,z3,w+.6,3.4,.3)
+  for (const dx of [-1.8,-.6,.6,1.8]) {
+    box(root,paint(0x1f2830,.2,.4),dx,rise+1.1,z3-.16,1.05,2.15,.04)
+    box(root,steel,dx+.42,rise+1.05,z3-.2,.03,.28,.03)
+  }
+  const exitSign=label(1024,180,c=>{
+    c.fillStyle='#14181e'; c.fillRect(0,0,1024,180)
+    c.fillStyle='#1e9b4b'; c.fillRect(0,0,28,180)
+    c.fillStyle='#f4f6f8'; c.textAlign='left'; c.textBaseline='middle'
+    c.font='700 54px Arial, sans-serif'; c.fillText('ÇIXIŞ · Tofiq Bəhramov Stadionu',68,66,920)
+    c.fillStyle='#9dd6be'; c.font='600 38px Arial, sans-serif'; c.fillText('Fətəli xan Xoyski pr. · Exit',68,130,920)
+  },1.4)
+  const signMesh=new T.Mesh(new T.PlaneGeometry(3.4,.6),exitSign)
+  signMesh.position.set(0,rise+2.65,z3-.17)
+  signMesh.rotation.y=Math.PI
+  root.add(signMesh)
+}
+
 function hallEndsGanclik(root:T.Group, f:Finishes) {
+  // Only span the central hall (-hall.half..hall.half) so the side platforms
+  // and tracks remain completely open to the tunnel portals at z = ±51!
   const outline = (holes:T.Vector2[][]=[])=>{
-    const pts=[new T.Vector2(-hall.wall,0),new T.Vector2(hall.wall,0),new T.Vector2(hall.wall,5.05),new T.Vector2(-hall.wall,5.05)]
+    const pts=[new T.Vector2(-hall.half,0),new T.Vector2(hall.half,0),new T.Vector2(hall.half,5.05),new T.Vector2(-hall.half,5.05)]
     const s=new T.Shape(pts)
     s.holes=holes.map(h=>new T.Path(h))
     return metreUVs(new T.ShapeGeometry(s,4),1.4)
@@ -120,10 +177,10 @@ function hallEndsGanclik(root:T.Group, f:Finishes) {
   const dead = new T.Mesh(outline(),f.marble)
   dead.position.z=-hall.hallEnd
   root.add(dead)
-  const panelMesh = new T.Mesh(new T.PlaneGeometry(3.4,4.0),youthMural())
+  const panelMesh = new T.Mesh(new T.PlaneGeometry(3.2,4.0),youthMural())
   panelMesh.position.set(0,2.6,-hall.hallEnd+.02)
   root.add(panelMesh)
-  for (const x of [-2.3,2.3]) {
+  for (const x of [-2.05,2.05]) {
     box(root,doorRed,x,1.05,-hall.hallEnd+.03,1,2.1,.05)
     box(root,steel,x+(x<0?.38:-.38),1.05,-hall.hallEnd+.07,.03,.18,.03)
     const s=new T.Mesh(new T.PlaneGeometry(.62,.22),servicePlate())
@@ -132,27 +189,14 @@ function hallEndsGanclik(root:T.Group, f:Finishes) {
   }
   block(0,-hall.hallEnd,2*hall.half,.4,2)
 
-  const w=6.4, spring=2.6, apex=4.7
+  // Shallow exit stairs opening at +hall.hallEnd (no escalators at Gənclik).
+  const w=6.4, spring=3.2, apex=4.5
   const hole = archOutline(w,spring,apex,16,.001).reverse()
   const portal = new T.Mesh(outline([hole]),f.marble)
   portal.position.z=hall.hallEnd
   portal.rotation.y=Math.PI
   root.add(portal)
-  const frame = new T.Mesh(archFrame(w,spring,apex,.34,.08),f.marble)
-  frame.position.z=hall.hallEnd-.01
-  frame.rotation.y=Math.PI
-  root.add(frame)
-  escalators(root,f,w)
-}
-
-function nameplateGanclik() {
-  return label(1024,192,c=>{
-    c.fillStyle='#e6d9c3'; c.fillRect(0,0,1024,192)
-    c.strokeStyle='#6e5332'; c.lineWidth=10; c.strokeRect(10,10,1004,172)
-    c.fillStyle='#4a351c'; c.textAlign='center'; c.textBaseline='middle'
-    c.font='700 108px "Times New Roman", Georgia, serif'
-    c.fillText('GƏNCLİK',512,102,940)
-  })
+  stairsGanclik(root,f)
 }
 
 export async function buildGanclik(root:T.Group) {
@@ -163,7 +207,7 @@ export async function buildGanclik(root:T.Group) {
   floorGanclik(g,f)
   columnsGanclik(g,f)
   hallEndsGanclik(g,f)
-  sideHalls(g,f,nameplateGanclik(),[poster(0),poster(1),poster(2)])
+  sideHalls(g,f,stationNameplate('GƏNCLİK'),[poster(0),poster(1),poster(2)])
   track(g,f)
   tunnels(g,f)
   platformEndGates(g)

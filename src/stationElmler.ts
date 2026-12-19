@@ -6,7 +6,7 @@ import {
   materials as baseMaterials, type Finishes,
   panel, floorPlane, archOutline, onWall, metreUVs, archedWall, archFrame,
   centralVault, escalators, servicePlate,
-  sideHalls, track, tunnels, poster, platformEndGates,
+  sideHalls, track, tunnels, poster, platformEndGates, stationNameplate,
   steel, doorRed, bronze, darkBronze, bulb, cupGlow, inlay,
 } from './baku'
 
@@ -198,16 +198,6 @@ function hallEndsElmler(root:T.Group, f:Finishes) {
   escalators(root,f,w)
 }
 
-function nameplateElmler() {
-  return label(1024,192,c=>{
-    c.fillStyle='#eadbc6'; c.fillRect(0,0,1024,192)
-    c.strokeStyle='#7a5b32'; c.lineWidth=10; c.strokeRect(10,10,1004,172)
-    c.fillStyle='#3d2b18'; c.textAlign='center'; c.textBaseline='middle'
-    c.font='700 76px "Times New Roman", Georgia, serif'
-    c.fillText('ELMLƏR AKADEMİYASI',512,102,940)
-  })
-}
-
 export async function buildElmler(root:T.Group) {
   const f = materialsElmler()
   const g = new T.Group()
@@ -219,7 +209,7 @@ export async function buildElmler(root:T.Group) {
   chandeliersElmler(g)
   hallEndsElmler(g,f)
   pylonsElmler(g,f)
-  sideHalls(g,f,nameplateElmler(),[poster(0),poster(1),poster(2)])
+  sideHalls(g,f,stationNameplate('ELMLƏR AKADEMİYASI'),[poster(0),poster(1),poster(2)])
   track(g,f)
   tunnels(g,f)
   platformEndGates(g)

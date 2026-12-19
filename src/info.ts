@@ -111,9 +111,9 @@ const STATION_28MAY:Note = {
 function spots28May():Spot[] {
   const list:Spot[]=[]
   for (const s of [-1,1]) list.push({x:s*(hall.half-1.2),z:pylonCentres[4],y:0,radius:2.6,
-    title:'Mərmər pilonlar və oturacaqlar',english:'Marble pylons & wooden benches',
-    text:'Warm-white veined marble pylons with stepped cornices and dark granite plinths alternate with wide arches. '+
-      'Wooden slat benches sit on marble bases along both the central hall and the platforms.'})
+    title:'Mərmər pilonlar',english:'Marble pylons & arches',
+    text:'Warm-white veined marble pylons with stepped cornices and dark granite plinths alternate with wide arches '+
+      'to keep the busy interchange spacious.'})
   list.push({x:0,z:-hall.hallEnd+3,y:0,radius:4.5,title:'28 May · 1918–1920',
     english:'Azerbaijan Democratic Republic',
     text:'Originally opened in 1967 as "28 April", the station was renamed "28 May" in 1992 to honour the '+
