@@ -20,7 +20,7 @@ import { shallowEndBlocksAndStairs } from './stationGanclik'
 const CEIL = 5.30
 const COL_X = 4.65
 const darkPlinth = paint(0x1f2226, .28, .12)
-const darkGranite = paint(0x45494e, .26, .18)
+const darkGranite = paint(0x6c7178, .3, .14)
 const whiteStripe = paint(0xebeae4, .28, .04)
 const redAccent = paint(0xb51c22, .32, .25)
 const steel = paint(0xc4cad0, .24, .88)
@@ -31,10 +31,10 @@ const crystalGlow = new T.MeshStandardMaterial({
 function materialsHaziAslanov() {
   const base = baseMaterials()
   const marble = concrete('marble_01', 0xedece6, .24, .52)
-  const pylonMarble = concrete('granite_tile_03', 0x62666b, .24, .38)
+  const pylonMarble = concrete('granite_tile_03', 0x9ea4aa, .3, .35)
   const trackMarble = concrete('marble_01', 0xebeae4, .26, .5)
-  const floor = concrete('granite_tile_03', 0x767a80, .24, .34)
-  floor.envMapIntensity = .18
+  const floor = concrete('granite_tile_03', 0x767a80, .38, .34)
+  floor.envMapIntensity = .05
   const sideFloor = concrete('granite_tile_03', 0x6c7076, .28, .36)
   const passageFloor = concrete('granite_tile_03', 0x787c82, .3, .36)
   const edgeStone = concrete('marble_01', 0xe6e5df, .3, .3)

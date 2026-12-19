@@ -29,8 +29,8 @@ function materialsAhmadli() {
   const marble = concrete('marble_01', 0xedeae3, .26, .5)
   const pylonMarble = concrete('marble_01', 0xf0ede6, .24, .5)
   const trackMarble = concrete('marble_01', 0xd6d9dc, .28, .48)
-  const floor = concrete('granite_tile_03', 0x7a7c80, .28, .35)
-  floor.envMapIntensity = .14
+  const floor = concrete('granite_tile_03', 0x7a7c80, .4, .35)
+  floor.envMapIntensity = .05
   const sideFloor = concrete('granite_tile_03', 0x707276, .3, .38)
   const passageFloor = concrete('granite_tile_03', 0x7c7e82, .32, .38)
   const edgeStone = concrete('marble_01', 0xe6e3dc, .32, .3)

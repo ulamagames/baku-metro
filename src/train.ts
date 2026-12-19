@@ -88,7 +88,11 @@ function drawDoorDisplay(s:ReturnType<typeof makeLiveScreen>, line:string){
   s.shown=line
   const c=s.ctx
   rect(c,'#030504',0,0,1200,120)
-  txt(c,line,600,62,48,'#6cff7a',700,'"DejaVu Sans Mono", monospace')
+  c.fillStyle='#6cff7a'
+  c.textAlign='center'
+  c.textBaseline='middle'
+  c.font='700 46px "DejaVu Sans Mono", monospace'
+  c.fillText(line,600,62,1140)
   for(let j=0;j<1200;j+=5)rect(c,'#0305048a',j,0,1,120)
   for(let j=0;j<120;j+=5)rect(c,'#03050470',0,j,1200,1)
   s.map.needsUpdate=true
@@ -585,9 +589,20 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
     const now=t+offset+skip
     const st=currentStation()
     const r0=st.routes[0], r1=st.routes[1]
-    setRouteA(r0.terminus, r0.nextStation===st.id ? `İstiqamət: ${r0.terminus}` : `Növbəti stansiya: ${r0.nextName}`)
-    setRouteB(r1.terminus, r1.nextStation===st.id ? `İstiqamət: ${r1.terminus}` : `Növbəti stansiya: ${r1.nextName}`)
     const p=phase(now)
+    const q=phase(now+half)
+    // Show the station being approached until the train actually stops there;
+    // display the current station while doors are open, and only advance to the
+    // following station once doors start closing for departure.
+    const doorLineFor=(route:typeof r0, ph:ReturnType<typeof phase>)=>{
+      if(ph.u<ph.arrived)return `Növbəti stansiya: ${st.fullName}`
+      if(ph.u<ph.departs-announce){
+        return route.nextStation===st.id ? `Son stansiya: ${st.fullName}` : `Stansiya: ${st.fullName}`
+      }
+      return route.nextStation===st.id ? `İstiqamət: ${route.terminus}` : `Növbəti stansiya: ${route.nextName}`
+    }
+    setRouteA(r0.terminus,doorLineFor(r0,p))
+    setRouteB(r1.terminus,doorLineFor(r1,q))
     service.railNow=now
     if(p.u>=p.departs)service.lastDeparture=p.startOfCycle+p.departs
     // Route-aware door warning before track 0 pulls out, plus motor pull-away.
@@ -603,17 +618,20 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
       motorA=p.cycle
       window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:'depart-motor',x:-10.75,z:49.5-trainLength/2,inCar:ride.aboard===0}}))
     }
-    // Blink twice a second while moving; steady while standing at a station.
+    // Blink twice a second while moving/closing toward a station; solid red when stopped there.
     const blink=Math.floor(t*2)%2===0
-    const mapState=(ph:ReturnType<typeof phase>)=>ph.u<ph.arrived?{heading:0,lit:blink}:ph.u<ph.departs?{heading:0,lit:true}:{heading:1,lit:blink}
-    const mA=mapState(p)
+    const mapState=(route:typeof r0, ph:ReturnType<typeof phase>)=>{
+      if(ph.u<ph.arrived)return {heading:0,lit:blink}
+      if(ph.u<ph.departs-announce || route.nextStation===st.id)return {heading:0,lit:true}
+      return {heading:1,lit:blink}
+    }
+    const mA=mapState(r0,p)
     setMapA(r0.terminus,st.name,mA.heading,mA.lit)
     const front=timetable(now)
     cars.position.set(-10.75,0,front)
     nose.value=front
     cars.visible=front<1000
     doors(doorOpening(p))
-    const q=phase(now+half)
     if(q.u>=q.departs-announce && q.u<q.departs && announcedBack!==q.cycle){
       announcedBack=q.cycle
       const next=st.routes[1].nextStation
@@ -626,7 +644,7 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
       window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:'depart-motor',x:10.75,z:-49.5+trainLength/2,inCar:ride.aboard===1}}))
     }
     if(q.u>=q.departs)service.lastDepartureBack=now-(q.u-q.departs)
-    const mB=mapState(q)
+    const mB=mapState(r1,q)
     setMapB(r1.terminus,st.name,mB.heading,mB.lit)
     const other=timetable(now+half)
     back.position.set(10.75,0,-other)

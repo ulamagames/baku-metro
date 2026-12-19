@@ -53,7 +53,7 @@ export const STATIONS: Record<StationId, StationMeta> = {
     line: 'Green line',
     opened: '31 December 1985',
     routes: [
-      { terminus: 'HƏZİ ASLANOV', nextStation: 'nizami', nextName: 'Nizami' },
+      { terminus: 'HƏZİ ASLANOV', nextStation: 'nizami', nextName: 'Nizami Gəncəvi' },
       { terminus: 'DƏRNƏGÜL', nextStation: 'inshaatchilar', nextName: 'İnşaatçılar' },
     ],
   },
@@ -78,7 +78,7 @@ export const STATIONS: Record<StationId, StationMeta> = {
     opened: '6 November 1967',
     routes: [
       { terminus: 'HƏZİ ASLANOV', nextStation: 'ganclik', nextName: 'Gənclik' },
-      { terminus: 'DƏRNƏGÜL', nextStation: 'nizami', nextName: 'Nizami' },
+      { terminus: 'DƏRNƏGÜL', nextStation: 'nizami', nextName: 'Nizami Gəncəvi' },
     ],
   },
   ganclik: {

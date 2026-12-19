@@ -20,8 +20,8 @@ import { shallowEndBlocksAndStairs } from './stationGanclik'
 const CEIL = 5.25
 const COL_X = 4.65
 const darkPlinth = paint(0x2d2822, .32, .1)
-const bronzeCap = paint(0xa67e36, .34, .82)
-const bronzeDark = paint(0x70531f, .42, .75)
+const bronzeCap = new T.MeshStandardMaterial({ color: 0xd8a846, emissive: 0x3b2a08, emissiveIntensity: .38, roughness: .36, metalness: .32 })
+const bronzeDark = new T.MeshStandardMaterial({ color: 0xa67a26, emissive: 0x2a1c05, emissiveIntensity: .28, roughness: .42, metalness: .3 })
 const discWhite = paint(0xf4f4f1, .72, 0)
 const ledWarm = new T.MeshStandardMaterial({
   color: 0xfff8e6, emissive: 0xffebb8, emissiveIntensity: 3.4, roughness: .35,
@@ -66,8 +66,8 @@ function materialsXalqlar() {
   const marble = concrete('marble_01', 0xe6e8ea, .26, .5)
   const pylonMarble = concrete('marble_01', 0xe2d4be, .26, .5)
   const trackMarble = concrete('marble_01', 0xd6dce0, .28, .48)
-  const floor = concrete('granite_tile_03', 0x9c8669, .26, .32)
-  floor.envMapIntensity = .16
+  const floor = concrete('granite_tile_03', 0x9c8669, .38, .32)
+  floor.envMapIntensity = .05
   const sideFloor = concrete('granite_tile_03', 0x917c60, .28, .35)
   const passageFloor = concrete('granite_tile_03', 0x988367, .3, .35)
   const edgeStone = concrete('marble_01', 0xe2dcd0, .32, .3)

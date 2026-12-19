@@ -80,8 +80,8 @@ function materialsNeftchilar() {
   const marble = concrete('marble_01', 0xe4e7eb, .24, .5)
   const pylonMarble = concrete('marble_01', 0xd5dce2, .24, .5)
   const trackMarble = concrete('marble_01', 0xdce1e6, .28, .48)
-  const floor = concrete('granite_tile_03', 0x6f6865, .28, .35)
-  floor.envMapIntensity = .14
+  const floor = concrete('granite_tile_03', 0x6f6865, .4, .35)
+  floor.envMapIntensity = .05
   const sideFloor = concrete('granite_tile_03', 0x625d5a, .3, .38)
   const passageFloor = concrete('granite_tile_03', 0x716a66, .32, .38)
   const edgeStone = concrete('marble_01', 0xdadce0, .32, .3)

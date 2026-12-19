@@ -61,7 +61,7 @@ function coolGraniteMat(baseHex: string, rx = 1, ry = 1) {
       c.beginPath(); c.moveTo(0, k); c.lineTo(512, k); c.stroke()
     }
   })
-  m.roughness = .3; m.metalness = .04; m.envMapIntensity = .14
+  m.roughness = .38; m.metalness = .04; m.envMapIntensity = .04
   return tileRepeat(m, rx, ry)
 }
 

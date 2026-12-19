@@ -44,8 +44,8 @@ function materialsKoroglu() {
   const marble = concrete('marble_01', 0xcfd4d8, .24, .48)
   const pylonMarble = concrete('marble_01', 0xa6adb4, .22, .45)
   const trackMarble = concrete('marble_01', 0x62676d, .26, .42)
-  const floor = concrete('granite_tile_03', 0x7b8086, .24, .32)
-  floor.envMapIntensity = .18
+  const floor = concrete('granite_tile_03', 0x7b8086, .38, .32)
+  floor.envMapIntensity = .05
   const sideFloor = concrete('granite_tile_03', 0x70757b, .26, .35)
   const passageFloor = concrete('granite_tile_03', 0x797f85, .28, .35)
   const edgeStone = concrete('marble_01', 0xd8dce0, .3, .3)

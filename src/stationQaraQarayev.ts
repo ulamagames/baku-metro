@@ -52,8 +52,8 @@ function materialsQaraQarayev() {
   const marble = concrete('marble_01', 0xede8dd, .24, .52)
   const pylonMarble = concrete('marble_01', 0xf2eee6, .22, .52)
   const trackMarble = concrete('marble_01', 0xe2cfb2, .26, .48)
-  const floor = concrete('granite_tile_03', 0x5c4642, .28, .35)
-  floor.envMapIntensity = .14
+  const floor = concrete('granite_tile_03', 0x5c4642, .4, .35)
+  floor.envMapIntensity = .05
   const sideFloor = concrete('granite_tile_03', 0x54403c, .3, .38)
   const passageFloor = concrete('granite_tile_03', 0x624d48, .32, .38)
   const edgeStone = concrete('marble_01', 0xe2dbd0, .32, .3)

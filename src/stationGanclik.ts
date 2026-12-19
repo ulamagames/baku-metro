@@ -46,12 +46,12 @@ function materialsGanclik() {
   const marble = concrete('marble_01',0xede4d3,.24,.5)
   const pylonMarble = concrete('marble_01',0xcac6bf,.22,.48)
   const trackMarble = concrete('marble_01',0xe2cfa8,.28,.52)
-  const floor = concrete('granite_tile_03',0x7a3832,.28,.35)
-  floor.envMapIntensity = .12
-  const charcoalFloor = concrete('granite_tile_03',0x383b3f,.26,.35)
-  charcoalFloor.envMapIntensity = .12
-  const redGranite = concrete('granite_tile_03',0x7a3832,.26,.35)
-  redGranite.envMapIntensity = .12
+  const floor = concrete('granite_tile_03',0x7a3832,.38,.35)
+  floor.envMapIntensity = .04
+  const charcoalFloor = concrete('granite_tile_03',0x383b3f,.38,.35)
+  charcoalFloor.envMapIntensity = .04
+  const redGranite = concrete('granite_tile_03',0x7a3832,.36,.35)
+  redGranite.envMapIntensity = .04
   const sideFloor = concrete('granite_tile_03',0xc8bfb0,.3,.36)
   const passageFloor = concrete('granite_tile_03',0xc2b6a0,.32,.38)
   const edgeStone = concrete('marble_01',0xdcd4c6,.34,.3)
@@ -128,17 +128,17 @@ function dentilCorniceMat() {
 // cornice (y = 3.52, r = 0.44) and blooming seamlessly into the white ceiling (y = 5.40, r = 2.65).
 function buildTrumpetGeometry() {
   const pts:T.Vector2[]=[]
-  const h0=3.48, h1=CEIL-.01
-  const r0=.42, r1=2.68
-  const steps=18
+  const h0=3.48, h1=CEIL-.025
+  const r0=.42, r1=2.66
+  const steps=24
   for (let i=0;i<=steps;i++) {
     const t=i/steps
     // Exponential concave flare matching the real Gənclik uplighted vaults.
-    const r = r0 + (r1-r0)*Math.pow(t,2.55)
+    const r = r0 + (r1-r0)*Math.pow(t,2.4)
     const y = h0 + (h1-h0)*t
     pts.push(new T.Vector2(r,y))
   }
-  return new T.LatheGeometry(pts,28)
+  return new T.LatheGeometry(pts,48)
 }
 
 // Renovated Gənclik granite floor pattern matching uploaded_media_1.
