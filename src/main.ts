@@ -22,6 +22,7 @@ import { yieldPage } from './startup'
 import { intervalClocks } from './clock'
 import { visitorNotes } from './info'
 import { movingSteps } from './escalator'
+import { passenger } from './people'
 import { windAt } from './wind'
 import { KHAMSA } from './baku'
 
@@ -103,6 +104,7 @@ async function boot() {
   ui.progress(86)
   await yieldPage()
   const train=await passingTrain(scene,probes)
+  const xaliq=await passenger(scene,probes)
   const clocks=intervalClocks(scene)
   const notes=visitorNotes(KHAMSA)
   const steps=movingSteps(scene,probes)
@@ -171,6 +173,7 @@ async function boot() {
     particles(dustTime)
     const speed=walk.update(dt,elapsed)
     notes(dt,walk.x,walk.z,walk.rise,camera)
+    xaliq(dt,elapsed,{x:walk.x,z:walk.z,y:walk.rise})
     // Feel the wind: the view sways a little as gusts push past.
     // No wind sway while riding inside a train.
     const gust=walk.aboard?0:windAt(walk.x,walk.z)
