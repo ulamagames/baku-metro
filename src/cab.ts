@@ -457,8 +457,11 @@ export function createCabRig(scene: T.Scene): CabRig {
   // One continuous backing and a light-grey visor over the whole tier, so
   // no gaps open between the angled sections.
   addBox(mid, housing, 0, -0.02, -0.10, 2.0, 0.34, 0.05)
-  addBox(mid, shellTop, 0.05, 0.175, -0.02, 1.55, 0.03, 0.22)
-  addBox(wingL, shellTop, 0, 0.175, -0.02, 0.52, 0.03, 0.22)
+  // Visor sitting directly on the housing, with a filler so no gap shows.
+  addBox(mid, housing, 0.05, 0.158, -0.06, 1.55, 0.03, 0.16)
+  addBox(mid, shellTop, 0.05, 0.170, -0.03, 1.55, 0.025, 0.21)
+  addBox(wingL, housing, 0, 0.158, -0.06, 0.50, 0.03, 0.16)
+  addBox(wingL, shellTop, 0, 0.170, -0.03, 0.50, 0.025, 0.21)
   // Speaker grille beside the centre screen.
   const speaker = makeFasciaPlate(64, 64, c => {
     c.fillStyle = '#1a1d21'; c.fillRect(0, 0, 64, 64)
