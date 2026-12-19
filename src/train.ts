@@ -103,7 +103,8 @@ function screens(terminus:string) {
     rect(c,'#0c0d10',0,0,256,88)
     txt(c,'103',128,45,62,'#f2f2f2')
   },1.4)
-  return {destination:destScreen.material,number,display:displayScreen.material,destScreen,displayScreen}
+  const routeScreen=makeLiveScreen(1900,200)
+  return {destination:destScreen.material,number,display:displayScreen.material,destScreen,displayScreen,route:routeScreen.material,routeScreen}
 }
 
 function chassis(g:T.Group) {
@@ -177,8 +178,49 @@ function cabNotice(){
     txt(c,'Staff only · No entry',250,155,26,'#5a5f6b',500)
   })
 }
+// Live line map above the windows, as in Baku's cars: the line with its
+// stations, those already behind the train greyed out, and the station the
+// train is heading for blinking red; at a station it stays lit.
+const GREEN=['Dərnəgül','Azadlıq pr.','Nəsimi','Memar Əcəmi','20 Yanvar','İnşaatçılar','Elmlər Akademiyası','Nizami','28 May','Cəfər Cabbarlı','Xətai']
+const RED=['İçərişəhər','Sahil','28 May','Gənclik','N. Nərimanov','Ulduz','Koroğlu','Qara Qarayev','Neftçilər','Xalqlar dostluğu','Əhmədli','Həzi Aslanov']
+function lineFor(terminus:string, here:string) {
+  if(terminus==='HƏZİ ASLANOV')return {stops:RED,colour:'#d4202a',dir:1}
+  if(GREEN.includes(here))return {stops:GREEN,colour:'#1f9a48',dir:terminus==='XƏTAİ'?1:-1}
+  // Through running from Gənclik towards Dərnəgül.
+  return {stops:[...GREEN.slice(0,GREEN.indexOf('28 May')+1),'Gənclik'],colour:'#1f9a48',dir:-1}
+}
+function drawRouteMap(s:ReturnType<typeof makeLiveScreen>, terminus:string, here:string, heading:number, lit:boolean){
+  const key=[terminus,here,heading,lit].join('|')
+  if(s.shown===key)return
+  s.shown=key
+  const {stops,colour,dir}=lineFor(terminus,here)
+  const c=s.ctx, step=1740/(stops.length-1), x0=80
+  rect(c,'#f4f5f6',0,0,1900,200)
+  const at=stops.indexOf(here), target=Math.max(0,Math.min(stops.length-1,at+heading*dir))
+  const passed=(i:number)=>dir>0?i<at:i>at
+  // Line, grey where the train has already been.
+  stops.forEach((_,i)=>{
+    if(i===0)return
+    rect(c,passed(i)&&passed(i-1)?'#c4c7cc':colour,x0+(i-1)*step,96,step,14)
+  })
+  // Direction arrow towards the terminus.
+  c.fillStyle=colour
+  const ax=dir>0?1860:40
+  c.beginPath(); c.moveTo(ax,103); c.lineTo(ax-dir*24,85); c.lineTo(ax-dir*24,121); c.closePath(); c.fill()
+  stops.forEach((n,i)=>{
+    const x=x0+i*step, isTarget=i===target
+    const grey=passed(i)&&!isTarget
+    c.fillStyle=isTarget?(lit?'#e3141b':'#f4f5f6'):grey?'#c4c7cc':colour
+    if(isTarget){c.strokeStyle='#e3141b';c.lineWidth=5}
+    c.beginPath(); c.arc(x,103,isTarget?22:14,0,Math.PI*2); c.fill()
+    if(isTarget){c.stroke()}
+    c.fillStyle='#fff'; c.beginPath(); c.arc(x,103,isTarget?8:6,0,Math.PI*2); c.fill()
+    txt(c,n,x,i%2?162:46,isTarget?28:24,isTarget?'#c4121b':grey?'#9aa0a8':'#1d2230',isTarget?800:600)
+  })
+  s.map.needsUpdate=true
+}
 let routeMaterial:T.Material|null=null
-function routeMap(){
+export function routeMap(){
   return routeMaterial??=label(1900,200,c=>{
     rect(c,'#f4f5f6',0,0,1900,200)
     const stops=['Dərnəgül','Azadlıq pr.','Nəsimi','Memar Əcəmi','20 Yanvar','İnşaatçılar','Elmlər Akademiyası','Nizami','28 May','Cəfər Cabbarlı','Xətai']
@@ -266,7 +308,7 @@ function carriage(g:T.Group,i:number,art:ReturnType<typeof screens>,doors:Doors,
       box(g,glass,s*(outer-.03),(winBottom+winTop)/2,(z0+z1)/2,.01,winTop-winBottom,z1-z0)
       box(g,rubber,s*(outer-.025),1.71,(z0+z1)/2,.02,.035,z1-z0)
       // Route map of the Green line above the window, inside.
-      if(b-a>2.6)sheet(g,routeMap(),s*(inner-.012),2.08,(a+b)/2,1.9,.2,s>0?-Math.PI/2:Math.PI/2)
+      if(b-a>2.6)liveDisplays.add(sheetAt(s*(inner-.012),2.08,(a+b)/2+g.position.z,1.9,.2,s>0?-Math.PI/2:Math.PI/2,art.route))
       // Darker skirt below and the light line at sill height.
       box(g,deepViolet,s*(outer+.004),.17,(a+b)/2,.004,.34,b-a)
       box(g,lavender,s*(outer+.006),.95,(a+b)/2,.004,.05,b-a)
@@ -514,7 +556,8 @@ async function consist(scene:T.Scene,probes:T.Data3DTexture,terminus:string) {
     drawDestination(art.destScreen,term)
     drawDoorDisplay(art.displayScreen,doorLine)
   }
-  return {cars,doors,setRoute}
+  const setMap=(term:string,here:string,heading:number,lit:boolean)=>drawRouteMap(art.routeScreen,term,here,heading,lit)
+  return {cars,doors,setRoute,setMap}
 }
 
 // Doors open soon after the train stops and close after the warning.
@@ -526,8 +569,8 @@ function doorOpening(p:ReturnType<typeof phase>) {
 // Two trains: towards 28 May and Xətai on the left track, towards
 // Elmlər Akademiyası and Dərnəgül on the right, half a cycle apart.
 export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
-  const {cars,doors,setRoute:setRouteA}=await consist(scene,probes,'XƏTAİ')
-  const {cars:back,doors:backDoors,setRoute:setRouteB}=await consist(scene,probes,'DƏRNƏGÜL')
+  const {cars,doors,setRoute:setRouteA,setMap:setMapA}=await consist(scene,probes,'XƏTAİ')
+  const {cars:back,doors:backDoors,setRoute:setRouteB,setMap:setMapB}=await consist(scene,probes,'DƏRNƏGÜL')
   back.rotation.y=Math.PI
   const half=phase(0).period/2
   // ?rail=seconds shifts the timetable, for screenshots.
@@ -559,6 +602,11 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
       motorA=p.cycle
       window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:'depart-motor',x:-10.75,z:49.5-trainLength/2}}))
     }
+    // Blink twice a second while moving; steady while standing at a station.
+    const blink=Math.floor(t*2)%2===0
+    const mapState=(ph:ReturnType<typeof phase>)=>ph.u<ph.arrived?{heading:0,lit:blink}:ph.u<ph.departs?{heading:0,lit:true}:{heading:1,lit:blink}
+    const mA=mapState(p)
+    setMapA(r0.terminus,st.name,mA.heading,mA.lit)
     const front=timetable(now)
     cars.position.set(-10.75,0,front)
     nose.value=front
@@ -577,6 +625,8 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
       window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:'depart-motor',x:10.75,z:-49.5+trainLength/2}}))
     }
     if(q.u>=q.departs)service.lastDepartureBack=now-(q.u-q.departs)
+    const mB=mapState(q)
+    setMapB(r1.terminus,st.name,mB.heading,mB.lit)
     const other=timetable(now+half)
     back.position.set(10.75,0,-other)
     // Real speeds for motion vectors: zero while standing at the platform.
