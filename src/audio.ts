@@ -86,8 +86,8 @@ export class Soundscape {
     this.wind(4450,.042,.081,145,this.train)
     void this.loadClips(ctx)
     window.addEventListener('metro-cue',e=>{
-      const {name,x,z,offset}=(e as CustomEvent).detail
-      this.play(name,x,z,offset)
+      const {name,x,z,offset,inCar}=(e as CustomEvent).detail
+      this.play(name,x,z,offset,inCar)
     })
     // Escalator machinery: a low motor drone, the hiss of the handrails and
     // the steady clack of steps over the comb plates.
@@ -218,7 +218,7 @@ export class Soundscape {
       osc.stop(t0+step*1.6)
     })
   }
-  play(name:string,x:number,z:number,offset=0){
+  play(name:string,x:number,z:number,offset=0,inCar=false){
     if(name==='chime-next'||name==='chime-arrive'){
       this.playChime(name==='chime-arrive')
       return
@@ -230,9 +230,10 @@ export class Soundscape {
     const source=ctx.createBufferSource()
     source.buffer=buffer
     const gain=ctx.createGain()
-    // The arriving train must stand out over its own rush of wind.
+    // In-car speakers play cleanly at full level from any carriage; platform
+    // announcements drop off quickly with distance so the opposite track stays quiet.
     const isArriveVoice=name.startsWith('arrive-')
-    gain.gain.value=name==='arrive'?14/(1+d/22):isArriveVoice?8.5:VOICE.has(name)?9/(1+d*d/55):7/(1+d/22)
+    gain.gain.value=name==='arrive'?14/(1+d/22):(isArriveVoice||inCar)?8.5:VOICE.has(name)?9/(1+d*d/55):7/(1+d/22)
     const pan=ctx.createStereoPanner()
     pan.pan.value=d>.1?.6*(dx*Math.cos(yaw)-dz*Math.sin(yaw))/d:0
     source.connect(gain).connect(pan).connect(this.master!)

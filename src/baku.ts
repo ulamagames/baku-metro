@@ -909,12 +909,13 @@ export function sideHalls(
   f:Finishes,
   nameMat:T.Material,
   posters:T.Material[],
-  opts:{vault?:'ribbed'|'smooth'|'flat', lamp?:boolean, wallTop?:number}={}
+  opts:{vault?:'ribbed'|'smooth'|'flat', lamp?:boolean, wallTop?:number, here?:string}={}
 ) {
   const L=hall.platformEnd
   const vaultStyle=opts.vault??'ribbed'
   const showLamp=opts.lamp??true
   const wallTop=opts.wallTop??hall.sideSpring
+  const here=opts.here??'Nizami'
   for (const s of [-1,1]) {
     floorPlane(root,f.sideFloor,s>0?hall.pylon:-hall.edge+.5,s>0?hall.edge-.5:-hall.pylon,-L,L,0,2.2)
     floorPlane(root,f.edgeStone,s>0?hall.edge-.5:-hall.edge,s>0?hall.edge:-hall.edge+.5,-L,L,.001,1.2)
@@ -949,7 +950,7 @@ export function sideHalls(
       name.position.set(wallX-s*.02,2.05,z)
       name.rotation.y=-s*Math.PI/2
       root.add(name)
-      networkMap(root,wallX,s,z,1.52)
+      networkMap(root,wallX,s,z,1.52,here)
     }
     for (const [i,z] of [-38,-8,8,38].entries()) {
       const p=posters[(i+(s>0?1:0))%posters.length]
@@ -1092,12 +1093,11 @@ function nameplate() {
 // marked "KEÇİD" down to Bakmil and to Cəfər Cabbarlı / Xətai / Sahil.
 type Plate = { name:string, u:number, v:number, color:string, kind?:'plate'|'arrow'|'transfer' }
 const RED='#d4202a', GREEN='#1f9a48', HERE='#7a1640', BLUE='#1d3f9e'
-function networkPlates():Plate[] {
-  const top=['Həzi Aslanov','Əhmədli','Xalqlar dostluğu','Neftçilər','Qara Qarayev','Koroğlu','Ulduz','Nəriman Nərimanov','Gənclik','28 May']
-  const step=.5, u0=-(top.length*step)/2
-  const plates:Plate[]=top.map((name,i)=>({name,u:u0+i*step,v:0,color:RED}))
-  plates.push({name:'Nizami',u:u0+top.length*step+.04,v:0,color:HERE})
-  for (let i=0;i<top.length;i++) plates.push({name:'',u:u0+i*step+step/2,v:0,color:BLUE,kind:'arrow'})
+function networkPlates(here='Nizami'):Plate[] {
+  const top=['Həzi Aslanov','Əhmədli','Xalqlar dostluğu','Neftçilər','Qara Qarayev','Koroğlu','Ulduz','Nəriman Nərimanov','Gənclik','28 May','Nizami','Elmlər Akademiyası']
+  const step=.48, u0=-((top.length-1)*step)/2
+  const plates:Plate[]=top.map((name,i)=>({name,u:u0+i*step,v:0,color:name===here?HERE:(i>=10?GREEN:RED)}))
+  for (let i=0;i<top.length-1;i++) plates.push({name:'',u:u0+i*step+step/2,v:0,color:BLUE,kind:'arrow'})
   const nar=u0+7*step, may=u0+9*step
   plates.push({name:'Keçid',u:nar,v:-.24,color:BLUE,kind:'transfer'},{name:'Bakmil',u:nar,v:-.48,color:RED})
   plates.push({name:'Keçid',u:may,v:-.24,color:BLUE,kind:'transfer'})
@@ -1147,10 +1147,10 @@ function plateFace(p:Plate) {
   plateCache.set(key,m)
   return m
 }
-function networkMap(root:T.Group, wallX:number, s:number, z:number, y:number) {
+function networkMap(root:T.Group, wallX:number, s:number, z:number, y:number, here='Nizami') {
   // Plates read left to right as seen from the platform.
   const dir=s>0?1:-1
-  for (const p of networkPlates()) {
+  for (const p of networkPlates(here)) {
     const arrow=p.kind==='arrow', transfer=p.kind==='transfer'
     const w=arrow?.055:transfer?.3:.44, h=arrow?.13:transfer?.2:.2
     const zz=z+dir*p.u

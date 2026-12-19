@@ -393,7 +393,7 @@ export async function buildGanclik(root:T.Group) {
   floorGanclik(g,f)
   columnsAndVaultsGanclik(g,f)
   hallEndsGanclik(g,f)
-  sideHalls(g,f,stationNameplate('GƏNCLİK'),[poster(0),poster(1),poster(2)],{vault:'flat',lamp:false,wallTop:CEIL})
+  sideHalls(g,f,stationNameplate('GƏNCLİK'),[poster(0),poster(1),poster(2)],{vault:'flat',lamp:false,wallTop:CEIL,here:'Gənclik'})
   track(g,f)
   tunnels(g,f,CEIL)
   platformEndGates(g)

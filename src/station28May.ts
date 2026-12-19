@@ -341,7 +341,7 @@ export async function build28May(root:T.Group) {
   ceiling28May(g)
   hallEnds28May(g,f)
   pylons28May(g,f)
-  sideHalls(g,f,stationNameplate('28 MAY'),[poster(0),poster(1),poster(2)],{vault:'smooth',lamp:false})
+  sideHalls(g,f,stationNameplate('28 MAY'),[poster(0),poster(1),poster(2)],{vault:'smooth',lamp:false,here:'28 May'})
   track(g,f)
   tunnels(g,f)
   platformEndGates(g)

@@ -215,7 +215,7 @@ export async function buildElmler(root:T.Group) {
   chandeliersElmler(g)
   hallEndsElmler(g,f)
   pylonsElmler(g,f)
-  sideHalls(g,f,stationNameplate('ELMLƏR AKADEMİYASI'),[poster(0),poster(1),poster(2)])
+  sideHalls(g,f,stationNameplate('ELMLƏR AKADEMİYASI'),[poster(0),poster(1),poster(2)],{here:'Elmlər Akademiyası'})
   track(g,f)
   tunnels(g,f)
   platformEndGates(g)

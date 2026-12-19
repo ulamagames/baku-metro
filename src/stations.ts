@@ -26,7 +26,7 @@ export const STATIONS: Record<StationId, StationMeta> = {
     line: 'Green line',
     opened: '31 December 1985',
     routes: [
-      { terminus: 'XƏTAİ', nextStation: 'nizami', nextName: 'Nizami' },
+      { terminus: 'HƏZİ ASLANOV', nextStation: 'nizami', nextName: 'Nizami' },
       { terminus: 'DƏRNƏGÜL', nextStation: 'elmler', nextName: 'Elmlər Akademiyası' },
     ],
   },
@@ -38,7 +38,7 @@ export const STATIONS: Record<StationId, StationMeta> = {
     line: 'Green line',
     opened: '31 December 1976',
     routes: [
-      { terminus: 'XƏTAİ', nextStation: '28may', nextName: '28 May' },
+      { terminus: 'HƏZİ ASLANOV', nextStation: '28may', nextName: '28 May' },
       { terminus: 'DƏRNƏGÜL', nextStation: 'elmler', nextName: 'Elmlər Akademiyası' },
     ],
   },

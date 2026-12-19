@@ -181,13 +181,9 @@ function cabNotice(){
 // Live line map above the windows, as in Baku's cars: the line with its
 // stations, those already behind the train greyed out, and the station the
 // train is heading for blinking red; at a station it stays lit.
-const GREEN=['Dərnəgül','Azadlıq pr.','Nəsimi','Memar Əcəmi','20 Yanvar','İnşaatçılar','Elmlər Akademiyası','Nizami','28 May','Cəfər Cabbarlı','Xətai']
-const RED=['İçərişəhər','Sahil','28 May','Gənclik','N. Nərimanov','Ulduz','Koroğlu','Qara Qarayev','Neftçilər','Xalqlar dostluğu','Əhmədli','Həzi Aslanov']
-function lineFor(terminus:string, here:string) {
-  if(terminus==='HƏZİ ASLANOV')return {stops:RED,colour:'#d4202a',dir:1}
-  if(GREEN.includes(here))return {stops:GREEN,colour:'#1f9a48',dir:terminus==='XƏTAİ'?1:-1}
-  // Through running from Gənclik towards Dərnəgül.
-  return {stops:[...GREEN.slice(0,GREEN.indexOf('28 May')+1),'Gənclik'],colour:'#1f9a48',dir:-1}
+const GREEN=['Dərnəgül','Azadlıq pr.','Nəsimi','Memar Əcəmi','20 Yanvar','İnşaatçılar','Elmlər Akademiyası','Nizami','28 May','Gənclik','N. Nərimanov','Həzi Aslanov']
+function lineFor(terminus:string, _here:string) {
+  return {stops:GREEN,colour:'#1f9a48',dir:terminus==='DƏRNƏGÜL'?-1:1}
 }
 function drawRouteMap(s:ReturnType<typeof makeLiveScreen>, terminus:string, here:string, heading:number, lit:boolean){
   const key=[terminus,here,heading,lit].join('|')
@@ -595,12 +591,12 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
       announced=p.cycle
       const next=st.routes[0].nextStation
       if(next!==st.id && (ride.aboard<0 || ride.aboard===0)){
-        window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:'next-'+next,x:-10.75,z:49.5-trainLength/2}}))
+        window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:'next-'+next,x:-10.75,z:49.5-trainLength/2,inCar:ride.aboard===0}}))
       }
     }
     if(p.u>=p.departs-.4 && p.u<p.departs+1 && motorA!==p.cycle){
       motorA=p.cycle
-      window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:'depart-motor',x:-10.75,z:49.5-trainLength/2}}))
+      window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:'depart-motor',x:-10.75,z:49.5-trainLength/2,inCar:ride.aboard===0}}))
     }
     // Blink twice a second while moving; steady while standing at a station.
     const blink=Math.floor(t*2)%2===0
@@ -617,12 +613,12 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
       announcedBack=q.cycle
       const next=st.routes[1].nextStation
       if(next!==st.id && (ride.aboard<0 || ride.aboard===1)){
-        window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:'next-'+next,x:10.75,z:-49.5+trainLength/2}}))
+        window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:'next-'+next,x:10.75,z:-49.5+trainLength/2,inCar:ride.aboard===1}}))
       }
     }
     if(q.u>=q.departs-.4 && q.u<q.departs+1 && motorB!==q.cycle){
       motorB=q.cycle
-      window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:'depart-motor',x:10.75,z:-49.5+trainLength/2}}))
+      window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:'depart-motor',x:10.75,z:-49.5+trainLength/2,inCar:ride.aboard===1}}))
     }
     if(q.u>=q.departs)service.lastDepartureBack=now-(q.u-q.departs)
     const mB=mapState(q)
