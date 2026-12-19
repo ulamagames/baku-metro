@@ -23,9 +23,9 @@ const seatBlue=paint(0x2a63d6,.4,.05,.08)
 const floorGrey=paint(0x6f7378,.7,.05)
 // Inside, as in photos of Baku's 81-765: light grey walls and ceiling
 // panels, bright blue door leaves and grab poles, blue seats and floor.
-const cabinWall=paint(0xb9bec6,.5,.05,.2)
-const cabinCeiling=new T.MeshStandardMaterial({color:0xcfd3d8,emissive:0xcfd3d8,emissiveIntensity:.3,roughness:.5,side:T.DoubleSide})
-const partition=paint(0xa9b0b8,.3,.1,.15)
+const cabinWall=paint(0xcdb48c,.5,.05,.08)
+const cabinCeiling=new T.MeshStandardMaterial({color:0xd8c39f,emissive:0xd8c39f,emissiveIntensity:.12,roughness:.5,side:T.DoubleSide})
+const partition=paint(0xbfa57c,.3,.1,.06)
 const poleWhite=paint(0x2f7fe0,.25,.3,.15)
 const floorBlue=paint(0x3d6fb8,.7,.02,.12)
 const floorSpot=paint(0xa7b0bb,.6,.05,.1)
@@ -41,7 +41,7 @@ const floorTexture=label(512,512,c=>{
   const r=random(77)
   for(let k=0;k<5000;k++){c.fillStyle=r()<.5?'#5a86c6':'#2f5c9e';c.fillRect(r()*512,r()*512,2,2)}
 })
-const ceilingLight=paint(0xf4f8ff,.4,0,6)
+const ceilingLight=paint(0xfff1d8,.4,0,4)
 const headlight=paint(0xf4f8ff,.2,0,5)
 const taillight=paint(0xff2418,.2,0,5)
 const windscreen=paint(0x10151c,.08,.6)
@@ -283,7 +283,7 @@ function carriage(g:T.Group,i:number,art:ReturnType<typeof screens>,doors:Doors)
   vault.setIndex(idx); vault.computeVertexNormals()
   g.add(new T.Mesh(vault,cabinCeiling))
   for(const xx of [-.62,.62])box(g,ceilingLight,xx,2.5,0,.14,.015,2*half-.6)
-  for(let z=-8;z<=8;z+=4)box(g,paint(0xe8eaee,.5,.2,.6),0,2.585,z,.5,.01,.9)
+  for(let z=-8;z<=8;z+=4)box(g,paint(0xd2bb93,.5,.2,.1),0,2.585,z,.5,.01,.9)
   slab(g,roof,0,2.76,0,2.74,.28,2*half,.14)
   // Blue moulded seats in rows between the doors, white end screens with
   // curved poles, and a white grab rail above.
