@@ -65,10 +65,10 @@
       #note p{font-size:11.5px;line-height:1.4}
     }
     /* Mobile GPU perf: skip expensive backdrop blurs over the live WebGPU canvas. */
-    body.mobile :is(#note,#guide,#reflections,#stationPicker,#stationBadge,#passportBtn,#driverBtn,#trainModelBtn,#fsBtn,.cab-deck,#passportModal,#cameraPanel,#perf,#stick,#mobileCross,.touch-btn){backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-    body.mobile :is(#note,#stationBadge,#passportBtn,#driverBtn,#trainModelBtn,#fsBtn,.cab-deck,#perf,#stick,#mobileCross,.touch-btn){background:rgba(14,18,22,.90)}
+    body.mobile :is(#note,#guide,#reflections,#stationPicker,#stationBadge,#passportBtn,#driverBtn,#trainModelBtn,#gfxBtn,#fsBtn,.cab-deck,#passportModal,#gfxModal,#cameraPanel,#perf,#stick,#mobileCross,.touch-btn){backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+    body.mobile :is(#note,#stationBadge,#passportBtn,#driverBtn,#trainModelBtn,#gfxBtn,#fsBtn,.cab-deck,#perf,#stick,#mobileCross,.touch-btn){background:rgba(14,18,22,.90)}
     body.mobile #note{background:rgba(14,18,22,.96)}
-    body.mobile #stationPicker,body.mobile #passportModal{background:rgba(8,11,14,.80)}
+    body.mobile #stationPicker,body.mobile #passportModal,body.mobile #gfxModal{background:rgba(8,11,14,.80)}
     .sign strong:lang(en){letter-spacing:.035em}
     .sign small{font:600 12px Arial;letter-spacing:.12em;text-align:left;color:#d0d1cf}
     .line{grid-column:1/-1;height:3px;background:#424443;overflow:hidden}
@@ -157,13 +157,54 @@
       transition:background .16s,border-color .16s,color .16s}
     #trainModelBtn{border-color:rgba(122,184,255,.45);color:#9ccbff;font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
     #trainModelBtn:hover{background:rgba(122,184,255,.18);border-color:#9ccbff;color:#fff}
-    #fsBtn{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;
+    #gfxBtn,#fsBtn{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;
       border-radius:999px;background:rgba(17,20,23,.82);border:1px solid rgba(255,255,255,.22);color:#eef2f0;
       backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);cursor:pointer;flex:none;
       transition:background .16s,border-color .16s,color .16s}
-    #fsBtn:hover{background:rgba(255,255,255,.16);border-color:#fff;color:#fff}
-    #fsBtn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-    #fsBtn[aria-pressed=true]{border-color:#6cff9a;color:#6cff9a}
+    #gfxBtn:hover,#fsBtn:hover{background:rgba(255,255,255,.16);border-color:#fff;color:#fff}
+    #gfxBtn svg,#fsBtn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+    #gfxBtn[aria-expanded=true],#fsBtn[aria-pressed=true]{border-color:#6cff9a;color:#6cff9a}
+    /* Graphics settings modal */
+    #gfxModal{position:fixed;inset:0;z-index:15;display:grid;place-items:center;padding:16px;
+      background:rgba(8,11,14,.62);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+      opacity:0;visibility:hidden;pointer-events:none;transition:opacity .22s,visibility 0s .22s}
+    #gfxModal.open{opacity:1;visibility:visible;pointer-events:auto;transition-delay:0s}
+    .gfx-panel{width:min(380px,100%);max-height:calc(100dvh - 32px);display:flex;flex-direction:column;
+      border-radius:14px;background:rgba(16,20,24,.97);border:1px solid rgba(255,255,255,.15);
+      box-shadow:0 20px 60px rgba(0,0,0,.6);overflow:hidden;color:#f6f3ed}
+    .gfx-head{display:flex;align-items:center;justify-content:space-between;gap:10px;
+      padding:13px 16px 11px;border-bottom:1px solid rgba(255,255,255,.09)}
+    .gfx-head h2{margin:0;font:700 16px/1.2 system-ui,sans-serif}
+    #gfxStats{display:block;margin-top:3px;font:600 11px/1 ui-monospace,SFMono-Regular,Consolas,monospace;color:#7dffaa}
+    #gfxClose{padding:6px 11px;border-radius:7px;border:1px solid rgba(255,255,255,.18);
+      color:#f2f4f3;font:600 12px/1 system-ui,sans-serif;background:rgba(255,255,255,.06)}
+    #gfxClose:hover{background:rgba(255,255,255,.14);color:#fff}
+    .gfx-body{padding:12px 16px 15px;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
+    .gfx-presets{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+    .gfx-preset{justify-content:center;padding:8px 6px;border-radius:8px;border:1px solid rgba(255,255,255,.12);
+      background:rgba(255,255,255,.04);color:#dce2df;font:700 12.5px/1 system-ui,sans-serif;transition:all .15s}
+    .gfx-preset:hover{background:rgba(255,255,255,.1);color:#fff}
+    .gfx-preset[aria-pressed=true]{background:rgba(30,155,75,.28);border-color:#5cff9a;color:#8effb5}
+    .gfx-row{display:flex;align-items:center;justify-content:space-between;gap:12px;
+      padding:7px 2px;border-bottom:1px solid rgba(255,255,255,.06);font:500 13px/1.25 system-ui,sans-serif;color:#e6ebe8;cursor:pointer}
+    .gfx-row:last-child{border-bottom:none;padding-bottom:0}
+    .gfx-row small{display:block;font-size:11px;color:#93a099;margin-top:2px}
+    #gfxScale{color-scheme:dark;background:#20272c;color:#ffce91;border:1px solid rgba(255,206,145,.4);
+      border-radius:6px;padding:5px 8px;font:600 12px/1 ui-monospace,monospace;min-width:96px;cursor:pointer}
+    .gfx-switch{position:relative;flex:none;width:40px;height:22px;appearance:none;-webkit-appearance:none;margin:0;
+      border-radius:999px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.18);cursor:pointer;transition:background .16s}
+    .gfx-switch::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;
+      background:#f2f4f3;transition:transform .16s}
+    .gfx-switch:checked{background:#1e9b4b;border-color:#5cff9a}
+    .gfx-switch:checked::after{transform:translateX(18px);background:#fff}
+    @media(max-height:500px){
+      #gfxModal{padding:8px}
+      .gfx-head{padding:9px 14px 8px}
+      .gfx-body{padding:8px 14px 10px;gap:6px}
+      .gfx-preset{padding:6px}
+      .gfx-row{padding:4px 2px;font-size:12px}
+      .gfx-row small{font-size:10px}
+    }
     .cab-als{padding:3px 7px;border-radius:5px;font:700 10.5px/1 ui-monospace,monospace;letter-spacing:.04em}
     .cab-als.ok{background:rgba(30,155,75,.2);color:#7dffaa;border:1px solid rgba(125,255,170,.35)}
     .cab-als.warn{background:rgba(255,206,86,.2);color:#ffda6a;border:1px solid rgba(255,218,106,.45)}
@@ -369,7 +410,7 @@
       #stickKnob{width:38px;height:38px}
       #topHud{top:max(10px,env(safe-area-inset-top));gap:5px;flex-wrap:nowrap}
       #stationBadge,#passportBtn,#driverBtn,#trainModelBtn{padding:5px 9px;font-size:11px;gap:5px}
-      #fsBtn{width:26px;height:26px}
+      #gfxBtn,#fsBtn{width:26px;height:26px}
       #cabHud{padding:0 8px;inset:auto 0 max(8px,env(safe-area-inset-bottom)) 0}
       .cab-deck{padding:8px 10px;gap:6px 8px}
       #cabSpeed{font-size:24px}
@@ -475,6 +516,9 @@
     <button id="passportBtn" type="button" aria-keyshortcuts="L"><kbd>L</kbd><span lang="az">Pasport</span><span lang="en">Passport</span> · <span id="passportCount">0 / 20</span></button>
     <button id="trainModelBtn" type="button" title="Qatar modeli: 81-765 / 81-717">81-765</button>
     <button id="driverBtn" type="button" aria-keyshortcuts="G"><kbd>G</kbd><span lang="az">Maşinist</span><span lang="en">Drive</span></button>
+    <button id="gfxBtn" type="button" aria-expanded="false" aria-controls="gfxModal" aria-label="Qrafika ayarları" title="Qrafika ayarları">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
+    </button>
     <button id="fsBtn" type="button" aria-pressed="false" aria-label="Tam ekran" title="Tam ekran">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
     </button>
@@ -532,6 +576,54 @@
           <h3 class="picker-sec-title"><span lang="az">Qırmızı xətt qolu</span><span lang="en">Red line branch</span></h3>
           <div id="passportRed" class="pp-grid"></div>
         </div>
+      </div>
+    </div>
+  </div>
+  <div id="gfxModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="gfxTitle">
+    <div class="gfx-panel">
+      <div class="gfx-head">
+        <div>
+          <h2 id="gfxTitle"><span lang="az">Qrafika ayarları</span><span lang="en">Graphics settings</span></h2>
+          <small id="gfxStats">-- FPS</small>
+        </div>
+        <button id="gfxClose" type="button"><span lang="az">Bağla</span><span lang="en">Close</span> &nbsp;×&nbsp;</button>
+      </div>
+      <div class="gfx-body">
+        <div class="gfx-presets" role="group" aria-label="Keyfiyyət rejimi">
+          <button class="gfx-preset" type="button" data-preset="low" aria-pressed="false"><span lang="az">Aşağı</span><span lang="en">Low</span></button>
+          <button class="gfx-preset" type="button" data-preset="medium" aria-pressed="false"><span lang="az">Orta</span><span lang="en">Medium</span></button>
+          <button class="gfx-preset" type="button" data-preset="high" aria-pressed="false"><span lang="az">Yüksək</span><span lang="en">High</span></button>
+        </div>
+        <label class="gfx-row">
+          <span><span lang="az">Kəskinlik (Ölçü)</span><span lang="en">Resolution scale</span><small><span lang="az">Daha aşağı = daha yüksək FPS</span><span lang="en">Lower = higher FPS</span></small></span>
+          <select id="gfxScale">
+            <option value="">Auto</option>
+            <option value="0.6">0.60×</option>
+            <option value="0.8">0.80×</option>
+            <option value="1">1.00×</option>
+            <option value="1.15">1.15×</option>
+            <option value="1.25">1.25×</option>
+            <option value="1.45">1.45×</option>
+            <option value="1.6">1.60×</option>
+            <option value="2">2.00×</option>
+          </select>
+        </label>
+        <label class="gfx-row">
+          <span><span lang="az">Döşəmə əksi (SSR)</span><span lang="en">Floor reflections</span><small><span lang="az">Mərmərdə parlaq əkslər</span><span lang="en">Glossy marble reflections</span></small></span>
+          <input id="gfxSsr" class="gfx-switch" type="checkbox">
+        </label>
+        <label class="gfx-row">
+          <span><span lang="az">Kontakt kölgəsi (AO)</span><span lang="en">Ambient occlusion</span><small><span lang="az">Sütun dibi və künc dərinliyi</span><span lang="en">Column &amp; corner depth</span></small></span>
+          <input id="gfxAo" class="gfx-switch" type="checkbox">
+        </label>
+        <label class="gfx-row">
+          <span><span lang="az">İşıq parıltısı (Bloom)</span><span lang="en">Bloom glow</span><small><span lang="az">Tavan lampalarının yumşaq haləsi</span><span lang="en">Soft lamp glow</span></small></span>
+          <input id="gfxBloom" class="gfx-switch" type="checkbox">
+        </label>
+        <label class="gfx-row">
+          <span><span lang="az">Kənar hamarlama (AA)</span><span lang="en">Antialiasing</span><small><span lang="az">Kəsik xətlərin hamarlanması</span><span lang="en">Smooth edges (TAA / FXAA)</span></small></span>
+          <input id="gfxAa" class="gfx-switch" type="checkbox">
+        </label>
       </div>
     </div>
   </div>

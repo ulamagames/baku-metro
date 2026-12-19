@@ -31,6 +31,7 @@ import { uploadCanvases, yieldPage } from './startup'
 import { intervalClocks } from './clock'
 import { visitorNotes } from './info'
 import { createPassport } from './passport'
+import { gfx, wireGraphicsPanel } from './graphics'
 import { movingSteps } from './escalator'
 import { crowd } from './crowd'
 import { spawnHeroNpc } from './npc'
@@ -361,9 +362,14 @@ async function boot() {
       : T.MathUtils.clamp(68-(camera.aspect-1)*9,52,67)
     camera.updateProjectionMatrix()
     const auto=Math.min(isMobile?1.25:1.6,devicePixelRatio,Math.sqrt((isMobile?720000:3500000)/(vw*vh)))
-    const scale=(!isMobile && perf.pixelRatio) || auto
+    const scale=gfx.scale ?? ((!isMobile && perf.pixelRatio) || auto)
     film.resize(vw,vh,Math.min(scale,maxTexDim/Math.max(vw,vh)))
   }
+  const gfxPanel=wireGraphicsPanel(
+    ()=>film.syncGraphics(),
+    layout,
+    ()=>`${canvas.width}×${canvas.height}`
+  )
   const width=innerWidth,height=innerHeight,dpr=devicePixelRatio
   layout()
   // Compile both sets of shaders and allocate the transition targets before
@@ -419,6 +425,7 @@ async function boot() {
     perf.begin(now)
     film.draw(elapsed,speed)
     perf.end(now)
+    gfxPanel.tick(now)
     requestAnimationFrame(frame)
   }
   frame(prev)
