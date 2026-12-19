@@ -139,7 +139,6 @@ export async function buildKoroglu(root: T.Group) {
   const wallSplit = paint(0xcbd1d4, .34, .12)
   for (const s of [-1, 1]) {
     box(g, wallSplit, s * (hall.wall - .02), .34, 0, .04, .08, 2 * L)
-    box(g, f.plaster, s * (hall.wall - .015), (3.25 + CEIL) / 2, 0, .03, CEIL - 3.25, 2 * L)
   }
 
   shallowEndBlocksAndStairs(g, f, CEIL, darkPlinth, korogluMural(), 'Heydər Əliyev pr.', 'Nəqliyyat Qovşağı')

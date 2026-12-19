@@ -93,6 +93,20 @@ function constrain(p:T.Vector2,upstairs=false) {
   }
   if(inShaft(p)){
     if(isShallowStation()){
+      if(stationState.current==='inshaatchilar'){
+        // Keep the player out of the cylindrical dispatcher booth (budka) at (-0.84, 43.78)
+        // and inside the left staircase lane (+x) while climbing the steps (z = 44.5..52.5).
+        const bx=-.84, bz=43.78, br=.82
+        const dx=p.x-bx, dy=p.y-bz, d=Math.hypot(dx,dy)
+        if(d<br){
+          const nx=d>1e-4?dx/d:1, ny=d>1e-4?dy/d:-1
+          p.x=bx+nx*br; p.y=bz+ny*br
+        }
+        if(p.y>44.3 && p.y<52.8)p.x=clamp(p.x,.18+r,3-r)
+        else p.x=clamp(p.x,-3+r,3-r)
+        p.y=clamp(p.y,42.6,56.8)
+        return
+      }
       p.x=clamp(p.x,-3+r,3-r)
       p.y=clamp(p.y,42.6,56.8)
       return
