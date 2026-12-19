@@ -21,15 +21,17 @@ const mask=paint(0x0c0d10,.14,.35)
 const steel=paint(0xbfc3c6,.3,.8)
 const seatBlue=paint(0x2a63d6,.4,.05,.08)
 const floorGrey=paint(0x6f7378,.7,.05)
-const cabinWall=paint(0xf6f7f8,.4,.05,.7)
-const cabinCeiling=new T.MeshStandardMaterial({color:0xfafbfc,emissive:0xfafbfc,emissiveIntensity:.8,roughness:.5,side:T.DoubleSide})
-const partition=paint(0xf4f5f6,.3,.05,.35)
-const poleWhite=paint(0xf2f2ef,.25,.2,.2)
+// Inside, as in photos of Baku's 81-765: light grey walls and ceiling
+// panels, bright blue door leaves and grab poles, blue seats and floor.
+const cabinWall=paint(0xb9bec6,.5,.05,.2)
+const cabinCeiling=new T.MeshStandardMaterial({color:0xcfd3d8,emissive:0xcfd3d8,emissiveIntensity:.3,roughness:.5,side:T.DoubleSide})
+const partition=paint(0xa9b0b8,.3,.1,.15)
+const poleWhite=paint(0x2f7fe0,.25,.3,.15)
 const floorBlue=paint(0x3d6fb8,.7,.02,.12)
 const floorSpot=paint(0xa7b0bb,.6,.05,.1)
 const deepViolet=paint(0x3c228a,.34,.28)
 const yellow=paint(0xf0c419,.45,.1)
-const doorInside=paint(0xf6f7f8,.4,.05,.7)
+const doorInside=paint(0x1d6fd6,.35,.1,.25)
 const doorGlass=new T.MeshStandardMaterial({
   color:0x202631,roughness:.05,metalness:.5,transparent:true,opacity:.72,depthWrite:false
 })
@@ -63,10 +65,13 @@ function screens(terminus:string) {
     rect(c,'#0c0d10',0,0,256,88)
     txt(c,'103',128,45,62,'#f2f2f2')
   },1.4)
-  const display=label(860,120,c=>{
-    rect(c,'#06080c',0,0,860,120)
-    txt(c,'Növbəti stansiya: '+(terminus==='Xətai'?'28 May':'Elmlər Akademiyası'),430,62,46,'#7fd0ff')
-  },1.2)
+  // Green LED strip above each door, as in the 81-765.
+  const display=label(1200,120,c=>{
+    rect(c,'#030504',0,0,1200,120)
+    txt(c,'Növbəti stansiya: '+(terminus==='Xətai'?'28 May':'Elmlər Akademiyası'),600,62,54,'#6cff7a',700,'"DejaVu Sans Mono", monospace')
+    for(let j=0;j<1200;j+=5)rect(c,'#0305048a',j,0,1,120)
+    for(let j=0;j<120;j+=5)rect(c,'#03050470',0,j,1200,1)
+  },1.6)
   return {destination,number,display}
 }
 
@@ -131,6 +136,31 @@ function gasket(z0:number,z1:number,y0:number,y1:number,r:number,depth:number,li
   return new T.ExtrudeGeometry(s,{depth,bevelEnabled:false,curveSegments:6})
 }
 
+let cabMaterial:T.Material|null=null
+function cabNotice(){
+  return cabMaterial??=label(500,200,c=>{
+    rect(c,'#f2f2f2',0,0,500,200)
+    rect(c,'#c4122f',0,0,500,60)
+    txt(c,'MAŞİNİST KABİNASI',250,32,34,'#fff',800)
+    txt(c,'Kənar şəxslərin girişi qadağandır',250,105,26,'#1d2230',600)
+    txt(c,'Staff only · No entry',250,155,26,'#5a5f6b',500)
+  })
+}
+let routeMaterial:T.Material|null=null
+function routeMap(){
+  return routeMaterial??=label(1900,200,c=>{
+    rect(c,'#f4f5f6',0,0,1900,200)
+    const stops=['Dərnəgül','Azadlıq pr.','Nəsimi','Memar Əcəmi','20 Yanvar','İnşaatçılar','Elmlər Akademiyası','Nizami','28 May','Cəfər Cabbarlı','Xətai']
+    rect(c,'#1f9a48',60,96,1780,14)
+    stops.forEach((n,i)=>{
+      const x=60+i*178
+      c.fillStyle=n==='Nizami'?'#5b2a86':'#1f9a48'
+      c.beginPath(); c.arc(x,103,n==='Nizami'?20:14,0,Math.PI*2); c.fill()
+      c.fillStyle='#fff'; c.beginPath(); c.arc(x,103,6,0,Math.PI*2); c.fill()
+      txt(c,n,x,i%2?160:50,26,n==='Nizami'?'#5b2a86':'#1d2230',n==='Nizami'?800:600)
+    })
+  })
+}
 const leafWidth=doorWidth/2
 // One plug-door leaf: violet panel with one tall rounded window, as on the
 // 81-765. Built centred, thickness along local z.
@@ -197,6 +227,8 @@ function carriage(g:T.Group,i:number,art:ReturnType<typeof screens>,doors:Doors)
       sideMesh(g,gasket(lo,hi,winBottom,winTop,winRadius,.04),rubber,s*(outer-.025),s)
       box(g,glass,s*(outer-.03),(winBottom+winTop)/2,(z0+z1)/2,.01,winTop-winBottom,z1-z0)
       box(g,rubber,s*(outer-.025),1.71,(z0+z1)/2,.02,.035,z1-z0)
+      // Route map of the Green line above the window, inside.
+      if(b-a>2.6)sheet(g,routeMap(),s*(inner-.012),2.08,(a+b)/2,1.9,.2,s>0?-Math.PI/2:Math.PI/2)
       // Darker skirt below and the light line at sill height.
       box(g,deepViolet,s*(outer+.004),.17,(a+b)/2,.004,.34,b-a)
       box(g,lavender,s*(outer+.006),.95,(a+b)/2,.004,.05,b-a)
@@ -224,8 +256,8 @@ function carriage(g:T.Group,i:number,art:ReturnType<typeof screens>,doors:Doors)
         doorLeaf(parent,x,s,z+dir*.005,dir,dir>0)
       }
       // Information display above the door, inside.
-      box(g,paint(0x2b2e33,.4,.3),s*(inner-.03),2.17,d,.04,.13,.9)
-      sheet(g,art.display,s*(inner-.055),2.17,d,.86,.11,s>0?-Math.PI/2:Math.PI/2)
+      box(g,paint(0x8d939b,.35,.4),s*(inner-.03),2.17,d,.04,.15,1.24)
+      sheet(g,art.display,s*(inner-.055),2.17,d,1.18,.12,s>0?-Math.PI/2:Math.PI/2)
     }
   }
   // Floor, curved white ceiling with LED strips and ventilation grilles.
@@ -297,7 +329,17 @@ function carriage(g:T.Group,i:number,art:ReturnType<typeof screens>,doors:Doors)
     }
     box(g,floorBlue,0,.035,d*(half+.11),open,.03,.3)
   }
-  if(cab) noseEnd(g,i===0,art)
+  if(cab){
+    // Cab bulkhead: a full grey wall closing the saloon off from the driver's
+    // cab, with a locked door marked for staff.
+    const end=i===0?1:-1, z=end*(half-.42)
+    box(g,cabinWall,0,1.34,z,2.62,2.68,.05)
+    box(g,partition,-.55,1.05,z-end*.03,.72,1.95,.02)
+    box(g,doorGlass,-.55,1.45,z-end*.04,.42,.6,.01)
+    sheet(g,cabNotice(),-.55,.98,z-end*.045,.5,.2,end>0?Math.PI:0)
+    box(g,steel,-.25,1.0,z-end*.05,.03,.14,.03)
+    noseEnd(g,i===0,art)
+  }
 }
 
 // 81-765 front: a black glass mask framed in silver, split into the
@@ -349,6 +391,18 @@ function noseEnd(g:T.Group,lead:boolean,art:ReturnType<typeof screens>) {
 
 // Shared with the interval clocks: rail time now and when the last train left.
 export const service={railNow:0,lastDeparture:-72,lastDepartureBack:-131}
+
+// Boarding: where each train is and whether its doors are open, for the
+// walker, plus the ride state while you travel on one.
+export type TrainState={x:number,dir:number,front:number,open:number,shift:number,doors:number[],moving:boolean}
+export const trains:TrainState[]=[
+  {x:-10.75,dir:1,front:1e4,open:0,shift:0,doors:[],moving:false},
+  {x:10.75,dir:-1,front:1e4,open:0,shift:0,doors:[],moving:false},
+]
+// Set by the walker while you are aboard and the train is out of sight in
+// the tunnel: time runs faster so the round trip back to Nizami is short.
+export const ride={aboard:-1,hurry:false}
+const doorOffsets=Array.from({length:count},(_,i)=>doorsAt.map(d=>-10-20*i+d)).flat()
 
 // Front of the train along the left track: run in, brake to a stop with the
 // cab at the far end of the platform, dwell, then pull out into the tunnel.
@@ -425,8 +479,12 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
   // ?rail=seconds shifts the timetable, for screenshots.
   const offset=Number(new URLSearchParams(location.search).get('rail'))||0
   let announced=-1, announcedBack=-1, lastT=NaN, lastA=0, lastB=0, arrivedA=-1, arrivedB=-1
+  let skip=0, lastRaw=NaN, toldNext=-1, toldHere=-1
   return (t:number)=>{
-    const now=t+offset
+    // Fast-forward the tunnel part of a ride.
+    if(ride.hurry && Number.isFinite(lastRaw))skip+=(t-lastRaw)*5
+    lastRaw=t
+    const now=t+offset+skip
     const p=phase(now)
     service.railNow=now
     if(p.u>=p.departs)service.lastDeparture=p.startOfCycle+p.departs
@@ -454,6 +512,26 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
     trainMotion.speedA.value=dt>0&&front<1000&&lastA<1000?(front-lastA)/dt:0
     trainMotion.speedB.value=dt>0&&other<1000&&lastB<1000?-(other-lastB)/dt:0
     trainMotion.noseB.value=other<1000?-other:1e4
+    // Publish both trains for boarding (world z of every door).
+    const sA=trains[0], sB=trains[1]
+    sA.shift=front<1000&&lastA<1000?front-lastA:0
+    sB.shift=other<1000&&lastB<1000?-(other-lastB):0
+    sA.front=front; sB.front=other<1000?-other:1e4
+    sA.open=doorOpening(p); sB.open=doorOpening(q)
+    sA.doors=doorOffsets.map(o=>front+o); sB.doors=doorOffsets.map(o=>-other-o)
+    sA.moving=Math.abs(sA.shift)>1e-4; sB.moving=Math.abs(sB.shift)>1e-4
+    // In-car announcements on the way back into Nizami.
+    if(ride.aboard>=0){
+      const r=ride.aboard===0?p:q
+      if(r.u<r.arrived && r.u>r.arrived-30 && toldNext!==r.cycle){
+        toldNext=r.cycle
+        window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:'next-nizami',x:trains[ride.aboard].x,z:trains[ride.aboard].front-50}}))
+      }
+      if(r.u>=r.arrived-4 && r.u<r.arrived && toldHere!==r.cycle){
+        toldHere=r.cycle
+        window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:'arrive-nizami',x:trains[ride.aboard].x,z:trains[ride.aboard].front-50}}))
+      }
+    }
     lastT=t; lastA=front; lastB=other
     // Piston wind ahead of a train entering the station.
     const gust=(nose:number,speed:number)=>Math.abs(speed)>2?Math.max(0,1-Math.abs(nose)/150)*Math.min(1,Math.abs(speed)/12):0

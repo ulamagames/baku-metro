@@ -68,7 +68,8 @@ function materials() {
   const plinthStone = concrete('granite_tile_03',0x5b4a40,.3,.35)
   const bed = concrete('concrete_floor',0x6d6a66,.95,.8)
   const tunnelLining = concrete('concrete_floor_worn_001',0x4b4c4e,.95,.9)
-  const ribs = paint(0xf4f3ee,.36,.05,.28)
+  // Warm cream ribbed panels, as in the side vaults at Nizami.
+  const ribs = paint(0xe9dfca,.3,.05,.06)
   const vault = paint(0xf4efe6,.82,0)
   return {vault,marble,pylonMarble,trackMarble,plaster,floor,sideFloor,passageFloor,edgeStone,plinthStone,bed,tunnelLining,ribs}
 }
@@ -459,6 +460,12 @@ function hallEnds(root:T.Group, f:Finishes, nizami:T.Material) {
     box(root,steel,x+(x<0?.38:-.38),1.05,-hall.hallEnd+.07,.03,.18,.03)
   }
   for (let i=0;i<9;i++) ball(root,doorRed,-.4+i*.1,.55,-hall.hallEnd+.12,.05,.05,.05)
+  // The two red doors lead to service rooms for station staff.
+  for (const x of [-1.95,1.95]) {
+    const s=new T.Mesh(new T.PlaneGeometry(.62,.22),servicePlate())
+    s.position.set(x,1.72,-hall.hallEnd+.06)
+    root.add(s)
+  }
   block(0,-hall.hallEnd,2*hall.half,.4,2)
   // The escalator end opens into an inclined shaft rising to the vestibule.
   const w=6.4, spring=2.6, apex=4.7
@@ -833,12 +840,33 @@ function pylons(root:T.Group, f:Finishes, grille:T.Material) {
       const frame=onWall(root,archFrame(arcade.passage,2.25,3.55,.26,.06),f.marble,s*(hall.pylon+.005),s)
       frame.position.z=z
     }
-    for (const z of pylonCentres) seats(root,s,z)
+    // Staff seats only at the service end, by the doors behind the portrait.
+    pylonCentres.forEach((z,i)=>seats(root,s,z,i===0))
     // Black band at head height along the pylons.
     box(root,soot,s*(hall.pylon+.01),.05,0,.03,.1,2*hall.platformEnd)
   }
 }
 
+let serviceMaterial:T.Material|null=null
+function servicePlate() {
+  return serviceMaterial??=label(620,220,c=>{
+    c.fillStyle='#f1efe8'; c.fillRect(0,0,620,220)
+    c.fillStyle='#c4122f'; c.fillRect(0,0,620,18)
+    c.fillStyle='#1d2230'; c.textAlign='center'; c.textBaseline='middle'
+    c.font='800 52px Arial, sans-serif'; c.fillText('Xidməti otaq',310,84,580)
+    c.font='italic 34px Arial, sans-serif'; c.fillStyle='#5a5f6b'; c.fillText('Staff only',310,160)
+  })
+}
+let noEntryMaterial:T.Material|null=null
+function noEntry() {
+  return noEntryMaterial??=label(720,260,c=>{
+    for (let i=-4;i<20;i++){c.fillStyle=i%2?'#111':'#f2c200';c.beginPath();c.moveTo(i*40,0);c.lineTo(i*40+40,0);c.lineTo(i*40+40-260,260);c.lineTo(i*40-260,260);c.fill()}
+    c.fillStyle='#fff'; c.fillRect(40,40,640,180)
+    c.fillStyle='#c4122f'; c.textAlign='center'; c.textBaseline='middle'
+    c.font='800 60px Arial, sans-serif'; c.fillText('KEÇİD QADAĞANDIR',360,105,600)
+    c.fillStyle='#1d2230'; c.font='600 34px Arial, sans-serif'; c.fillText('Yalnız metro işçiləri · Staff only',360,175,600)
+  })
+}
 let staffMaterial:T.Material|null=null
 function staffPlate() {
   return staffMaterial??=label(720,160,c=>{
@@ -849,21 +877,29 @@ function staffPlate() {
     c.font='italic 32px Arial, sans-serif'; c.fillStyle='#5a5f6b'; c.fillText('Metro staff only',360,124)
   })
 }
-function seats(root:T.Group, s:number, z:number) {
-  const x=s*(hall.pylon+.32)
-  // Four seats on a rail, reserved for metro staff.
-  box(root,steel,s*(hall.pylon+.03),.45,z,.06,.5,2.1)
-  for (let i=0;i<4;i++) {
-    const zz=z+(i-1.5)*.5
-    box(root,paint(0x9aa0a2,.42,.6),x,.46,zz,.42,.03,.44)
-    box(root,paint(0x9aa0a2,.42,.6),s*(hall.pylon+.1),.72,zz,.03,.44,.44)
+function seats(root:T.Group, s:number, z:number, staff=false) {
+  // Three fold-down seats on a grey frame against the pylon, as at Nizami
+  // since the 2017 restoration.
+  const grey=paint(0x8f959b,.38,.55)
+  const x=s*(hall.pylon+.3)
+  box(root,steel,s*(hall.pylon+.03),.48,z,.05,.16,1.75)
+  for (let i=0;i<3;i++) {
+    const zz=z+(i-1)*.56
+    slab(root,grey,x,.47,zz,.4,.05,.5,.02)
+    slab(root,grey,s*(hall.pylon+.08),.8,zz,.06,.6,.5,.03)
+    slab(root,grey,s*(hall.pylon+.08),.47,zz,.04,.25,.48,.01)
   }
-  for (const e of [-.95,.95]) rod(root,steel,x,0,z+e,x,.45,z+e,.025,6)
-  const plate=new T.Mesh(new T.PlaneGeometry(.9,.2),staffPlate())
-  plate.position.set(s*(hall.pylon+.012),1.18,z)
-  plate.rotation.y=s>0?Math.PI/2:-Math.PI/2
-  root.add(plate)
-  block(x,z,.5,2.1,.5)
+  for (const e of [-.84,.84]) {
+    rod(root,steel,x,0,z+e,x,.47,z+e,.03,8)
+    box(root,steel,x,.012,z+e,.16,.024,.12)
+  }
+  if (staff) {
+    const plate=new T.Mesh(new T.PlaneGeometry(.9,.2),staffPlate())
+    plate.position.set(s*(hall.pylon+.012),1.26,z)
+    plate.rotation.y=s>0?Math.PI/2:-Math.PI/2
+    root.add(plate)
+  }
+  block(x,z,.5,1.75,.5)
 }
 
 // ---------------------------------------------------------------- side halls
@@ -879,9 +915,10 @@ function sideHalls(root:T.Group, f:Finishes, nameMat:T.Material, posters:T.Mater
     box(root,iron,s*(hall.edge+.04),-.06,0,.08,.12,2*L)
     // Ribbed vault with a continuous fluorescent strip on the platform side.
     const ribs:T.Vector2[]=[]
-    const n=64
+    // Rounded ribs: a smooth wave across the vault, 32 ribs over the span.
+    const n=256
     for (let i=0;i<=n;i++) {
-      const p=sideVaultPoint(i/n,s,i%2?.05:0)
+      const p=sideVaultPoint(i/n,s,.035*(1-Math.cos(i/n*32*Math.PI*2)))
       ribs.push(new T.Vector2(p.x,p.y))
     }
     if (s<0) ribs.reverse()
@@ -1214,6 +1251,19 @@ export async function buildBaku(root:T.Group) {
   sideHalls(g,f,nameplate(),[poster(0),poster(1),poster(2)])
   track(g,f)
   tunnels(g,f)
+  // Staff-only gates where each platform ends at the tunnel mouth.
+  for (const s of [-1,1]) for (const e of [-1,1]) {
+    const z=e*(hall.platformEnd-.6), x0=s*hall.pylon, x1=s*(hall.edge-.05)
+    const gate=new T.Group()
+    g.add(gate)
+    for (const x of [x0,(x0+x1)/2,x1]) rod(gate,paint(0x8d918f,.35,.75),x,0,z,x,1.1,z,.03,8)
+    for (const y of [.5,1.05]) rod(gate,paint(0x8d918f,.35,.75),x0,y,z,x1,y,z,.025,8)
+    const sgn=new T.Mesh(new T.PlaneGeometry(1.3,.47),noEntry())
+    sgn.position.set((x0+x1)/2,.78,z-e*.04)
+    sgn.rotation.y=e>0?Math.PI:0
+    g.add(sgn)
+    block((x0+x1)/2,z,Math.abs(x1-x0),.2,1.2)
+  }
   sosColumn(g,hall.pylon+.45,-hall.platformEnd+6,Math.PI/2)
   sosColumn(g,-hall.pylon-.45,hall.platformEnd-6,-Math.PI/2)
   for (const s of [-1,1]) for (const z of passageCentres.filter((_,i)=>i%3===1)) cctv(g,s*(hall.pylon+.12),3.2,z+1.8,s)

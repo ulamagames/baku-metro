@@ -171,7 +171,8 @@ export class Soundscape {
     const source=ctx.createBufferSource()
     source.buffer=buffer
     const gain=ctx.createGain()
-    gain.gain.value=(VOICE.has(name)?9:7)/(1+d/14)
+    // The arriving train must stand out over its own rush of wind.
+    gain.gain.value=(name==='arrive'?14:VOICE.has(name)?9:7)/(1+d/22)
     const pan=ctx.createStereoPanner()
     pan.pan.value=d>.1?.6*(dx*Math.cos(yaw)-dz*Math.sin(yaw))/d:0
     source.connect(gain).connect(pan).connect(this.master!)
@@ -332,7 +333,7 @@ export class Soundscape {
     this.listener={x,z,yaw}
     if(!this.hum || this.ctx?.state!=='running')return
     this.escalatorSound(x,z)
-    this.gust!.gain.setTargetAtTime(1.8*windAt(x,z)**1.3,this.ctx.currentTime,.25)
+    this.gust!.gain.setTargetAtTime(.9*windAt(x,z)**1.3,this.ctx.currentTime,.4)
     this.sequence(this.ctx)
     const d=Math.min((z-4)**2+(x-.48)**2,(z+28.3)**2+(x+.48)**2)
     this.hum.gain.setTargetAtTime(.0014+.023/(1+d),this.ctx!.currentTime,.16)

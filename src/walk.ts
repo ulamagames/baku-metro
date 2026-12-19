@@ -9,6 +9,7 @@ import { chaseCamera } from './chase'
 import { StepCycle, paceScale, runSpeed, walkSpeed } from './steps'
 import { escalator, heightAt, lower, upper } from './escalator'
 import { vestibule } from './baku'
+import { trains, ride } from './train'
 
 const {damp,clamp}=T.MathUtils
 // Start in the central hall looking down the arcade towards Nizami's portrait.
@@ -25,7 +26,8 @@ const isRunKey=(code:string)=>code==='ShiftLeft'||code==='ShiftRight'
 const lane=(x:number)=>escalator.lanes.reduce((a,b)=>Math.abs(b-x)<Math.abs(a-x)?b:a)
 const decks=3.65
 function inShaft(p:T.Vector2){
-  return Math.abs(p.x)<4.6 && p.y>42.6 && (Math.abs(p.x)<3 || p.y>43.3) || p.y>lower+.3
+  // The landing and shaft between the end walls, then the vestibule upstairs.
+  return Math.abs(p.x)<4.6 && p.y>42.6 && (Math.abs(p.x)<3 || p.y>43.3) || Math.abs(p.x)<8.1 && p.y>85.5
 }
 function onSteps(p:T.Vector2,upstairs:boolean){
   return p.y>lower && p.y<upper+.25 && Math.abs(p.x)<decks && !(upstairs && p.y>upper)
@@ -36,8 +38,37 @@ function elevation(p:T.Vector2,upstairs:boolean){
   return p.y>escalator.top?escalator.rise:0
 }
 
+// Boarding a train: step through an open door from the platform edge, then
+// ride with the car. Inside, you can walk the length of the train.
+const carHalf=1.02, edgeX=9.05, doorHalf=.55
+function nearOpenDoor(p:T.Vector2){
+  for(const [i,s] of trains.entries()){
+    if(s.open<.85 || Math.sign(p.x)!==Math.sign(s.x))continue
+    if(s.doors.some(z=>Math.abs(p.y-z)<doorHalf))return i
+  }
+  return -1
+}
+function constrainAboard(p:T.Vector2,i:number){
+  const s=trains[i]
+  const lo=Math.min(s.front,s.front-s.dir*100)+.4, hi=Math.max(s.front,s.front-s.dir*100)-.4
+  p.y=clamp(p.y,lo,hi)
+  // Doorway towards the platform when the doors are open.
+  const inner=s.x-Math.sign(s.x)*carHalf
+  const atDoor=s.open>.85 && s.doors.some(z=>Math.abs(p.y-z)<doorHalf)
+  const lo2=Math.sign(s.x)>0?(atDoor?edgeX-.5:inner):s.x-carHalf
+  const hi2=Math.sign(s.x)>0?s.x+carHalf:(atDoor?-edgeX+.5:inner)
+  p.x=clamp(p.x,lo2,hi2)
+}
+
 function constrain(p:T.Vector2,upstairs=false) {
   const r=.248
+  if(ride.aboard>=0){constrainAboard(p,ride.aboard);return}
+  const door=nearOpenDoor(p)
+  if(door>=0 && Math.abs(p.x)>edgeX-.3){
+    // Through the doorway: only straight in, no walking along the car side.
+    if(Math.abs(p.x)>edgeX+.2)ride.aboard=door
+    return
+  }
   if(inShaft(p)){
     if(p.y<43.3)p.x=clamp(p.x,-3+r,3-r)
     else if(p.y<lower)p.x=clamp(p.x,-4.2+r,4.2-r)
@@ -362,7 +393,17 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
       // over to the right-hand side of the step (−x going up, +x going down).
       if(velocity.lengthSq()<.04)pos.x=damp(pos.x,lane(pos.x)-dir*.24,3,dt)
     }
-    if(velocity.lengthSq()>0 || riding)constrain(pos,upstairs)
+    if(ride.aboard>=0){
+      const s=trains[ride.aboard]
+      // Carried with the train; step back out onto the platform at a door.
+      pos.y+=s.shift
+      if(Math.abs(pos.x)<edgeX+.15 && s.open>.85)ride.aboard=-1
+      // Out of sight in the tunnel the trip runs faster, behind a fade.
+      const away=s.front>300 || s.front<-300 || s.front-s.dir*100>300 || s.front-s.dir*100<-300
+      ride.hurry=away
+      document.body.classList.toggle('journey',away)
+    }else{ride.hurry=false;document.body.classList.remove('journey')}
+    if(velocity.lengthSq()>0 || riding || ride.aboard>=0)constrain(pos,upstairs)
     rise=elevation(pos,upstairs)
     const traveled=pos.distanceTo(last)
     const speed=traveled/Math.max(.0001,dt)

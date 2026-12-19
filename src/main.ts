@@ -174,9 +174,9 @@ async function boot() {
     // Feel the wind: the view sways a little as gusts push past.
     const gust=windAt(walk.x,walk.z)
     if(gust>.01){
-      camera.rotation.z+=gust*(.006*Math.sin(elapsed*3.1)+.003*Math.sin(elapsed*7.7))
-      camera.rotation.y+=gust*.003*Math.sin(elapsed*2.3)
-      camera.position.x+=gust*.012*Math.sin(elapsed*4.3)
+      // Slow, gentle push rather than a quick shake.
+      camera.rotation.z+=gust*.0025*Math.sin(elapsed*.9)
+      camera.rotation.y+=gust*.0015*Math.sin(elapsed*.6)
     }
     perf.setFuture(transit.age.value>=.5)
     perf.begin(now)

@@ -423,7 +423,8 @@ export function lightMaterials(model:T.Group, field:T.Data3DTexture,moving=false
       const floor=finish==='floor'||finish==='edge'
       const organic=!!m.userData.organic||(!!m.alphaTest&&m.side===T.DoubleSide)
       const hasEmissive=!!(m.emissiveIntensity && m.emissive.getHex())
-      const aged=!weather && !m.map && !m.transparent && !hasEmissive
+      // Trains are new and clean: no station grime on moving cars.
+      const aged=!weather && !moving && !m.map && !m.transparent && !hasEmissive
       const packedRoughness=!!m.map && m.roughnessMap===m.map
       const packedAO=!!m.map && m.aoMap===m.map
       nodeMat=new StationNodeMaterial(m,{
