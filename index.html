@@ -123,11 +123,25 @@
       transition:background .16s,border-color .16s,color .16s}
     #passportBtn:hover,#driverBtn:hover{background:rgba(255,206,145,.18);border-color:#ffce91;color:#fff}
     #passportBtn kbd,#driverBtn kbd{margin:0;padding:2px 5px;font-size:10px;border-radius:4px}
-    #driverBtn{display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border-radius:999px;
+    #driverBtn,#trainModelBtn{display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border-radius:999px;
       background:rgba(17,20,23,.82);border:1px solid rgba(92,255,154,.42);color:#7dffaa;
       backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);cursor:pointer;
       font:700 12px/1 system-ui,sans-serif;letter-spacing:.02em;white-space:nowrap;
       transition:background .16s,border-color .16s,color .16s}
+    #trainModelBtn{border-color:rgba(122,184,255,.45);color:#9ccbff;font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+    #trainModelBtn:hover{background:rgba(122,184,255,.18);border-color:#9ccbff;color:#fff}
+    .cab-als{padding:3px 7px;border-radius:5px;font:700 10.5px/1 ui-monospace,monospace;letter-spacing:.04em}
+    .cab-als.ok{background:rgba(30,155,75,.2);color:#7dffaa;border:1px solid rgba(125,255,170,.35)}
+    .cab-als.warn{background:rgba(255,206,86,.2);color:#ffda6a;border:1px solid rgba(255,218,106,.45)}
+    .cab-als.bad{background:rgba(212,32,42,.35);color:#ff8f96;border:1px solid rgba(255,112,118,.65)}
+    .cab-score{color:#ffd17a;font:700 11px/1 ui-monospace,monospace}
+    .cab-controls button.active{background:rgba(92,255,154,.2);border-color:rgba(92,255,154,.55);color:#a8ffcb}
+    #cabModelBtn{border-color:rgba(122,184,255,.45);color:#9ccbff;font-family:ui-monospace,monospace}
+    #cabSummary{position:fixed;top:max(66px,env(safe-area-inset-top));left:50%;transform:translate(-50%,-10px);z-index:11;
+      padding:10px 18px;border-radius:10px;background:rgba(14,20,24,.94);border:1px solid rgba(255,209,122,.45);
+      color:#ffdfa0;font:700 12.5px/1.25 system-ui,sans-serif;box-shadow:0 12px 32px rgba(0,0,0,.45);
+      pointer-events:none;opacity:0;visibility:hidden;transition:opacity .3s,transform .3s,visibility 0s .3s}
+    #cabSummary.on{opacity:1;visibility:visible;transform:translate(-50%,0);transition-delay:0s}
     /* Driver's Cab Mode console overlay. */
     body.driving #guide,body.driving #note,body.driving #topHud,body.driving #sitHint{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
     #cabHud{position:fixed;inset:auto 0 max(16px,env(safe-area-inset-bottom)) 0;z-index:10;
@@ -138,7 +152,7 @@
       border:1px solid rgba(255,206,145,.45);color:#ffce91;font:600 12.5px/1.2 system-ui,sans-serif;
       opacity:0;transition:opacity .2s}
     #cabMsg.on{opacity:1}
-    .cab-deck{pointer-events:auto;width:min(880px,100%);display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;
+    .cab-deck{pointer-events:auto;width:min(1060px,100%);display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;
       padding:12px 18px;border-radius:14px;background:rgba(10,14,18,.88);
       border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
       box-shadow:0 16px 48px rgba(0,0,0,.55);color:#eef2f0}
@@ -400,8 +414,10 @@
   <div id="topHud">
     <div id="stationBadge" aria-live="polite"><span class="dot"></span><span id="stationBadgeName"></span></div>
     <button id="passportBtn" type="button" aria-keyshortcuts="L"><kbd>L</kbd><span lang="az">Pasport</span><span lang="en">Passport</span> · <span id="passportCount">0 / 20</span></button>
+    <button id="trainModelBtn" type="button" title="Qatar modeli: 81-765 / 81-717">81-765</button>
     <button id="driverBtn" type="button" aria-keyshortcuts="G"><kbd>G</kbd><span lang="az">Maşinist</span><span lang="en">Drive</span></button>
   </div>
+  <div id="cabSummary" role="status" aria-live="polite"></div>
   <div id="cabHud" aria-live="polite">
     <div id="cabMsg"></div>
     <div class="cab-deck">
@@ -412,7 +428,9 @@
         <div class="cab-bar-bg"><div id="cabSpeedBar"></div></div>
         <div class="cab-meta">
           <span id="cabDist" class="cab-dist">0 m</span>
+          <span id="cabAls" class="cab-als ok">ALS 40</span>
           <span id="cabDoor" class="cab-door open">QAPILAR AÇIQ</span>
+          <span id="cabScore" class="cab-score">★ 100 · S</span>
         </div>
       </div>
       <div class="cab-controls">
@@ -421,6 +439,10 @@
         <button id="cabDoorsBtn" type="button"><kbd>O</kbd>Qapılar</button>
         <button id="cabHornBtn" type="button"><kbd>B</kbd>Siqnal</button>
         <button id="cabDirBtn" type="button"><kbd>Q</kbd>İstiqamət</button>
+        <button id="cabCamBtn" type="button"><kbd>C</kbd>Kabina</button>
+        <button id="cabWiperBtn" type="button"><kbd>K</kbd>Silən</button>
+        <button id="cabLampBtn" type="button" class="active"><kbd>J</kbd>Fara</button>
+        <button id="cabModelBtn" type="button">81-765</button>
         <button id="cabBrakeBtn" type="button"><kbd>Space</kbd>Əyləc</button>
         <button id="cabBranchBtn" type="button" hidden>Qırmızı xətt</button>
         <button id="cabExitBtn" type="button"><kbd>G</kbd>Çıxış</button>

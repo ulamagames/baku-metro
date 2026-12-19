@@ -7,7 +7,8 @@ import { lightMaterials } from './materials'
 import { nose, trainLength, trainSpeed, trainMotion } from './daylight'
 import { wind } from './wind'
 import { currentStation } from './stations'
-import { driver, STOP_Z } from './driver'
+import { driver, STOP_Z, type TrainModel } from './driver'
+import { yieldPage } from './startup'
 
 // Baku Metro 81-765 "Moskva": violet body with a lavender stripe, a black
 // front mask with a wide windscreen and LED lights, plug sliding doors with
@@ -23,6 +24,48 @@ const mask=paint(0x0c0d10,.14,.35)
 const steel=paint(0xbfc3c6,.3,.8)
 const seatBlue=paint(0x2a63d6,.4,.05,.08)
 const seatSeam=paint(0x163980,.55,.04,.02)
+type LiveryPalette={
+  retro:boolean
+  body:T.MeshStandardMaterial
+  band:T.MeshStandardMaterial
+  stripe:T.MeshStandardMaterial
+  skirt:T.MeshStandardMaterial
+  roof:T.MeshStandardMaterial
+  wall:T.MeshStandardMaterial
+  ceiling:T.MeshStandardMaterial
+  doorIn:T.MeshStandardMaterial
+  shell:T.MeshStandardMaterial
+  seat:T.MeshStandardMaterial
+  seam:T.MeshStandardMaterial
+  poleAccent:T.MeshStandardMaterial
+}
+const PALETTES:Record<TrainModel,LiveryPalette>={
+  '81-765':{
+    retro:false, body:violet, band:lilac, stripe:lavender, skirt:paint(0x3c228a,.34,.28), roof,
+    wall:paint(0xf4ead3,.38,.04,.08),
+    ceiling:new T.MeshStandardMaterial({color:0xf8f2e4,emissive:0xf6efe0,emissiveIntensity:.14,roughness:.46,side:T.DoubleSide}),
+    doorIn:paint(0xede2ca,.36,.06,.08),
+    shell:paint(0xf4ebd6,.34,.05,.06),
+    seat:seatBlue, seam:seatSeam, poleAccent:paint(0x2f7fe0,.25,.3,.15),
+  },
+  // Classic Baku Metro retro 81-717: cobalt blue body, crisp white chevron/beltline,
+  // vintage cream-yellow interior walls, mahogany vinyl bench seats & round headlights.
+  '81-717':{
+    retro:true,
+    body:paint(0x164a8f,.36,.22),
+    band:paint(0xe5e9ec,.36,.16),
+    stripe:paint(0xf4f6f8,.35,.1),
+    skirt:paint(0x0c2854,.4,.22),
+    roof:paint(0xb8bfc6,.48,.3),
+    wall:paint(0xe7dfb8,.42,.04,.07),
+    ceiling:new T.MeshStandardMaterial({color:0xeee8d2,emissive:0xece4cb,emissiveIntensity:.14,roughness:.5,side:T.DoubleSide}),
+    doorIn:paint(0xd8d2b6,.4,.05,.06),
+    shell:paint(0xd4ccb0,.38,.05,.06),
+    seat:paint(0x6b2f24,.46,.04,.05),
+    seam:paint(0x3a1913,.56,.03,.02),
+    poleAccent:paint(0xb8bec4,.25,.8),
+  },
+}
 const floorGrey=paint(0x6f7378,.7,.05)
 // Inside, as in photos of Baku's 81-765: light grey walls and ceiling
 // panels, bright blue door leaves and grab poles, blue seats and floor.
@@ -295,16 +338,16 @@ const pictogram=label(128,192,c=>{
   c.beginPath(); c.arc(64,50,16,0,Math.PI*2); c.fill()
   c.fillRect(48,72,32,58); c.fillRect(50,128,11,44); c.fillRect(67,128,11,44)
 })
-function doorLeaf(g:T.Group,x:number,s:number,z:number,dir:number,sticker:boolean) {
+function doorLeaf(g:T.Group,x:number,s:number,z:number,dir:number,sticker:boolean,pal:LiveryPalette) {
   const leaf=new T.Group()
   leaf.position.set(x,.02,z+dir*leafWidth/2)
   leaf.rotation.y=s>0?Math.PI/2:-Math.PI/2
   g.add(leaf)
-  const face=new T.Mesh(leafFace,violet)
+  const face=new T.Mesh(leafFace,pal.body)
   face.position.z=.02
-  const back=new T.Mesh(leafBack,doorInside)
+  const back=new T.Mesh(leafBack,pal.doorIn)
   back.position.z=-.02
-  const edge=new T.Mesh(leafEdge,violet)
+  const edge=new T.Mesh(leafEdge,pal.body)
   edge.position.z=-.02
   leaf.add(face,back,edge)
   const rim=new T.Mesh(leafGasket,rubber)
@@ -313,7 +356,7 @@ function doorLeaf(g:T.Group,x:number,s:number,z:number,dir:number,sticker:boolea
   // Door glass is tinted dark grey, as on the real cars.
   box(leaf,doorGlass,0,1.235,0,leafWidth-.2,1.37,.01)
   box(leaf,rubber,-dir*s*(leafWidth/2-.01),1.01,.0,.03,2.02,.06)
-  box(leaf,lavender,0,.95,.022,leafWidth,.06,.004)
+  box(leaf,pal.stripe,0,.95,.022,leafWidth,pal.retro?.11:.06,.004)
   if(sticker)sheet(leaf,pictogram,0,1.72,.03,.09,.135)
 }
 
@@ -326,55 +369,45 @@ function sheetAt(x:number,y:number,z:number,w:number,h:number,ry:number,mat:T.Ma
 
 // Doors on the platform side (+x) go into two groups so they can slide open.
 type Doors={minus:T.Group,plus:T.Group}
-function carriage(g:T.Group,i:number,art:ReturnType<typeof screens>,doors:Doors,liveDisplays:T.Group) {
+function carriage(g:T.Group,i:number,art:ReturnType<typeof screens>,doors:Doors,liveDisplays:T.Group,pal:LiveryPalette) {
   chassis(g)
   const cab=i===0||i===count-1
   const outer=1.35, inner=1.27
   for(const s of [-1,1]) {
     for(const [a,b] of wallSpans()) {
-      // Violet outer skin and white inner lining, both cut for the window,
-      // joined by a black gasket; a clear pane and a top-hung vent.
-      sideMesh(g,wallShape(a,b,s,0,2.68),violet,s*outer,s)
-      sideMesh(g,wallShape(a,b,-s,.04,2.5),cabinWall,s*inner,-s)
+      // Outer skin and inner lining, both cut for the window, joined by a black gasket.
+      sideMesh(g,wallShape(a,b,s,0,2.68),pal.body,s*outer,s)
+      sideMesh(g,wallShape(a,b,-s,.04,2.5),pal.wall,s*inner,-s)
       const {z0,z1}=windowsOf(a,b)
-      // White reveal on the inside, black rubber gasket on the outside.
       const gz=(z:number)=>s>0?-z:z
       const lo=Math.min(gz(z0),gz(z1)), hi=Math.max(gz(z0),gz(z1))
-      sideMesh(g,gasket(lo,hi,winBottom,winTop,winRadius,.05,.004),cabinWall,s*(inner-.005),s)
+      sideMesh(g,gasket(lo,hi,winBottom,winTop,winRadius,.05,.004),pal.wall,s*(inner-.005),s)
       sideMesh(g,gasket(lo,hi,winBottom,winTop,winRadius,.04),rubber,s*(outer-.025),s)
       box(g,glass,s*(outer-.03),(winBottom+winTop)/2,(z0+z1)/2,.01,winTop-winBottom,z1-z0)
       box(g,rubber,s*(outer-.025),1.71,(z0+z1)/2,.02,.035,z1-z0)
-      // Route map of the Green line above the window, inside.
       if(b-a>2.6)liveDisplays.add(sheetAt(s*(inner-.012),2.08,(a+b)/2+g.position.z,1.9,.2,s>0?-Math.PI/2:Math.PI/2,art.route))
-      // Darker skirt below and the light line at sill height.
-      box(g,deepViolet,s*(outer+.004),.17,(a+b)/2,.004,.34,b-a)
-      box(g,lavender,s*(outer+.006),.95,(a+b)/2,.004,.05,b-a)
+      box(g,pal.skirt,s*(outer+.004),.17,(a+b)/2,.004,.34,b-a)
+      box(g,pal.stripe,s*(outer+.006),.95,(a+b)/2,.004,pal.retro?.11:.05,b-a)
     }
-    // Lavender line and the lighter band along the top, over the doors too.
-    box(g,lilac,s*(outer+.005),2.37,0,.006,.62,2*half)
+    box(g,pal.band,s*(outer+.005),2.37,0,.006,.62,2*half)
     for(const d of doorsAt) {
-      // Door portal: rubber jambs and a header through the wall thickness,
-      // a yellow threshold and the leaves.
-      // White door surround inside, a slim black seal at the outer edge.
       for(const e of [-1,1]){
-        box(g,cabinWall,s*(inner+.02),1.02,d+e*(doorWidth/2+.02),.06,2.04,.04)
+        box(g,pal.wall,s*(inner+.02),1.02,d+e*(doorWidth/2+.02),.06,2.04,.04)
         box(g,rubber,s*(outer-.01),1.02,d+e*(doorWidth/2+.02),.03,2.04,.04)
       }
-      box(g,cabinWall,s*(inner+.02),2.06,d,.06,.05,doorWidth+.08)
+      box(g,pal.wall,s*(inner+.02),2.06,d,.06,.05,doorWidth+.08)
       box(g,rubber,s*(outer-.01),2.06,d,.03,.05,doorWidth+.08)
-      box(g,violet,s*outer,2.37,d,.02,.62,doorWidth)
-      box(g,cabinWall,s*inner,2.27,d,.02,.42,doorWidth)
+      box(g,pal.body,s*outer,2.37,d,.02,.62,doorWidth)
+      box(g,pal.wall,s*inner,2.27,d,.02,.42,doorWidth)
       box(g,yellow,s*(outer-.06),.045,d,.12,.01,doorWidth)
       const target=s>0?null:g
       for(const dir of [-1,1]) {
         const parent=target??(dir<0?doors.minus:doors.plus)
         const x=s*(outer+.02)+(target?0:g.position.x)
         const z=d+(target?0:g.position.z)
-        doorLeaf(parent,x,s,z+dir*.005,dir,dir>0)
+        doorLeaf(parent,x,s,z+dir*.005,dir,dir>0,pal)
       }
-      // Green LED strips down both sides of the doorway, inside.
       for(const e of [-1,1])box(g,ledGreen,s*(inner-.03),1.15,d+e*(doorWidth/2+.09),.01,1.6,.025)
-      // Information display housing above the door (live LED plane mounted separately).
       box(g,paint(0x8d939b,.35,.4),s*(inner-.03),2.17,d,.04,.15,1.24)
       liveDisplays.add(sheetAt(s*(inner-.055),2.17,d+g.position.z,1.18,.12,s>0?-Math.PI/2:Math.PI/2,art.display))
     }
@@ -400,13 +433,13 @@ function carriage(g:T.Group,i:number,art:ReturnType<typeof screens>,doors:Doors,
   vault.setAttribute('position',new T.Float32BufferAttribute(pos,3))
   vault.setAttribute('uv',new T.Float32BufferAttribute(new Array(pos.length/3*2).fill(0),2))
   vault.setIndex(idx); vault.computeVertexNormals()
-  g.add(new T.Mesh(vault,cabinCeiling))
+  g.add(new T.Mesh(vault,pal.ceiling))
   // One wide light panel down the middle of the ceiling.
   box(g,ceilingLight,0,2.585,0,.7,.012,2*half-.6)
   for(const xx of [-.62,.62])box(g,paint(0xa9aeb4,.4,.4),xx,2.5,0,.18,.015,2*half-.6)
   for(let z=-8;z<=8;z+=4)box(g,paint(0xd2bb93,.5,.2,.1),0,2.585,z,.5,.01,.9)
-  slab(g,roof,0,2.76,0,2.74,.28,2*half,.14)
-  // Continuous blue bench seats between doors (no white dividers between cushions),
+  slab(g,pal.roof,0,2.76,0,2.74,.28,2*half,.14)
+  // Continuous blue/burgundy bench seats between doors (no white dividers between cushions),
   // sleek tubular stainless-steel hoop handrails by the doors, and open wheelchair/
   // stroller multi-purpose bays at the cab ends of the head and tail cars.
   for(const s of [-1,1]) for(const [a,b] of wallSpans()) {
@@ -415,15 +448,13 @@ function carriage(g:T.Group,i:number,art:ReturnType<typeof screens>,doors:Doors,
       const dir=i===0?1:-1
       const cBay=dir*8.42
       const doorZ=dir*7.67
-      // Open standing space: hip-rest leaning rail + blue padded wheelchair cushion + floor decal.
       rod(g,poleSteel,s*.82,.04,doorZ,s*.82,2.46,doorZ,.018,8)
-      rod(g,poleWhite,s*.82,.7,doorZ,s*.82,1.5,doorZ,.022,8)
+      rod(g,pal.poleAccent,s*.82,.7,doorZ,s*.82,1.5,doorZ,.022,8)
       rod(g,poleSteel,s*.82,.95,doorZ,s*1.23,.95,doorZ,.016,8)
       rod(g,poleSteel,s*1.12,.92,cBay-.55,s*1.12,.92,cBay+.55,.018,8)
       rod(g,poleSteel,s*1.12,.92,cBay-.55,s*1.26,.92,cBay-.55,.015,8)
       rod(g,poleSteel,s*1.12,.92,cBay+.55,s*1.26,.92,cBay+.55,.015,8)
-      // Vertical padded wheelchair backrest on the inner wall (matches 81-765.B head car).
-      slab(g,seatBlue,s*1.2,.98,cBay,.065,.62,.36,.03)
+      slab(g,pal.seat,s*1.2,.98,cBay,.065,.62,.36,.03)
       const badge=sheetAt(s*1.163,.98,cBay,.3,.6,s>0?-Math.PI/2:Math.PI/2,wheelchairPad())
       g.add(badge)
       const fDecal=new T.Mesh(new T.PlaneGeometry(.76,.76),wheelchairFloor())
@@ -436,41 +467,36 @@ function carriage(g:T.Group,i:number,art:ReturnType<typeof screens>,doors:Doors,
     const l=b-a-.36, c=(a+b)/2
     if(l<.8)continue
     const n=Math.floor(l/.47), w=l/n
-    // Continuous seat & backrest bench with thin dark seams (zero white gaps between seats).
-    box(g,seatSeam,s*1.02,.43,c,.48,.055,l)
-    box(g,seatSeam,s*1.22,.79,c,.055,.58,l)
+    box(g,pal.seam,s*1.02,.43,c,.48,.055,l)
+    box(g,pal.seam,s*1.22,.79,c,.055,.58,l)
     for(let k=0;k<n;k++){
       const z=c-l/2+w*(k+.5)
-      slab(g,seatBlue,s*1.0,.48,z,.45,.075,w-.018,.025)
-      slab(g,seatBlue,s*1.19,.81,z,.055,.52,w-.018,.025,0,0,-s*.12)
+      slab(g,pal.seat,s*1.0,.48,z,.45,.075,w-.018,.025)
+      slab(g,pal.seat,s*1.19,.81,z,.055,.52,w-.018,.025,0,0,-s*.12)
     }
-    // Thin outer end-caps only at the two ends of each seat row.
     for(const e of [-1,1]){
       const ez=c+e*(l/2+.015)
-      slab(g,seatShell,s*1.02,.45,ez,.46,.08,.025,.01)
-      slab(g,seatShell,s*1.21,.8,ez,.065,.54,.025,.01,0,0,-s*.12)
+      slab(g,pal.shell,s*1.02,.45,ez,.46,.08,.025,.01)
+      slab(g,pal.shell,s*1.21,.8,ez,.065,.54,.025,.01,0,0,-s*.12)
     }
-    box(g,cabinWall,s*1.12,.22,c,.32,.4,l-.04)
+    box(g,pal.wall,s*1.12,.22,c,.32,.4,l-.04)
     for(const e of [-1,1]) {
       const z=c+e*(l/2+.06)
-      // Open tubular stainless-steel hoop guard rails beside the doors (no solid white slabs).
       rod(g,poleSteel,s*.8,.04,z,s*.8,1.6,z,.018,8)
-      rod(g,poleWhite,s*.8,.7,z,s*.8,1.5,z,.022,8)
+      rod(g,pal.poleAccent,s*.8,.7,z,s*.8,1.5,z,.022,8)
       rod(g,poleSteel,s*.8,1.6,z,s*1.0,2.0,z,.018,8)
       rod(g,poleSteel,s*1.0,2.0,z,s*1.0,2.46,z,.018,8)
       rod(g,poleSteel,s*.8,.56,z,s*1.25,.56,z,.016,8)
       rod(g,poleSteel,s*.8,.94,z,s*1.25,.94,z,.016,8)
     }
     rod(g,poleSteel,s*.95,2.0,c-l/2,s*.95,2.0,c+l/2,.015,8)
-    rod(g,poleWhite,s*.95,2.0,c-l/4,s*.95,2.0,c+l/4,.019,8)
+    rod(g,pal.poleAccent,s*.95,2.0,c-l/4,s*.95,2.0,c+l/4,.019,8)
   }
   for(const d of [-1,1]) {
     if((i===0 && d===1)||(i===count-1 && d===-1))continue
-    // Open walk-through gangway, as on the 81-765: a wide white portal and
-    // a grey bellows to the next car, so you can see down the whole train.
     const z=d*(half-.04), open=1.9, top=2.2
-    for(const e of [-1,1])box(g,cabinWall,e*(open/2+(2.56-open)/4),1.32,z,(2.56-open)/2,2.64,.04)
-    box(g,cabinWall,0,top+(2.64-top)/2,z,open,2.64-top,.04)
+    for(const e of [-1,1])box(g,pal.wall,e*(open/2+(2.56-open)/4),1.32,z,(2.56-open)/2,2.64,.04)
+    box(g,pal.wall,0,top+(2.64-top)/2,z,open,2.64-top,.04)
     const bellows=new T.Shape()
     rounded(bellows,-1.2,.03,1.2,2.34,.12)
     bellows.holes.push(rounded(new T.Path(),-open/2,.04,open/2,top,.1) as T.Path)
@@ -486,15 +512,13 @@ function carriage(g:T.Group,i:number,art:ReturnType<typeof screens>,doors:Doors,
     box(g,floorBlue,0,.035,d*(half+.11),open,.03,.3)
   }
   if(cab){
-    // Cab bulkhead: a full grey wall closing the saloon off from the driver's
-    // cab, with a locked door marked for staff.
     const end=i===0?1:-1, z=end*(half-.42)
-    box(g,cabinWall,0,1.34,z,2.62,2.68,.05)
-    box(g,partition,-.55,1.05,z-end*.03,.72,1.95,.02)
+    box(g,pal.wall,0,1.34,z,2.62,2.68,.05)
+    box(g,pal.shell,-.55,1.05,z-end*.03,.72,1.95,.02)
     box(g,doorGlass,-.55,1.45,z-end*.04,.42,.6,.01)
     sheet(g,cabNotice(),-.55,.98,z-end*.045,.5,.2,end>0?Math.PI:0)
     box(g,steel,-.25,1.0,z-end*.05,.03,.14,.03)
-    noseEnd(g,i===0,art,liveDisplays)
+    noseEnd(g,i===0,art,liveDisplays,pal)
   }
 }
 
@@ -513,34 +537,63 @@ const logo=label(256,128,c=>{
 },.8)
 const frontGlass=paint(0x141a22,.06,.6)
 const silverTrim=paint(0xe9ebef,.25,.6)
-function noseEnd(g:T.Group,lead:boolean,art:ReturnType<typeof screens>,liveDisplays:T.Group) {
+function noseEnd(g:T.Group,lead:boolean,art:ReturnType<typeof screens>,liveDisplays:T.Group,pal:LiveryPalette) {
   const n=group(g,0,0,lead?half:-half,lead?0:Math.PI)
-  // Violet shell and lower apron.
-  slab(n,violet,0,1.15,.05,2.74,2.6,.4,.18)
-  slab(n,violet,0,.12,.22,2.7,.5,.4,.12)
+  if(pal.retro){
+    // Classic Soviet/Baku Metro 81-717 flat cobalt-blue front with iconic white V-chevron
+    // stripe and twin pairs of round chrome-ringed headlights.
+    slab(n,pal.body,0,1.25,.05,2.74,2.5,.38,.08)
+    slab(n,pal.skirt,0,.12,.14,2.7,.48,.34,.08)
+    // Iconic white chevron "V" stripe meeting at front center.
+    for(const s of [-1,1]){
+      const bar=new T.Mesh(new T.BoxGeometry(1.15,.14,.025),pal.stripe)
+      bar.position.set(s*.62,.86,.265)
+      bar.rotation.z=s*.22
+      n.add(bar)
+    }
+    // Split twin dark windscreens with rubber gaskets.
+    for(const sx of [-.66,.66]){
+      box(n,rubber,sx,1.68,.265,1.06,.92,.04)
+      box(n,frontGlass,sx,1.68,.288,.96,.82,.015)
+    }
+    box(n,pal.band,0,2.34,.25,2.42,.3,.04)
+    liveDisplays.add(sheetAt(lead?0:0,2.34,g.position.z+(lead?half+.285:-(half+.285)),1.3,.18,lead?0:Math.PI,art.destination))
+    // Chrome-ringed round headlights (2 lower left + 2 lower right).
+    for(const s of [-1,1]){
+      for(const dx of [-.14,.14]){
+        const rim=new T.Mesh(new T.CylinderGeometry(.095,.095,.06,18),steel)
+        rim.rotation.x=Math.PI/2; rim.position.set(s*.92+dx,.68,.27); n.add(rim)
+        const lamp=new T.Mesh(new T.CylinderGeometry(.072,.072,.02,16),lead?headlight:taillight)
+        lamp.rotation.x=Math.PI/2; lamp.position.set(s*.92+dx,.68,.298); n.add(lamp)
+      }
+    }
+    sheet(n,logo,0,.78,.27,.4,.2)
+    sheet(n,art.number,.0,1.08,.27,.28,.11)
+    box(n,dark,0,-.18,.34,2.2,.25,.2)
+    box(n,shade,0,-.32,.56, .3,.22,.5)
+    return
+  }
+  // 81-765 "Moskva": violet shell, silver frame, black glass mask & vertical LED strips.
+  slab(n,pal.body,0,1.15,.05,2.74,2.6,.4,.18)
+  slab(n,pal.body,0,.12,.22,2.7,.5,.4,.12)
   box(n,silverTrim,0,.33,.43,2.5,.025,.02)
-  // Silver frame and the black glass mask.
   slab(n,silverTrim,0,1.52,.27,2.46,2.3,.1,.14)
   slab(n,mask,0,1.52,.31,2.34,2.18,.1,.11)
-  // Emergency door (left) and windscreen (right), divided below.
   box(n,rubber,-.38,1.5,.37,.04,2.1,.02)
   box(n,rubber,0,1.12,.37,2.3,.04,.02)
   box(n,frontGlass,-.8,1.7,.365,.72,1.05,.01)
   box(n,frontGlass,.38,1.7,.365,1.42,1.05,.01)
-  // Cab desk seen through the windscreen.
   box(n,shade,.4,1.18,.05,1.6,.2,.5)
   box(n,dark,-.8,1.3,.1,.6,.04,.3)
   liveDisplays.add(sheetAt(lead?.38:-.38,2.4,g.position.z+(lead?half+.37:-(half+.37)),1.3,.2,lead?0:Math.PI,art.destination))
   sheet(n,logo,.38,.78,.37,.42,.21)
   sheet(n,art.number,.95,.78,.37,.32,.12)
   box(n,paint(0x9aa0a8,.3,.7),-.45,1.05,.37,.06,.06,.02)
-  // Light clusters running up both front corners.
   for(const s of [-1,1]) {
     box(n,mask,s*1.24,1.6,.3,.12,1.2,.08)
     box(n,silverTrim,s*1.24,1.6,.345,.07,1.15,.01)
     for(let k=0;k<6;k++)ball(n,lead?headlight:taillight,s*1.24,1.12+k*.19,.352,.025,.025,.01)
   }
-  // Coupler and buffer beam.
   box(n,dark,0,-.18,.38,2.2,.25,.2)
   box(n,shade,0,-.32,.6,.3,.22,.5)
 }
@@ -592,12 +645,13 @@ function timetable(t:number) {
   return 1e4
 }
 
-async function consist(scene:T.Scene,probes:T.Data3DTexture,terminus:string) {
+async function consist(scene:T.Scene,probes:T.Data3DTexture,terminus:string,livery:TrainModel) {
   const root=new T.Group()
   const art=screens(terminus)
+  const pal=PALETTES[livery]
   const liveDisplays=new T.Group()
   const doorRoots={minus:new T.Group(),plus:new T.Group()}
-  for(let i=0;i<count;i++)carriage(group(root,0,0,-10-i*20),i,art,doorRoots,liveDisplays)
+  for(let i=0;i<count;i++)carriage(group(root,0,0,-10-i*20),i,art,doorRoots,liveDisplays,pal)
   const cars=await batchScene(root)
   const minus=await batchScene(doorRoots.minus)
   const plus=await batchScene(doorRoots.plus)
@@ -633,12 +687,45 @@ function doorOpening(p:ReturnType<typeof phase>) {
   return s(p.arrived+1.4,p.arrived+3.6,p.u)*(1-s(p.departs-4.2,p.departs-1.9,p.u))
 }
 
+type TrainPair={
+  cars:T.Group, back:T.Group
+  doors:(open:number)=>void, backDoors:(open:number)=>void
+  setRouteA:(t:string,d:string)=>void, setRouteB:(t:string,d:string)=>void
+  setMapA:(t:string,h:string,hd:number,l:boolean)=>void, setMapB:(t:string,h:string,hd:number,l:boolean)=>void
+}
 // Two trains: towards 28 May and Xətai on the left track, towards
 // Elmlər Akademiyası and Dərnəgül on the right, half a cycle apart.
+// Supports lazy-loaded switching between modern violet 81-765 and retro blue 81-717.
 export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
-  const {cars,doors,setRoute:setRouteA,setMap:setMapA}=await consist(scene,probes,'XƏTAİ')
-  const {cars:back,doors:backDoors,setRoute:setRouteB,setMap:setMapB}=await consist(scene,probes,'DƏRNƏGÜL')
-  back.rotation.y=Math.PI
+  const buildPair=async(livery:TrainModel):Promise<TrainPair>=>{
+    const a=await consist(scene,probes,'XƏTAİ',livery)
+    await yieldPage()
+    const b=await consist(scene,probes,'DƏRNƏGÜL',livery)
+    b.cars.rotation.y=Math.PI
+    return {
+      cars:a.cars, back:b.cars,
+      doors:a.doors, backDoors:b.doors,
+      setRouteA:a.setRoute, setRouteB:b.setRoute,
+      setMapA:a.setMap, setMapB:b.setMap,
+    }
+  }
+  const cache:Partial<Record<TrainModel,TrainPair>>={}
+  let activeModel:TrainModel=driver.model
+  let loadingModel:TrainModel|null=null
+  cache[activeModel]=await buildPair(activeModel)
+  const ensureModel=(m:TrainModel)=>{
+    if(cache[m] || loadingModel===m)return
+    loadingModel=m
+    void buildPair(m).then(pair=>{
+      cache[m]=pair
+      pair.cars.visible=false
+      pair.back.visible=false
+    }).catch(err=>console.error('train model',m,err)).finally(()=>{loadingModel=null})
+  }
+  window.addEventListener('metro-train-model',e=>{
+    const m=(e as CustomEvent<TrainModel>).detail
+    if(m==='81-765'||m==='81-717')ensureModel(m)
+  })
   const half=phase(0).period/2
   // ?rail=seconds shifts the timetable, for screenshots.
   const offset=Number(new URLSearchParams(location.search).get('rail'))||0
@@ -671,8 +758,9 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
       }
       return route.nextStation===st.id ? `İstiqamət: ${route.terminus}` : `Növbəti stansiya: ${route.nextName}`
     }
-    setRouteA(r0.terminus,doorLineFor(r0,p,drv0))
-    setRouteB(r1.terminus,doorLineFor(r1,q,drv1))
+    const cur=cache[activeModel]!
+    cur.setRouteA(r0.terminus,doorLineFor(r0,p,drv0))
+    cur.setRouteB(r1.terminus,doorLineFor(r1,q,drv1))
     service.railNow=now
     if(p.u>=p.departs)service.lastDeparture=p.startOfCycle+p.departs
     // Route-aware door warning before track 0 pulls out, plus motor pull-away.
@@ -700,6 +788,17 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
       if(ph.u<ph.departs-announce || route.nextStation===st.id)return {heading:0,lit:true}
       return {heading:1,lit:blink}
     }
+    if(driver.model!==activeModel){
+      ensureModel(driver.model)
+      if(cache[driver.model]){
+        const prevPair=cache[activeModel]!
+        prevPair.cars.visible=false
+        prevPair.back.visible=false
+        activeModel=driver.model
+      }
+    }
+    const pair=cache[activeModel]!
+    const {cars,back,doors,backDoors,setMapA,setMapB}=pair
     const mA=mapState(r0,p,drv0)
     setMapA(r0.terminus,st.name,mA.heading,mA.lit)
     const front=drv0?driver.front:timetable(now)

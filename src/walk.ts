@@ -10,7 +10,7 @@ import { StepCycle, paceScale, runSpeed, walkSpeed } from './steps'
 import { escalator, heightAt, lower, upper } from './escalator'
 import { hall, pylonCentres, vestibule } from './baku'
 import { trains, ride } from './train'
-import { driver, toggleDriverMode, setNotch, emergencyBrake, toggleDriverDoors, flipDriverDirection, soundHorn } from './driver'
+import { driver, toggleDriverMode, setNotch, emergencyBrake, toggleDriverDoors, flipDriverDirection, soundHorn, cycleCabCamera, toggleWiper, toggleHeadlight } from './driver'
 import { currentStation, isShallowStation, stationState } from './stations'
 
 const {damp,clamp}=T.MathUtils
@@ -436,6 +436,9 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
       if(e.code==='KeyO' && !e.repeat){audio.start();toggleDriverDoors();return}
       if(e.code==='KeyB' && !e.repeat){audio.start();soundHorn();return}
       if(e.code==='KeyQ' && !e.repeat){audio.start();flipDriverDirection();return}
+      if(e.code==='KeyC' && !e.repeat){cycleCabCamera();return}
+      if(e.code==='KeyK' && !e.repeat){toggleWiper();return}
+      if(e.code==='KeyJ' && !e.repeat){toggleHeadlight();return}
       if(e.code==='Space' && !e.repeat){e.preventDefault();audio.start();emergencyBrake();return}
       if((e.code==='KeyW' || e.code==='ArrowUp') && !e.repeat){e.preventDefault();audio.start();setNotch(driver.notch+1);return}
       if((e.code==='KeyS' || e.code==='ArrowDown') && !e.repeat){e.preventDefault();audio.start();setNotch(driver.notch-1);return}
@@ -469,6 +472,24 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
       document.body.classList.remove('journey')
       const trackX=driver.track===0?-10.75:10.75
       const dir=driver.track===0?1:-1
+      const baseYaw=dir>0?Math.PI:0
+      if(driver.cameraMode===1){
+        // Elevated roof-chase camera (stays cleanly below tunnel crown 3.67 m).
+        const camZ=dir*(driver.front-14.5)
+        camera.position.set(trackX,3.30,camZ)
+        camera.lookAt(trackX,1.65,dir*(driver.front+18))
+        audio.position(trackX,camZ,baseYaw)
+        return driver.speed
+      }
+      if(driver.cameraMode===2){
+        // Low front-3/4 cinematic camera watching headlights & livery approach.
+        const camX=trackX+dir*1.0
+        const camZ=dir*(driver.front+12.5)
+        camera.position.set(camX,1.85,camZ)
+        camera.lookAt(trackX,1.35,dir*(driver.front-4))
+        audio.position(camX,camZ,baseYaw+Math.PI)
+        return driver.speed
+      }
       const cabZ=dir*(driver.front+.65)
       const sway=Math.min(1,driver.speed/14)
       // Smooth left/right cab lean + glance maneuver (A/← left, D/→ right).
@@ -478,7 +499,6 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
       const camY=1.68+Math.sin(t*14.5)*.006*sway
       const yawNow=driver.lookYaw+driver.lean*.32
       camera.position.set(camX,camY,cabZ)
-      const baseYaw=dir>0?Math.PI:0
       camera.rotation.order='YXZ'
       camera.rotation.set(driver.lookPitch,baseYaw+yawNow,-driver.lean*.028)
       audio.position(camX,cabZ,baseYaw+yawNow)

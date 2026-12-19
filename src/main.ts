@@ -7,7 +7,9 @@ import { ride } from './train'
 import {
   driver, stepDriver, renderDriverHud, toggleDriverMode, cabClearSwitch,
   setNotch, emergencyBrake, toggleDriverDoors, flipDriverDirection, soundHorn, switchBranchAt28May,
+  cycleCabCamera, toggleTrainModel, toggleWiper, toggleHeadlight,
 } from './driver'
+import { createCabRig } from './cab'
 import { obstacles, restoreStationObstacles, snapshotStationObstacles } from './parts'
 import { isMobile } from './device'
 import { sectionStation } from './visibility'
@@ -125,7 +127,24 @@ async function boot() {
   bindCab('cabDirBtn',flipDriverDirection)
   bindCab('cabBrakeBtn',emergencyBrake)
   bindCab('cabBranchBtn',switchBranchAt28May)
+  bindCab('cabCamBtn',cycleCabCamera)
+  bindCab('cabModelBtn',toggleTrainModel)
+  bindCab('cabWiperBtn',toggleWiper)
+  bindCab('cabLampBtn',toggleHeadlight)
   bindCab('cabExitBtn',toggleDriverMode)
+  const trainModelBtn=document.getElementById('trainModelBtn')
+  const syncTrainBtn=()=>{if(trainModelBtn)trainModelBtn.textContent=driver.model}
+  syncTrainBtn()
+  if(trainModelBtn)trainModelBtn.onclick=e=>{e.stopPropagation();toggleTrainModel();syncTrainBtn()}
+  window.addEventListener('metro-train-model',syncTrainBtn)
+  const shiftToast=document.getElementById('cabSummary')
+  window.addEventListener('metro-driver-summary',e=>{
+    const msg=(e as CustomEvent<string>).detail
+    if(!shiftToast || !msg)return
+    shiftToast.textContent=msg
+    shiftToast.classList.add('on')
+    setTimeout(()=>shiftToast.classList.remove('on'),6000)
+  })
   const syncStationUI=()=>{
     const st=currentStation()
     badgeName.textContent=st.fullName
@@ -240,6 +259,7 @@ async function boot() {
   ui.progress(86)
   await yieldPage()
   const train=await passingTrain(scene,probes)
+  const cab=createCabRig(scene)
   const people=enableCrowd?await crowd(scene,probes,camera):()=>{}
   const clocks=intervalClocks(scene)
   const notes=visitorNotes(KHAMSA)
@@ -305,6 +325,7 @@ async function boot() {
     stepDriver(dt)
     renderDriverHud()
     train(transit.railSeconds)
+    cab.update(driver.track===0?-10.75:10.75,driver.track===0?1:-1,driver.track===0?Math.PI:0,elapsed)
     clocks()
     steps(elapsed)
     particles(dustTime)

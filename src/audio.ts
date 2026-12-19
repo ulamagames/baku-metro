@@ -267,8 +267,37 @@ export class Soundscape {
       osc.start(now); osc.stop(now+.66)
     }
   }
+  private playAlsBeep(){
+    const ctx=this.ctx
+    if(!ctx||this.muted)return
+    const now=ctx.currentTime
+    // Twin-pulse cab ALS-ARS ATP warning beep.
+    for(const dt of [0,.18]){
+      const osc=ctx.createOscillator(), g=ctx.createGain()
+      osc.type='triangle'; osc.frequency.setValueAtTime(1480,now+dt)
+      g.gain.setValueAtTime(.0001,now+dt)
+      g.gain.linearRampToValueAtTime(.09,now+dt+.015)
+      g.gain.exponentialRampToValueAtTime(.0001,now+dt+.12)
+      osc.connect(g).connect(this.master!)
+      osc.start(now+dt); osc.stop(now+dt+.14)
+    }
+  }
+  private playNotchClick(){
+    const ctx=this.ctx
+    if(!ctx||this.muted)return
+    const now=ctx.currentTime
+    const osc=ctx.createOscillator(), g=ctx.createGain()
+    osc.type='square'; osc.frequency.setValueAtTime(185,now)
+    osc.frequency.exponentialRampToValueAtTime(68,now+.035)
+    g.gain.setValueAtTime(.06,now)
+    g.gain.exponentialRampToValueAtTime(.0001,now+.04)
+    osc.connect(g).connect(this.master!)
+    osc.start(now); osc.stop(now+.045)
+  }
   play(name:string,x:number,z:number,offset=0,inCar=false){
     if(name==='horn'){this.playHorn();return}
+    if(name==='als-beep'){this.playAlsBeep();return}
+    if(name==='notch-click'){this.playNotchClick();return}
     if(name==='chime-next'||name==='chime-arrive'){
       this.playChime(name==='chime-arrive')
       return
@@ -451,7 +480,8 @@ export class Soundscape {
     const along=nose.value-z
     const away=Math.max(-along,along-trainLength,0)
     const dx=-10.75-x,dz=Math.min(0,along)+Math.max(0,along-trainLength)
-    const pan=(dx*Math.cos(yaw)-dz*Math.sin(yaw))/Math.hypot(dx,dz)
+    const dist=Math.hypot(dx,dz)
+    const pan=dist>1e-4?(dx*Math.cos(yaw)-dz*Math.sin(yaw))/dist:0
     this.direction!.pan.setTargetAtTime(pan*.72,this.ctx.currentTime,.052)
     this.joints(z)
     // The train stops at the platform: scale the rumble with its actual speed
