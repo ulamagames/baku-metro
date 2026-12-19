@@ -1,86 +1,91 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js'
 import { obstacles } from './parts'
 import { lightMaterials } from './materials'
 import { trains, seatLayout } from './train'
 import { hall, passageCentres, pylonCentres } from './baku'
 import { escalator, heightAt, lower, upper } from './escalator'
 
-// A crowd of passengers, all built from Xaliq.glb. The model's parts are
-// grouped into a simple rig (hips, torso, head, thighs, shins) and drawn
-// with one instanced mesh per part and material, near and far detail.
-// People come down the escalators, wait on the platforms, sit, wander to
-// look at the mosaics, get bored, board and leave on trains, arrive on
-// trains, and go back up. How busy the station is rises and falls.
+// A crowd of passengers, all built from Xaliq.glb: a rigged 1.70 m model
+// with Idle, Walk, SitDown, Seated and StandUp animations. The nearest
+// people are full skinned clones driven by the animations; everyone else is
+// drawn instanced, each body part following its bone, from tables of bone
+// poses sampled at 30 fps. People come down the escalators, wait on the
+// platforms, sit, wander to look at the mosaics, get bored, board and leave
+// on trains, arrive on trains, and go back up. How busy it is rises and falls.
 
-const KNEE=.47, CROTCH=.78, WAIST=1.02
-type Part='hips'|'torso'|'head'|'thighA'|'thighB'|'shinA'|'shinB'
-const PARTS:Part[]=['hips','torso','head','thighA','thighB','shinA','shinB']
-const PIVOT:Record<Part,T.Vector3>={
-  hips:new T.Vector3(0,0,0),
-  torso:new T.Vector3(0,WAIST,0),
-  head:new T.Vector3(0,1.5,0),
-  thighA:new T.Vector3(-.12,.88,0), thighB:new T.Vector3(.12,.88,0),
-  shinA:new T.Vector3(-.12,.47,0), shinB:new T.Vector3(.12,.47,0),
-}
+type Clip='Idle'|'Walk'|'SitDown'|'Seated'|'StandUp'
+const CLIPS:Clip[]=['Idle','Walk','SitDown','Seated','StandUp']
+const LOOP:Record<Clip,boolean>={Idle:true,Walk:true,SitDown:false,Seated:true,StandUp:false}
+// From the model's notes: walk speed at 1x, seat 40 cm high, 32 cm behind the origin.
+const STRIDE=.69, SEAT_H=.40, SEAT_BACK=.32, SIT_TIME=1.5
+const FPS=30, NEAR=8
 
-function partFor(name:string, x:number, y:number):Part {
-  if (/^(Portrait|Ear)/.test(name)) return 'head'
-  if (/^Tee/.test(name) && y<WAIST) return 'hips'
-  if (/^(Neck|Tee|Sleeve|CrossedArm|Arm|Finger|Thumb|Bracelet|Watch|Dial|Hands)/.test(name)) return 'torso'
-  if (/^(Sneaker|Lace)/.test(name)) return x<0?'shinA':'shinB'
-  if (/^Joggers/.test(name)) {
-    if (y>CROTCH) return 'hips'
-    return y>KNEE?(x<0?'thighA':'thighB'):(x<0?'shinA':'shinB')
-  }
-  return 'hips'
-}
-
-type Piece={part:Part,material:T.Material,geometry:T.BufferGeometry}
-// Split every mesh by triangle into parts and re-express it around the
-// part's pivot; merge pieces that share part and material.
-function rigPieces(scene:T.Object3D):Piece[] {
-  scene.updateMatrixWorld(true)
-  const buckets=new Map<string,{part:Part,material:T.Material,geos:T.BufferGeometry[]}>()
+type Piece={geometry:T.BufferGeometry,material:T.Material,bone:number,pre:T.Matrix4}
+// Split each skinned mesh by triangle into rigid pieces that follow the
+// bone with the most weight, with geometry in bind space.
+function rigidPieces(root:T.Object3D, bones:T.Bone[]):Piece[] {
+  root.updateMatrixWorld(true)
+  const out=new Map<string,{bone:number,material:T.Material,pre:T.Matrix4,p:number[],n:number[],u:number[]}>()
   const v=new T.Vector3(), n=new T.Vector3(), nm=new T.Matrix3()
-  scene.traverse(o=>{
-    if (!(o instanceof T.Mesh)) return
-    const src=o.geometry.index?o.geometry.toNonIndexed():o.geometry
-    const pos=src.attributes.position, nor=src.attributes.normal, uv=src.attributes.uv
-    nm.getNormalMatrix(o.matrixWorld)
-    const out=new Map<Part,{p:number[],n:number[],u:number[]}>()
+  root.traverse(o=>{
+    if (!(o instanceof T.SkinnedMesh)) return
+    const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry
+    const pos=g.attributes.position, nor=g.attributes.normal, uv=g.attributes.uv
+    const si=g.attributes.skinIndex, sw=g.attributes.skinWeight
+    const pre=o.matrixWorld.clone().multiply(o.bindMatrixInverse)
+    nm.getNormalMatrix(o.bindMatrix)
+    const local=o.skeleton.bones.map(b=>bones.indexOf(b))
     for (let i=0;i<pos.count;i+=3) {
-      let cx=0, cy=0
-      const tri:number[][]=[]
-      for (let j=0;j<3;j++) {
-        v.fromBufferAttribute(pos,i+j).applyMatrix4(o.matrixWorld)
-        tri.push([v.x,v.y,v.z]); cx+=v.x/3; cy+=v.y/3
+      const w=new Map<number,number>()
+      for (let j=0;j<3;j++) for (let c=0;c<4;c++) {
+        const b=local[si.getComponent(i+j,c)]
+        w.set(b,(w.get(b)??0)+sw.getComponent(i+j,c))
       }
-      const part=partFor(o.name,cx,cy)
-      if (!out.has(part)) out.set(part,{p:[],n:[],u:[]})
-      const b=out.get(part)!, pv=PIVOT[part]
+      const bone=[...w.entries()].reduce((a,b)=>b[1]>a[1]?b:a)[0]
+      const mat=(Array.isArray(o.material)?o.material[0]:o.material) as T.Material
+      const key=bone+'/'+mat.uuid+'/'+pre.elements.map(x=>x.toFixed(4)).join(',')
+      if (!out.has(key)) out.set(key,{bone,material:mat,pre,p:[],n:[],u:[]})
+      const b=out.get(key)!
       for (let j=0;j<3;j++) {
-        b.p.push(tri[j][0]-pv.x,tri[j][1]-pv.y,tri[j][2]-pv.z)
+        v.fromBufferAttribute(pos,i+j).applyMatrix4(o.bindMatrix); b.p.push(v.x,v.y,v.z)
         if (nor) {n.fromBufferAttribute(nor,i+j).applyMatrix3(nm).normalize(); b.n.push(n.x,n.y,n.z)} else b.n.push(0,1,0)
-        if (uv) b.u.push(uv.getX(i+j),uv.getY(i+j)); else b.u.push(0,0)
+        b.u.push(uv?uv.getX(i+j):0,uv?uv.getY(i+j):0)
       }
-    }
-    const mat=o.material as T.Material
-    for (const [part,b] of out) {
-      const g=new T.BufferGeometry()
-      g.setAttribute('position',new T.Float32BufferAttribute(b.p,3))
-      g.setAttribute('normal',new T.Float32BufferAttribute(b.n,3))
-      g.setAttribute('uv',new T.Float32BufferAttribute(b.u,2))
-      const key=part+'/'+mat.uuid
-      if (!buckets.has(key)) buckets.set(key,{part,material:mat,geos:[]})
-      buckets.get(key)!.geos.push(g)
     }
   })
-  return [...buckets.values()].map(b=>({part:b.part,material:b.material,geometry:mergeGeometries(b.geos)!}))
+  return [...out.values()].map(b=>{
+    const geometry=new T.BufferGeometry()
+    geometry.setAttribute('position',new T.Float32BufferAttribute(b.p,3))
+    geometry.setAttribute('normal',new T.Float32BufferAttribute(b.n,3))
+    geometry.setAttribute('uv',new T.Float32BufferAttribute(b.u,2))
+    return {geometry,material:b.material,bone:b.bone,pre:b.pre}
+  })
 }
 
-type Mode='pool'|'descend'|'walk'|'idle'|'sit'|'ascend'|'aboard'
+// Bone matrices (bone.matrixWorld · boneInverse) for every clip at 30 fps.
+function sampleClips(root:T.Object3D, clips:T.AnimationClip[], bones:T.Bone[], inverses:T.Matrix4[]) {
+  const tables={} as Record<Clip,{frames:number,m:Float32Array}>
+  const mixer=new T.AnimationMixer(root)
+  const tmp=new T.Matrix4()
+  for (const name of CLIPS) {
+    const clip=clips.find(c=>c.name===name)!
+    const action=mixer.clipAction(clip).play()
+    const frames=Math.ceil(clip.duration*FPS)+1
+    const m=new Float32Array(frames*bones.length*16)
+    for (let f=0;f<frames;f++) {
+      mixer.setTime(Math.min(clip.duration,f/FPS))
+      root.updateMatrixWorld(true)
+      bones.forEach((b,i)=>tmp.multiplyMatrices(b.matrixWorld,inverses[i]).toArray(m,(f*bones.length+i)*16))
+    }
+    action.stop()
+    tables[name]={frames,m}
+  }
+  return tables
+}
+
+type Mode='pool'|'descend'|'walk'|'idle'|'sit'|'stand'|'ascend'|'aboard'
 type Goal='wait'|'browse'|'leave'|'board'|'seat'|'roam'|'exitCar'
 type Agent={
   mode:Mode, x:number, y:number, z:number, heading:number, speed:number, scale:number,
@@ -88,13 +93,15 @@ type Agent={
   sit:number, seatKey:string, seatFrom:{x:number,z:number}|null, seatTo:{x:number,z:number,h:number}|null,
   train:number, offX:number, offZ:number, offH:number, lane:number,
   headYaw:number, lookAt:number, nextLook:number, born:number, bored:number,
+  clip:Clip, clipT:number, prev:Clip, prevT:number, blend:number,
+  sitT0:number, standT0:number, rise:number, after:(()=>void)|null,
 }
 
 const {clamp,damp,lerp}=T.MathUtils
 const wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
 const rnd=(a:number,b:number)=>a+Math.random()*(b-a)
 const pick=<X,>(xs:X[])=>xs[Math.floor(Math.random()*xs.length)]
-const WALK=1.25
+const WALK=1.05
 
 // Where things are, in station coordinates.
 const zone=(x:number)=>Math.abs(x)<4.45?0:Math.sign(x)
@@ -125,25 +132,48 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
   const base=import.meta.env.BASE_URL+'mosaics/'
   const [near,far]=await Promise.all([loader.loadAsync(base+'Xaliq.glb'),loader.loadAsync(base+'Xaliq-far.glb')])
   const N=clamp(Number(new URLSearchParams(location.search).get('crowd'))||100,0,200)
+  // Far: rigid pieces per bone, instanced.
+  const farMeshes:T.SkinnedMesh[]=[]
+  far.scene.traverse(o=>{if(o instanceof T.SkinnedMesh)farMeshes.push(o)})
+  const bones=farMeshes[0].skeleton.bones
+  const inverses=farMeshes[0].skeleton.boneInverses
+  const tables=sampleClips(far.scene,far.animations,bones,inverses)
   const group=new T.Group()
-  const draw:{lod:number,part:Part,mesh:T.InstancedMesh}[]=[]
-  for (const [lod,gltf] of [[0,near],[1,far]] as const) {
-    for (const p of rigPieces(gltf.scene)) {
-      const mesh=new T.InstancedMesh(p.geometry,p.material,N)
-      mesh.frustumCulled=false
-      mesh.castShadow=false
-      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-      group.add(mesh)
-      draw.push({lod,part:p.part,mesh})
-    }
+  const draw:{piece:Piece,mesh:T.InstancedMesh}[]=[]
+  for (const piece of rigidPieces(far.scene,bones)) {
+    const mesh=new T.InstancedMesh(piece.geometry,piece.material,N)
+    mesh.frustumCulled=false
+    mesh.castShadow=false
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    group.add(mesh)
+    draw.push({piece,mesh})
   }
   scene.add(group)
-  if (!location.search.includes('plain')) lightMaterials(group,probes,true)
+  lightMaterials(group,probes,true)
+  // Near: full skinned clones with their own mixers.
+  const slots=Array.from({length:NEAR},()=>{
+    const root=cloneSkinned(near.scene)
+    root.visible=false
+    root.traverse(o=>{if(o instanceof T.Mesh){o.frustumCulled=false;o.castShadow=false}})
+    scene.add(root)
+    lightMaterials(root as T.Group,probes,true)
+    const mixer=new T.AnimationMixer(root)
+    const actions={} as Record<Clip,T.AnimationAction>
+    for (const c of CLIPS) {
+      const action=mixer.clipAction(near.animations.find(x=>x.name===c)!)
+      action.setLoop(LOOP[c]?T.LoopRepeat:T.LoopOnce,Infinity)
+      action.clampWhenFinished=true
+      action.play(); action.setEffectiveWeight(0)
+      actions[c]=action
+    }
+    return {root,mixer,actions,agent:-1}
+  })
 
   const agents:Agent[]=Array.from({length:N},()=>({
-    mode:'pool',x:0,y:0,z:0,heading:0,speed:0,scale:rnd(.94,1.05),route:[],goal:'wait',side:1,until:0,gait:rnd(0,6),
+    mode:'pool',x:0,y:0,z:0,heading:0,speed:0,scale:rnd(.99,1.09),route:[],goal:'wait',side:1,until:0,gait:rnd(0,6),
     sit:0,seatKey:'',seatFrom:null,seatTo:null,train:-1,offX:0,offZ:0,offH:0,lane:0,
     headYaw:0,lookAt:0,nextLook:0,born:0,bored:0,
+    clip:'Idle',clipT:rnd(0,3),prev:'Idle',prevT:0,blend:1,sitT0:-1,standT0:-1,rise:0,after:null,
   }))
   const boxes=agents.map(()=>({x:1e4,z:0,w:.24,d:.22,height:1.9}))
   obstacles.push(...boxes)
@@ -163,7 +193,7 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
       const free=platformSeats.filter(s=>!taken.has(s.key))
       if (!free.length) return plan(a,t)
       const s=pick(free); taken.add(s.key); a.seatKey=s.key; a.side=Math.sign(s.x)
-      go(a,{x:Math.sign(s.x)*7.25,z:s.z},'seat'); a.seatTo={x:s.x,z:s.z,h:s.h}
+      go(a,{x:Math.sign(s.x)*7.3,z:s.z},'seat'); a.seatTo={x:s.x+Math.sign(s.x)*SEAT_BACK,z:s.z,h:s.h}; a.rise=.495-SEAT_H
     } else if (r<.84) {
       const s=Math.random()<.5?-1:1
       go(a,{x:s*(hall.half-.9),z:pick(pylonCentres)+rnd(-.6,.6)},'browse'); a.side=s
@@ -179,6 +209,10 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     a.route=path(a,{x:a.lane-.2,z:lower-.4}); a.goal='leave'; a.mode='walk'
   }
   function freeSeat(a:Agent){ if (a.seatKey) taken.delete(a.seatKey); a.seatKey='' }
+  // Get up from a seat (StandUp plays through), then carry on.
+  function standUp(a:Agent, t:number, then:()=>void) {
+    freeSeat(a); a.mode='stand'; a.standT0=t; a.sitT0=-1; a.after=then
+  }
 
   function spawnDown(t:number) {
     const a=agents.find(a=>a.mode==='pool'); if (!a) return
@@ -192,21 +226,18 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     const seats=trainSeats.map((s,k)=>({s,k})).filter(({k})=>!taken.has('t'+i+k))
     if (sitting && seats.length) {
       const {s,k}=pick(seats); taken.add('t'+i+k); a.seatKey='t'+i+k
-      a.offX=dir*(s.x+s.side*.05); a.offZ=dir*s.z; a.offH=wrap((dir*s.side>0?-Math.PI/2:Math.PI/2)); a.sit=1
+      a.offX=dir*(s.x-s.side*SEAT_BACK); a.offZ=dir*s.z; a.offH=wrap((dir*s.side>0?-Math.PI/2:Math.PI/2)); a.sit=1; a.rise=.51-SEAT_H
     } else {
       const door=pick(tr.doors), dz=door-tr.front
-      a.offX=rnd(-.35,.35); a.offZ=dz+rnd(-.5,.5); a.offH=rnd(-Math.PI,Math.PI); a.sit=0
+      a.offX=rnd(-.35,.35); a.offZ=dz+rnd(-.5,.5); a.offH=rnd(-Math.PI,Math.PI); a.sit=0; a.rise=0
     }
   }
 
   // ---------------------------------------------------------- per frame
-  const root=new T.Matrix4(), hips=new T.Matrix4(), torso=new T.Matrix4()
-  const tmp=new T.Matrix4(), q=new T.Quaternion(), e=new T.Euler(), one=new T.Vector3(1,1,1), p=new T.Vector3()
+  const root=new T.Matrix4(), m=new T.Matrix4(), boneM=new T.Matrix4()
+  const q=new T.Quaternion(), p=new T.Vector3(), sc=new T.Vector3()
   const hidden=new T.Matrix4().makeScale(0,0,0)
   const cam=new T.Vector3()
-  const mats:Record<Part,T.Matrix4>=Object.fromEntries(PARTS.map(k=>[k,new T.Matrix4()])) as Record<Part,T.Matrix4>
-  const local=(x:number,y:number,z:number,rx:number,ry:number,rz:number)=>
-    tmp.compose(p.set(x,y,z),q.setFromEuler(e.set(rx,ry,rz,'YXZ')),one)
 
   function step(a:Agent, dt:number) {
     const target=a.route[0]
@@ -231,7 +262,7 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     const target=Math.round(6+busy*(N*.7))
     if (inStation<target && t>nextSpawn) {spawnDown(t); nextSpawn=t+rnd(.6,2.4)*(1.3-busy)}
     if (inStation>target+4 && t>nextLeave) {
-      const a=agents.find(a=>a.mode==='idle'&&a.goal!=='board'); if (a) {freeSeat(a);a.sit=0;leave(a)}
+      const a=agents.find(a=>a.mode==='idle'&&a.goal!=='board'); if (a) leave(a)
       nextLeave=t+rnd(2,5)
     }
 
@@ -252,10 +283,11 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
         st.opened=true
         for (const k of [...riding[i]]) {
           if (Math.random()>.55) continue
-          const a=agents[k]; riding[i].delete(k); freeSeat(a)
-          a.x=tr.x+a.offX; a.z=tr.front+a.offZ; a.sit=0; a.mode='walk'; a.train=-1
+          const a=agents[k]; riding[i].delete(k)
+          a.x=tr.x+a.offX; a.z=tr.front+a.offZ; a.heading=a.offH; a.train=-1
           const door=tr.doors.reduce((u,v)=>Math.abs(v-a.z)<Math.abs(u-a.z)?v:u)
-          a.route=[{x:tr.x,z:door},{x:s*8.4,z:door+rnd(-.4,.4)}]; a.goal='exitCar'; a.until=t
+          const out=()=>{a.sit=0;a.y=0;a.mode='walk';a.route=[{x:tr.x,z:door},{x:s*8.4,z:door+rnd(-.4,.4)}];a.goal='exitCar';a.until=t}
+          if (a.sit) {a.y=a.rise;standUp(a,t,out)} else {freeSeat(a);out()}
         }
       }
       if (tr.open>.85 && st.opened) {
@@ -264,8 +296,8 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
           if (Math.abs(a.x)<6) continue
           const door=tr.doors.reduce((u,v)=>Math.abs(v-a.z)<Math.abs(u-a.z)?v:u)
           if (Math.abs(door-a.z)>16 || Math.random()<.15*dt) continue
-          freeSeat(a); a.sit=0
-          a.route=[{x:s*8.9,z:door+rnd(-.3,.3)},{x:tr.x-s*.2,z:door}]; a.goal='board'; a.mode='walk'; a.train=i
+          const board=()=>{a.sit=0;a.y=0;a.route=[{x:s*8.9,z:door+rnd(-.3,.3)},{x:tr.x-s*.2,z:door}];a.goal='board';a.mode='walk';a.train=i}
+          if (a.mode==='sit') standUp(a,t,board); else {freeSeat(a);board()}
         }
       }
     })
@@ -287,7 +319,7 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
         }
         case 'aboard': {
           const tr=trains[a.train]
-          a.x=tr.x+a.offX; a.z=tr.front+a.offZ; a.heading=a.offH; a.speed=0; a.y=0
+          a.x=tr.x+a.offX; a.z=tr.front+a.offZ; a.heading=a.offH; a.speed=0; a.y=a.sit?a.rise:0
           break
         }
         case 'walk': {
@@ -301,7 +333,7 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
             const tr=trains[a.train]
             if (tr.open>.6) ride(a,a.train,Math.random()<.6,t); else {a.mode='idle';a.goal='wait'}
           }
-          else if (a.goal==='seat') {a.mode='sit';a.seatFrom={x:a.x,z:a.z};a.until=t+rnd(25,90)}
+          else if (a.goal==='seat') {a.mode='sit';a.seatFrom={x:a.x,z:a.z};a.until=t+rnd(25,90);a.sitT0=t;a.sit=0}
           else if (a.goal==='exitCar') {Math.random()<.7?leave(a):plan(a,t)}
           else if (a.goal==='roam') plan(a,t)
           else {a.mode='idle';a.until=a.goal==='browse'?t+rnd(6,18):t+1e6}
@@ -309,12 +341,21 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
         }
         case 'sit': {
           a.speed=0
-          const st=a.seatTo!, from=a.seatFrom!
-          a.sit=Math.min(1,a.sit+dt/.9)
-          a.x=lerp(from.x,st.x,a.sit); a.z=lerp(from.z,st.z,a.sit)
-          a.heading+=wrap(st.h-a.heading)*Math.min(1,dt*5)
+          const st=a.seatTo!, from=a.seatFrom!, e=t-a.sitT0
+          const step=Math.min(1,e/.5)
+          a.x=lerp(from.x,st.x,step); a.z=lerp(from.z,st.z,step)
+          a.heading+=wrap(st.h-a.heading)*Math.min(1,dt*6)
+          a.sit=e<.5?0:1
+          a.y=a.rise*T.MathUtils.smootherstep(e,.5,.5+SIT_TIME)
           // Sitting is also waiting for the train on this side.
-          if (t>a.until && a.sit>=1) {freeSeat(a);a.sit=0;a.x=from.x;a.z=from.z;a.mode='walk';a.route=[{x:a.side*7.8,z:a.z}];a.goal='wait'}
+          if (t>a.until && e>.5+SIT_TIME) standUp(a,t,()=>{a.sit=0;a.y=0;a.mode='walk';a.route=[{x:a.side*7.8,z:a.z}];a.goal='wait'})
+          break
+        }
+        case 'stand': {
+          a.speed=0
+          const e=t-a.standT0
+          a.y=a.rise*(1-T.MathUtils.smootherstep(e,0,SIT_TIME))
+          if (e>=SIT_TIME) {a.standT0=-1;const then=a.after;a.after=null;then?.()}
           break
         }
         case 'idle': {
@@ -367,28 +408,67 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
       a.headYaw=damp(a.headYaw,clamp(want,-1.1,1.1),4,dt)
     }
 
-    // ---------------------------------------------------------- matrices
+    // ---------------------------------------------------------- animation
+    for (const a of agents) {
+      if (a.mode==='pool') continue
+      let want:Clip='Idle', time=0
+      if (a.mode==='stand') {want='StandUp'; time=t-a.standT0}
+      else if (a.mode==='sit' && a.sitT0>=0 && t-a.sitT0>=.5) {
+        const e=t-a.sitT0-.5
+        if (e<SIT_TIME) {want='SitDown'; time=e} else want='Seated'
+      }
+      else if (a.mode==='aboard' && a.sit) want='Seated'
+      else if (a.speed>.05) want='Walk'
+      if (want!==a.clip) {a.prev=a.clip; a.prevT=a.clipT; a.clip=want; a.clipT=0; a.blend=0}
+      if (want==='SitDown'||want==='StandUp') a.clipT=time
+      else a.clipT+=dt*(want==='Walk'?a.speed/(STRIDE*a.scale):1)
+      a.prevT+=dt
+      a.blend=Math.min(1,a.blend+dt/.25)
+    }
+
+    // ---------------------------------------------------------- drawing
+    // The nearest people get a full skinned clone.
+    const ranked=agents.map((a,k)=>({k,d:a.mode==='pool'?Infinity:cam.distanceToSquared(p.set(a.x,a.y+1,a.z))}))
+      .filter(r=>r.d<18*18).sort((x,y)=>x.d-y.d).slice(0,NEAR).map(r=>r.k)
+    const nearSet=new Set(ranked)
+    for (const s of slots) if (s.agent>=0 && !nearSet.has(s.agent)) {s.agent=-1;s.root.visible=false}
+    for (const k of ranked) {
+      if (slots.some(s=>s.agent===k)) continue
+      const s=slots.find(s=>s.agent<0); if (s) s.agent=k
+    }
+    for (const s of slots) {
+      if (s.agent<0) continue
+      const a=agents[s.agent]
+      s.root.visible=true
+      s.root.position.set(a.x,a.y,a.z)
+      s.root.rotation.y=a.heading
+      s.root.scale.setScalar(a.scale)
+      for (const c of CLIPS) {
+        const act=s.actions[c]
+        const w=c===a.clip?a.blend:(c===a.prev?1-a.blend:0)
+        act.setEffectiveWeight(w)
+        const time=c===a.clip?a.clipT:a.prevT
+        act.time=LOOP[c]?time%act.getClip().duration:Math.min(time,act.getClip().duration)
+      }
+      s.mixer.update(0)
+    }
+    // Everyone else: instanced pieces from the sampled bone tables.
+    const B=bones.length
     for (const [k,a] of agents.entries()) {
       const box=boxes[k]
-      if (a.mode==='pool') {for (const d of draw) d.mesh.setMatrixAt(k,hidden);box.x=1e4;continue}
-      box.x=(a.mode==='walk'||a.mode==='idle'||a.mode==='sit')?a.x:1e4; box.z=a.z
-      const moving=a.speed>.05
-      a.gait+=dt*a.speed*5
-      const sw=moving?Math.sin(a.gait)*.45*Math.min(1,a.speed/WALK):0
-      const sit=a.sit, breath=Math.sin(t*1.3+k)
-      root.compose(p.set(a.x,a.y,a.z),q.setFromAxisAngle(T.Object3D.DEFAULT_UP,a.heading),one.clone().setScalar(a.scale))
-      hips.copy(root).multiply(local(0,(moving?Math.abs(Math.cos(a.gait))*.025-.012:0)-.4*sit,0,0,0,0))
-      for (const [th,sh,sign] of [['thighA','shinA',1],['thighB','shinB',-1]] as const) {
-        const swing=sign*sw*(1-sit)
-        mats[th].copy(hips).multiply(local(PIVOT[th].x,PIVOT[th].y,PIVOT[th].z,-swing-Math.PI/2*sit,0,0))
-        mats[sh].copy(mats[th]).multiply(local(0,KNEE-PIVOT[th].y,0,Math.max(0,swing)*.7+Math.PI/2*sit,0,0))
+      const isNear=nearSet.has(k)&&slots.some(s=>s.agent===k)
+      if (a.mode==='pool') box.x=1e4
+      else {box.x=(a.mode==='walk'||a.mode==='idle'||a.mode==='sit'||a.mode==='stand')?a.x:1e4; box.z=a.z}
+      if (a.mode==='pool'||isNear) {for (const d of draw) d.mesh.setMatrixAt(k,hidden);continue}
+      const clip=a.blend>.5?a.clip:a.prev, time=a.blend>.5?a.clipT:a.prevT
+      const tb=tables[clip]
+      const f=LOOP[clip]?Math.floor(time*FPS)%(tb.frames-1):Math.min(tb.frames-1,Math.floor(time*FPS))
+      root.compose(p.set(a.x,a.y,a.z),q.setFromAxisAngle(T.Object3D.DEFAULT_UP,a.heading),sc.setScalar(a.scale))
+      for (const d of draw) {
+        boneM.fromArray(tb.m,(f*B+d.piece.bone)*16)
+        m.multiplyMatrices(root,d.piece.pre).multiply(boneM)
+        d.mesh.setMatrixAt(k,m)
       }
-      mats.hips.copy(hips)
-      torso.copy(hips).multiply(local(0,PIVOT.torso.y,0,(moving?.02:0)+breath*.004,a.headYaw*.2,moving?Math.sin(a.gait)*.015:Math.sin(t*.23+k)*.01))
-      mats.torso.copy(torso)
-      mats.head.copy(torso).multiply(local(0,PIVOT.head.y-PIVOT.torso.y,0,0,a.headYaw*.75,0))
-      const lod=cam.distanceTo(p.set(a.x,a.y+1,a.z))<13?0:1
-      for (const d of draw) d.mesh.setMatrixAt(k,d.lod===lod?mats[d.part]:hidden)
     }
     for (const d of draw) d.mesh.instanceMatrix.needsUpdate=true
   }
