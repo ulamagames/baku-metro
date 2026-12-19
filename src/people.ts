@@ -12,20 +12,20 @@ import { trains } from './train'
 // escalator to wait again.
 
 type Part = 'hips'|'torso'|'head'|'legL'|'legR'
-const PARTS:Record<string,Part> = {
-  'Head':'head','Ear L':'head','Ear R':'head',
-  'Neck':'torso','Shirt':'torso','Sleeve L':'torso','Sleeve R':'torso','Arm L':'torso','Arm R':'torso',
-  'Forearm R':'torso','Forearm L':'torso','Fingers':'torso',
-  'Trousers':'hips',
-  'Leg L':'legL','Foot L':'legL','Sole L':'legL',
-  'Leg R':'legR','Foot R':'legR','Sole R':'legR',
+// Which body part each mesh of Xaliq.glb (v3) moves with. Names ending in
+// -1 are on the figure's right (x < 0), names ending in 1 on its left.
+function partOf(name:string, centreX:number):Part {
+  if (/^(Portrait|Ear)/.test(name)) return 'head'
+  if (/^(Neck|Tee|Sleeve|CrossedArm|Finger|Thumb)/.test(name)) return 'torso'
+  if (/^(Sneaker|Lace)/.test(name)) return centreX<0?'legL':'legR'
+  return 'hips'
 }
 const PIVOT:Record<Part,T.Vector3> = {
   hips:new T.Vector3(0,0,0),
   torso:new T.Vector3(-.03,.9,0),
   head:new T.Vector3(.02,1.5,0),
-  legL:new T.Vector3(-.13,.86,0),
-  legR:new T.Vector3(.1,.86,0),
+  legL:new T.Vector3(-.12,.88,0),
+  legR:new T.Vector3(.12,.88,0),
 }
 
 const WAIT={x:7.9,z:12}
@@ -33,6 +33,13 @@ const WAIT={x:7.9,z:12}
 // passage to the waiting spot by the right-hand platform edge.
 const ARRIVAL=[{x:0,z:44.5},{x:0,z:14},{x:3.2,z:12.1},{x:6.2,z:12.1},WAIT]
 const walkSpeed=1.25
+// Strolls from the waiting spot, each ending at something to look at.
+const STROLLS=[
+  [{x:7.9,z:20},{x:7.9,z:28}],
+  [{x:6.2,z:12.1},{x:3.2,z:12.1},{x:3.1,z:8.8}],
+  [{x:7.9,z:0},{x:8.2,z:-12}],
+  [{x:7.9,z:30},{x:8.4,z:44}],
+]
 const {damp,clamp}=T.MathUtils
 const wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
 
@@ -53,8 +60,39 @@ export async function passenger(scene:T.Scene, probes:T.Data3DTexture) {
   const meshes:T.Mesh[]=[]
   gltf.scene.updateMatrixWorld(true)
   gltf.scene.traverse(o=>{if(o instanceof T.Mesh)meshes.push(o)})
+  // The joggers are one mesh: split it into two legs below the crotch.
+  for (const m of [...meshes]) {
+    if (!/^Joggers/.test(m.name)) continue
+    const geo=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone()
+    const pos=geo.attributes.position
+    const sides:[number[],number[],number[]]=[[],[],[]]
+    for (let i=0;i<pos.count;i+=3) {
+      const cx=(pos.getX(i)+pos.getX(i+1)+pos.getX(i+2))/3, cy=(pos.getY(i)+pos.getY(i+1)+pos.getY(i+2))/3
+      const k=cy>.78?2:cx<0?0:1
+      for (let j=0;j<3;j++) sides[k].push(i+j)
+    }
+    const names=['JoggersL','JoggersR','JoggersTop']
+    sides.forEach((ids,k)=>{
+      const g=new T.BufferGeometry()
+      for (const [n,a] of Object.entries(geo.attributes)) {
+        const src=a as T.BufferAttribute, out=new Float32Array(ids.length*src.itemSize)
+        ids.forEach((id,i)=>{for(let c=0;c<src.itemSize;c++)out[i*src.itemSize+c]=src.getComponent(id,c)})
+        g.setAttribute(n,new T.BufferAttribute(out,src.itemSize))
+      }
+      const part=new T.Mesh(g,m.material)
+      part.name=names[k]
+      m.parent!.add(part)
+      part.position.copy(m.position); part.quaternion.copy(m.quaternion); part.scale.copy(m.scale)
+      meshes.push(part)
+    })
+    m.removeFromParent()
+    meshes.splice(meshes.indexOf(m),1)
+  }
+  gltf.scene.updateMatrixWorld(true)
   for (const m of meshes) {
-    const part=PARTS[m.name]??PARTS[m.parent?.name??'']??'torso'
+    m.geometry.computeBoundingBox()
+    const cx=m.geometry.boundingBox!.getCenter(new T.Vector3()).applyMatrix4(m.matrixWorld).x
+    const part=m.name==='JoggersL'?'legL':m.name==='JoggersR'?'legR':partOf(m.name,cx)
     const g=groups[part]
     m.updateWorldMatrix(true,false)
     const world=m.matrixWorld.clone()
@@ -82,7 +120,7 @@ export async function passenger(scene:T.Scene, probes:T.Data3DTexture) {
   let mode:Mode='wait'
   let x=WAIT.x, z=WAIT.z, heading=Math.PI/2, gait=0, speed=0
   let route:{x:number,z:number}[]=[]
-  let headYaw=0, glance=0, nextGlance=4, awayUntil=0, seat=0
+  let headYaw=0, glance=0, nextGlance=4, awayUntil=0, seat=0, nextStroll=12
   const look=new T.Vector3()
 
   function walkTo(t:number, dt:number){
@@ -103,6 +141,13 @@ export async function passenger(scene:T.Scene, probes:T.Data3DTexture) {
     const doorOpen=train.open>.85 && train.front<1000
     if (mode==='wait') {
       speed=damp(speed,0,6,dt)
+      // Stretch his legs: now and then stroll to look at a mosaic, the
+      // network map or the clock, then come back to the platform edge.
+      if (!route.length && t>nextStroll) {
+        const spot=STROLLS[Math.floor(Math.random()*STROLLS.length)]
+        route=[...spot.map(p=>({...p})),...spot.slice(0,-1).reverse().map(p=>({...p})),{...WAIT}]
+        nextStroll=t+40+Math.random()*30
+      }
       // When the Dərnəgül train opens its doors, walk to the nearest door.
       if (doorOpen) {
         const door=train.doors.reduce((a,b)=>Math.abs(b-z)<Math.abs(a-z)?b:a)
