@@ -565,3 +565,16 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
     backDoors(doorOpening(q))
   }
 }
+
+// Seats in a whole train, in the train's own frame (x across, z along from
+// the front, negative towards the back). The crowd uses these to sit people.
+export function seatLayout() {
+  const seats:{x:number,z:number,side:number}[]=[]
+  for(let i=0;i<count;i++) for(const s of [-1,1]) for(const [a,b] of wallSpans()) {
+    const l=b-a-.36, c=(a+b)/2
+    if(l<.8)continue
+    const n=Math.floor(l/.47), w=l/n
+    for(let k=0;k<n;k++)seats.push({x:s*1.0,z:-10-20*i+c-l/2+w*(k+.5),side:s})
+  }
+  return seats
+}
