@@ -163,7 +163,30 @@ export class Soundscape {
       this.impact(this.escalator!,420,.012,.4,.08,2)
     }
   }
+  private playChime(arrive:boolean){
+    const ctx=this.ctx
+    if(!ctx||this.muted)return
+    const now=ctx.currentTime
+    const notes=arrive?[587.33,739.99,880,739.99]:[587.33,739.99,880]
+    const step=.24
+    notes.forEach((freq,i)=>{
+      const osc=ctx.createOscillator(), g=ctx.createGain()
+      osc.type='sine'
+      const t0=now+i*step
+      osc.frequency.setValueAtTime(freq,t0)
+      g.gain.setValueAtTime(.0001,t0)
+      g.gain.linearRampToValueAtTime(.13,t0+.03)
+      g.gain.exponentialRampToValueAtTime(.0001,t0+step*1.5)
+      osc.connect(g).connect(this.master!)
+      osc.start(t0)
+      osc.stop(t0+step*1.6)
+    })
+  }
   play(name:string,x:number,z:number,offset=0){
+    if(name==='chime-next'||name==='chime-arrive'){
+      this.playChime(name==='chime-arrive')
+      return
+    }
     const ctx=this.ctx, buffer=this.clips.get(name)
     if(!ctx||!buffer||this.muted)return
     const {x:lx,z:lz,yaw}=this.listener

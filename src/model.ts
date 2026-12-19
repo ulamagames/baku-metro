@@ -13,6 +13,8 @@ import { reclaim } from './overgrowth'
 import { yieldPage } from './startup'
 import { buildBaku } from './baku'
 import { build28May } from './station28May'
+import { buildElmler } from './stationElmler'
+import { buildGanclik } from './stationGanclik'
 import { clearStationObstacles } from './parts'
 import { stationState, type StationId } from './stations'
 
@@ -21,6 +23,8 @@ export async function buildStationModel(id:StationId=stationState.current) {
   const raw=new T.Group()
   await yieldPage()
   if(id==='28may') await build28May(raw)
+  else if(id==='elmler') await buildElmler(raw)
+  else if(id==='ganclik') await buildGanclik(raw)
   else await buildBaku(raw)
   return raw
 }

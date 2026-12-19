@@ -1,4 +1,4 @@
-export type StationId = 'nizami' | '28may'
+export type StationId = 'elmler' | 'nizami' | '28may' | 'ganclik'
 
 export type TrackRoute = {
   terminus: string
@@ -18,6 +18,18 @@ export type StationMeta = {
 }
 
 export const STATIONS: Record<StationId, StationMeta> = {
+  elmler: {
+    id: 'elmler',
+    name: 'Elmlər Akademiyası',
+    fullName: 'Elmlər Akademiyası',
+    english: 'Academy of Sciences',
+    line: 'Green line',
+    opened: '31 December 1985',
+    routes: [
+      { terminus: 'XƏTAİ', nextStation: 'nizami', nextName: 'Nizami' },
+      { terminus: 'DƏRNƏGÜL', nextStation: 'elmler', nextName: 'Elmlər Akademiyası' },
+    ],
+  },
   nizami: {
     id: 'nizami',
     name: 'Nizami',
@@ -27,7 +39,7 @@ export const STATIONS: Record<StationId, StationMeta> = {
     opened: '31 December 1976',
     routes: [
       { terminus: 'XƏTAİ', nextStation: '28may', nextName: '28 May' },
-      { terminus: 'DƏRNƏGÜL', nextStation: 'nizami', nextName: 'Nizami' },
+      { terminus: 'DƏRNƏGÜL', nextStation: 'elmler', nextName: 'Elmlər Akademiyası' },
     ],
   },
   '28may': {
@@ -38,14 +50,27 @@ export const STATIONS: Record<StationId, StationMeta> = {
     line: 'Red & Green lines',
     opened: '6 November 1967',
     routes: [
-      { terminus: 'HƏZİ ASLANOV', nextStation: '28may', nextName: '28 May' },
+      { terminus: 'HƏZİ ASLANOV', nextStation: 'ganclik', nextName: 'Gənclik' },
       { terminus: 'DƏRNƏGÜL', nextStation: 'nizami', nextName: 'Nizami' },
+    ],
+  },
+  ganclik: {
+    id: 'ganclik',
+    name: 'Gənclik',
+    fullName: 'Gənclik',
+    english: 'Ganjlik (Youth)',
+    line: 'Red & Green lines',
+    opened: '6 November 1967',
+    routes: [
+      { terminus: 'HƏZİ ASLANOV', nextStation: 'ganclik', nextName: 'Gənclik' },
+      { terminus: 'DƏRNƏGÜL', nextStation: '28may', nextName: '28 May' },
     ],
   },
 }
 
 const param = new URLSearchParams(location.search).get('station')
-const initial: StationId = param === '28may' ? '28may' : 'nizami'
+const initial: StationId =
+  param === '28may' || param === 'elmler' || param === 'ganclik' ? param : 'nizami'
 
 export const stationState = {
   current: initial as StationId,

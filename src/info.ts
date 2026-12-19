@@ -137,15 +137,59 @@ function spots28May():Spot[] {
   return list
 }
 
+const STATION_ELMLER:Note = {
+  title:'Elmlər Akademiyası',
+  english:'Baku Metro · Green line · opened 31 December 1985',
+  text:'A deep-level three-vault pylon station serving the Azerbaijan National Academy of Sciences and Baku State '+
+    'University. Designed by M. Huseynov and G. Rajabov with warm cream marble, golden-bronze vault ribs, and '+
+    'tiered crystal chandeliers.',
+}
+
+const STATION_GANCLIK:Note = {
+  title:'Gənclik',
+  english:'Baku Metro · Red & Green lines · opened 6 November 1967',
+  text:'A shallow-level three-span column station designed by Konstantin Senchikhin. Octagonal beige-marble '+
+    'columns with flared oriental capitals uplit the bright coffered ceiling, leading to Tofiq Bahramov Stadium.',
+}
+
+function spotsElmler():Spot[] {
+  return [
+    {x:0,z:passageCentres[4],y:0,radius:2.8,title:'Qızılı tağlar və çilçıraqlar',english:'Vault ribs & chandeliers',
+      text:'Golden-bronze ribs arch across the white plaster vault between tiered crystal chandeliers.'},
+    {x:0,z:-hall.hallEnd+3,y:0,radius:4.5,title:'Elmlər Akademiyası',english:'Academy of Sciences',
+      text:'Named after the nearby Academy of Sciences; trains arriving here traditionally play the song "Tələbə".'},
+  ]
+}
+
+function spotsGanclik():Spot[] {
+  return [
+    {x:5.3,z:0,y:0,radius:3.2,title:'Səkkizbucaqlı sütunlar',english:'Octagonal columns & oriental capitals',
+      text:'Unlike deep pylon stations, Gənclik opens into a bright three-span hall supported by octagonal marble '+
+        'columns whose flared capitals conceal the uplighting.'},
+    {x:0,z:-hall.hallEnd+3,y:0,radius:4.5,title:'Gənclik · 1967',english:'Youth & sports',
+      text:'Opened in 1967 alongside 28 May, Gənclik celebrates youth and sport near the Republican Stadium.'},
+  ]
+}
+
 export function visitorNotes(captions:string[]) {
   const card=document.getElementById('note')!
   const title=card.querySelector('h2')!
   const english=card.querySelector('h3')!
   const text=card.querySelector('p')!
-  const nizamiList=spots(captions)
-  const mayList=spots28May()
+  const lists = {
+    nizami: spots(captions),
+    '28may': spots28May(),
+    elmler: spotsElmler(),
+    ganclik: spotsGanclik(),
+  }
+  const greetings = {
+    nizami: STATION,
+    '28may': STATION_28MAY,
+    elmler: STATION_ELMLER,
+    ganclik: STATION_GANCLIK,
+  }
   let lastStation=stationState.current
-  let list=lastStation==='28may'?mayList:nizamiList
+  let list=lists[lastStation]
   let current:Note|null=null
   let welcome=0
   const dir=new T.Vector3()
@@ -161,13 +205,13 @@ export function visitorNotes(captions:string[]) {
   return (dt:number,x:number,z:number,y:number,camera:T.Camera)=>{
     if(stationState.current!==lastStation){
       lastStation=stationState.current
-      list=lastStation==='28may'?mayList:nizamiList
+      list=lists[lastStation]
       welcome=0
       current=null
     }
     // The station card greets you for the first seconds of the walk.
     welcome+=dt
-    if(welcome<9){show(lastStation==='28may'?STATION_28MAY:STATION);return}
+    if(welcome<9){show(greetings[lastStation]);return}
     camera.getWorldDirection(dir)
     let best:Spot|null=null,score=Infinity
     for(const s of list){

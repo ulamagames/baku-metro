@@ -98,8 +98,21 @@ async function boot() {
   lightMaterials(model,probes)
   scene.add(model)
   const stationCache=new Map<StationId,T.Group>([[stationState.current,model]])
+  const stationButtons=Array.from(document.querySelectorAll<HTMLButtonElement>('#stationBar button'))
+  const syncStationBar=()=>{
+    for(const b of stationButtons)b.setAttribute('aria-pressed',String(b.dataset.station===stationState.current))
+  }
+  syncStationBar()
+  for(const b of stationButtons){
+    b.onclick=e=>{
+      e.stopPropagation()
+      const id=b.dataset.station as StationId|undefined
+      if(id && id!==stationState.current)window.dispatchEvent(new CustomEvent('metro-switch',{detail:{id,reset:true}}))
+    }
+  }
   window.addEventListener('metro-switch',e=>{
-    const nextId=(e as CustomEvent<StationId>).detail
+    const detail=(e as CustomEvent<StationId|{id:StationId,reset?:boolean}>).detail
+    const nextId=typeof detail==='string'?detail:detail?.id
     if(!nextId || nextId===stationState.current || ride.switching)return
     ride.switching=true
     void (async()=>{
@@ -116,6 +129,10 @@ async function boot() {
         scene.add(nextModel)
         model=nextModel
         stationState.current=nextId
+        syncStationBar()
+        const u=new URL(location.href)
+        u.searchParams.set('station',nextId)
+        history.replaceState(null,'',u)
       }finally{
         ride.switching=false
       }

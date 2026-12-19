@@ -543,12 +543,12 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
       const dest=currentStation().id
       if(r.u<r.arrived && r.u>r.arrived-30 && toldNext!==r.cycle){
         toldNext=r.cycle
-        const cue=dest==='28may'?'next-28may':'next-nizami'
+        const cue=dest==='28may'?'next-28may':dest==='nizami'?'next-nizami':'chime-next'
         window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:cue,x:trains[ride.aboard].x,z:trains[ride.aboard].front-50}}))
       }
       if(r.u>=r.arrived-4 && r.u<r.arrived && toldHere!==r.cycle){
         toldHere=r.cycle
-        const cue=dest==='28may'?'arrive-28may':'arrive-nizami'
+        const cue=dest==='28may'?'arrive-28may':dest==='nizami'?'arrive-nizami':'chime-arrive'
         window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:cue,x:trains[ride.aboard].x,z:trains[ride.aboard].front-50}}))
       }
     }

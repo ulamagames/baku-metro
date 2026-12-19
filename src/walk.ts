@@ -51,7 +51,7 @@ function nearOpenDoor(p:T.Vector2){
 }
 function constrainAboard(p:T.Vector2,i:number){
   const s=trains[i]
-  const lo=Math.min(s.front,s.front-s.dir*100)+.4, hi=Math.max(s.front,s.front-s.dir*100)-.4
+  const lo=Math.min(s.front,s.front-s.dir*100)+1.0, hi=Math.max(s.front,s.front-s.dir*100)-1.0
   p.y=clamp(p.y,lo,hi)
   // Seats and screens line both walls between the doors: walk only in the
   // aisle there; the full width is free in the door vestibules, and through
@@ -116,6 +116,18 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
   const player=avatar?.root??new T.Object3D()
   const pos=new T.Vector2(start.x,start.z)
   let rise=0, wasAway=false
+  window.addEventListener('metro-switch',e=>{
+    const detail=(e as CustomEvent<{reset?:boolean}|string>).detail
+    if(typeof detail==='object' && detail?.reset){
+      ride.aboard=-1
+      ride.hurry=false
+      wasAway=false
+      document.body.classList.remove('journey')
+      pos.set(start.x,start.z)
+      last.copy(pos)
+      rise=0
+    }
+  })
   let heldYaw:number|undefined
   const velocity=new T.Vector2()
   const target=new T.Vector2()

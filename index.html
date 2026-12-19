@@ -65,6 +65,14 @@
     i:after{content:'';width:2px;height:5px;position:absolute;left:4px;top:2px;background:white;border-radius:2px}
     .ready #loading{opacity:0}
     .help #guide,.ready.help #reflections,.ready #reflections.peek,.ready:not(.help) #returnHint.show{visibility:visible;opacity:1;transition-delay:0s}
+    #stationBar{position:fixed;top:max(18px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:8;
+      display:flex;align-items:center;gap:4px;padding:5px;border-radius:10px;background:#111417d9;
+      border:1px solid #ffffff26;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+      opacity:0;visibility:hidden;pointer-events:none;transition:opacity .3s,visibility 0s .3s;max-width:calc(100vw - 24px);overflow-x:auto}
+    .ready.help #stationBar{opacity:1;visibility:visible;pointer-events:auto;transition-delay:0s}
+    #stationBar button{padding:6px 12px;border-radius:7px;font:600 12px/1.2 system-ui,sans-serif;color:#d6dad8;white-space:nowrap;transition:background .2s,color .2s}
+    #stationBar button:hover{background:#ffffff18;color:#fff}
+    #stationBar button[aria-pressed=true]{background:#1e9b4b;color:#fff}
     button{display:inline-flex;align-items:center;color:#ffce91;font:inherit;letter-spacing:inherit;background:none;border:none;padding:3px 0;cursor:pointer}
     .ready.help #cross,.ready.help #reflections,.ready.help #toggleStats,.ready:not(.help) #returnHint.show{pointer-events:auto}
     button:hover,button:focus-visible{color:white}
@@ -189,6 +197,12 @@
         <option value="2">2.00×</option>
       </select>
     </label>
+  </div>
+  <div id="stationBar" role="group" aria-label="Stansiyalar">
+    <button data-station="elmler" aria-pressed="false">Elmlər Akademiyası</button>
+    <button data-station="nizami" aria-pressed="true">Nizami</button>
+    <button data-station="28may" aria-pressed="false">28 May</button>
+    <button data-station="ganclik" aria-pressed="false">Gənclik</button>
   </div>
   <div id="date"><span id="year"></span><span id="era"></span></div>
   <div id="reflections" role="group" aria-labelledby="reflectionTitle" aria-keyshortcuts="F" hidden>
