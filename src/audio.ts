@@ -5,6 +5,10 @@ import { score } from './score'
 // Overall loudness of the soundscape (the original used .24).
 const volume=.42
 import { windAt } from './wind'
+
+// Announcements with the announcer's voice, and the music level they duck.
+const VOICE=new Set(['depart-28may','next-nizami','arrive-nizami'])
+const musicLevel=.55
 import { transit } from './transit'
 
 // Spatially quiet layers of traffic, overhead air and fluorescent ballast.
@@ -123,6 +127,7 @@ export class Soundscape {
   }
   private escalator?:GainNode
   private gust?:GainNode
+  private music2?:GainNode
   private radio(ctx:AudioContext){
     const tracks=['music-retro','music-sensiz']
     const el=new Audio()
@@ -133,8 +138,8 @@ export class Soundscape {
     const src=ctx.createMediaElementSource(el)
     const band=ctx.createBiquadFilter()
     band.type='bandpass'; band.frequency.value=1400; band.Q.value=.45
-    const g=ctx.createGain()
-    g.gain.value=.55
+    const g=this.music2=ctx.createGain()
+    g.gain.value=musicLevel
     // A short echo for the long marble hall.
     const delay=ctx.createDelay(1); delay.delayTime.value=.19
     const fb=ctx.createGain(); fb.gain.value=.28
@@ -166,11 +171,20 @@ export class Soundscape {
     const source=ctx.createBufferSource()
     source.buffer=buffer
     const gain=ctx.createGain()
-    gain.gain.value=7/(1+d/14)
+    gain.gain.value=(VOICE.has(name)?9:7)/(1+d/14)
     const pan=ctx.createStereoPanner()
     pan.pan.value=d>.1?.6*(dx*Math.cos(yaw)-dz*Math.sin(yaw))/d:0
     source.connect(gain).connect(pan).connect(this.master!)
     source.start(0,Math.max(0,Math.min(offset,buffer.duration-.1)))
+    // While the announcer speaks, the loudspeaker music drops so her words
+    // come through, then fades back in.
+    if(VOICE.has(name) && this.music2){
+      const now=ctx.currentTime, end=now+buffer.duration-offset
+      const g=this.music2.gain
+      g.cancelScheduledValues(now)
+      g.setTargetAtTime(musicLevel*.12,now,.25)
+      g.setTargetAtTime(musicLevel,end+.4,.8)
+    }
   }
   private wind(f:number,v:number,rate:number,drift:number,bus=this.street!) {
     const ctx=this.ctx!
