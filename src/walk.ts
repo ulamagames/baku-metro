@@ -52,12 +52,16 @@ function constrainAboard(p:T.Vector2,i:number){
   const s=trains[i]
   const lo=Math.min(s.front,s.front-s.dir*100)+.4, hi=Math.max(s.front,s.front-s.dir*100)-.4
   p.y=clamp(p.y,lo,hi)
-  // Doorway towards the platform when the doors are open.
-  const inner=s.x-Math.sign(s.x)*carHalf
+  // Seats and screens line both walls between the doors: walk only in the
+  // aisle there; the full width is free in the door vestibules, and through
+  // the platform-side doors when they are open.
+  const vestibule=s.doors.some(z=>Math.abs(p.y-z)<.62)
   const atDoor=s.open>.85 && s.doors.some(z=>Math.abs(p.y-z)<doorHalf)
-  const lo2=Math.sign(s.x)>0?(atDoor?edgeX-.5:inner):s.x-carHalf
-  const hi2=Math.sign(s.x)>0?s.x+carHalf:(atDoor?-edgeX+.5:inner)
-  p.x=clamp(p.x,lo2,hi2)
+  const room=vestibule?carHalf-.25:.5
+  const toPlatform=-Math.sign(s.x)
+  let lo2=s.x-room, hi2=s.x+room
+  if(atDoor){if(toPlatform<0)lo2=edgeX-.6;else hi2=-edgeX+.6}
+  p.x=clamp(p.x,Math.min(lo2,hi2),Math.max(lo2,hi2))
 }
 
 function constrain(p:T.Vector2,upstairs=false) {
@@ -397,6 +401,8 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
       const s=trains[ride.aboard]
       // Carried with the train; step back out onto the platform at a door.
       pos.y+=s.shift
+      // Being carried is not walking: no footsteps or head bob from it.
+      last.y+=s.shift
       if(Math.abs(pos.x)<edgeX+.15 && s.open>.85)ride.aboard=-1
       // Out of sight in the tunnel the trip runs faster, behind a fade.
       const away=s.front>300 || s.front<-300 || s.front-s.dir*100>300 || s.front-s.dir*100<-300
@@ -447,6 +453,7 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
     get z(){return pos.y},
     get x(){return pos.x},
     get rise(){return rise},
+    get aboard(){return ride.aboard>=0},
     // Hold the automatic train event while leaving stream mode.
     get streaming(){return chase.streaming || chase.blend>0}
   }

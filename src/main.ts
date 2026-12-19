@@ -172,7 +172,8 @@ async function boot() {
     const speed=walk.update(dt,elapsed)
     notes(dt,walk.x,walk.z,walk.rise,camera)
     // Feel the wind: the view sways a little as gusts push past.
-    const gust=windAt(walk.x,walk.z)
+    // No wind sway while riding inside a train.
+    const gust=walk.aboard?0:windAt(walk.x,walk.z)
     if(gust>.01){
       // Slow, gentle push rather than a quick shake.
       camera.rotation.z+=gust*.0025*Math.sin(elapsed*.9)

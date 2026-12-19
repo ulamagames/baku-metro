@@ -23,12 +23,18 @@ const seatBlue=paint(0x2a63d6,.4,.05,.08)
 const floorGrey=paint(0x6f7378,.7,.05)
 // Inside, as in photos of Baku's 81-765: light grey walls and ceiling
 // panels, bright blue door leaves and grab poles, blue seats and floor.
-const cabinWall=paint(0xcdb48c,.5,.05,.08)
-const cabinCeiling=new T.MeshStandardMaterial({color:0xd8c39f,emissive:0xd8c39f,emissiveIntensity:.12,roughness:.5,side:T.DoubleSide})
-const partition=paint(0xbfa57c,.3,.1,.06)
+// Colours from photos of Baku's 81-765 saloons (Wikimedia Commons): light
+// grey panels, white seat shells with blue cushions, stainless poles with
+// blue sleeves, a dark blue floor.
+const cabinWall=paint(0xe2d9bb,.4,.05,.06)
+const cabinCeiling=new T.MeshStandardMaterial({color:0xd9d7ca,emissive:0xd9d7ca,emissiveIntensity:.1,roughness:.5,side:T.DoubleSide})
+const partition=paint(0xe8e0c6,.3,.1,.05)
+const seatShell=paint(0xe9e1c9,.35,.05,.04)
+const ledGreen=paint(0x5cff9a,.3,0,3)
+const poleSteel=paint(0xc8ccd0,.22,.85)
 const poleWhite=paint(0x2f7fe0,.25,.3,.15)
 const floorBlue=paint(0x3d6fb8,.7,.02,.12)
-const floorSpot=paint(0xa7b0bb,.6,.05,.1)
+const floorSpot=paint(0x7f8fa3,.6,.05,.04)
 const deepViolet=paint(0x3c228a,.34,.28)
 const yellow=paint(0xf0c419,.45,.1)
 const doorInside=paint(0x1d6fd6,.35,.1,.25)
@@ -37,11 +43,11 @@ const doorGlass=new T.MeshStandardMaterial({
 })
 // Blue floor covering speckled grey, with large grey circles by the doors.
 const floorTexture=label(512,512,c=>{
-  c.fillStyle='#3e6db3'; c.fillRect(0,0,512,512)
+  c.fillStyle='#24406e'; c.fillRect(0,0,512,512)
   const r=random(77)
-  for(let k=0;k<5000;k++){c.fillStyle=r()<.5?'#5a86c6':'#2f5c9e';c.fillRect(r()*512,r()*512,2,2)}
+  for(let k=0;k<5000;k++){c.fillStyle=r()<.5?'#3b5d93':'#1b3358';c.fillRect(r()*512,r()*512,2,2)}
 })
-const ceilingLight=paint(0xfff1d8,.4,0,4)
+const ceilingLight=paint(0xf4f8ff,.4,0,4)
 const headlight=paint(0xf4f8ff,.2,0,5)
 const taillight=paint(0xff2418,.2,0,5)
 const windscreen=paint(0x10151c,.08,.6)
@@ -255,6 +261,8 @@ function carriage(g:T.Group,i:number,art:ReturnType<typeof screens>,doors:Doors)
         const z=d+(target?0:g.position.z)
         doorLeaf(parent,x,s,z+dir*.005,dir,dir>0)
       }
+      // Green LED strips down both sides of the doorway, inside.
+      for(const e of [-1,1])box(g,ledGreen,s*(inner-.03),1.15,d+e*(doorWidth/2+.09),.01,1.6,.025)
       // Information display above the door, inside.
       box(g,paint(0x8d939b,.35,.4),s*(inner-.03),2.17,d,.04,.15,1.24)
       sheet(g,art.display,s*(inner-.055),2.17,d,1.18,.12,s>0?-Math.PI/2:Math.PI/2)
@@ -282,7 +290,9 @@ function carriage(g:T.Group,i:number,art:ReturnType<typeof screens>,doors:Doors)
   vault.setAttribute('uv',new T.Float32BufferAttribute(new Array(pos.length/3*2).fill(0),2))
   vault.setIndex(idx); vault.computeVertexNormals()
   g.add(new T.Mesh(vault,cabinCeiling))
-  for(const xx of [-.62,.62])box(g,ceilingLight,xx,2.5,0,.14,.015,2*half-.6)
+  // One wide light panel down the middle of the ceiling.
+  box(g,ceilingLight,0,2.585,0,.7,.012,2*half-.6)
+  for(const xx of [-.62,.62])box(g,paint(0xa9aeb4,.4,.4),xx,2.5,0,.18,.015,2*half-.6)
   for(let z=-8;z<=8;z+=4)box(g,paint(0xd2bb93,.5,.2,.1),0,2.585,z,.5,.01,.9)
   slab(g,roof,0,2.76,0,2.74,.28,2*half,.14)
   // Blue moulded seats in rows between the doors, white end screens with
@@ -293,8 +303,11 @@ function carriage(g:T.Group,i:number,art:ReturnType<typeof screens>,doors:Doors)
     const n=Math.floor(l/.47), w=l/n
     for(let k=0;k<n;k++){
       const z=c-l/2+w*(k+.5)
-      slab(g,seatBlue,s*1.0,.47,z,.46,.07,w-.04,.03)
-      slab(g,seatBlue,s*1.2,.78,z,.07,.56,w-.04,.03,0,0,-s*.12)
+      // White moulded shell with a blue cushion and back.
+      slab(g,seatShell,s*1.02,.43,z,.5,.06,w-.02,.03)
+      slab(g,seatShell,s*1.23,.78,z,.06,.62,w-.02,.03,0,0,-s*.12)
+      slab(g,seatBlue,s*1.0,.48,z,.44,.06,w-.1,.03)
+      slab(g,seatBlue,s*1.19,.8,z,.05,.5,w-.1,.03,0,0,-s*.12)
       box(g,poleWhite,s*1.0,.43,z,.4,.02,.06)
     }
     box(g,cabinWall,s*1.1,.24,c,.34,.42,l)
@@ -302,11 +315,13 @@ function carriage(g:T.Group,i:number,art:ReturnType<typeof screens>,doors:Doors)
       const z=c+e*(l/2+.06)
       // Bulkhead beside the door: white panel with a curved grab pole.
       slab(g,partition,s*1.03,.98,z,.46,1.1,.03,.012)
-      rod(g,poleWhite,s*.8,.04,z,s*.8,1.6,z,.018,8)
-      rod(g,poleWhite,s*.8,1.6,z,s*1.0,2.0,z,.018,8)
-      rod(g,poleWhite,s*1.0,2.0,z,s*1.0,2.46,z,.018,8)
+      rod(g,poleSteel,s*.8,.04,z,s*.8,1.6,z,.018,8)
+      rod(g,poleWhite,s*.8,.7,z,s*.8,1.5,z,.022,8)
+      rod(g,poleSteel,s*.8,1.6,z,s*1.0,2.0,z,.018,8)
+      rod(g,poleSteel,s*1.0,2.0,z,s*1.0,2.46,z,.018,8)
     }
-    rod(g,poleWhite,s*.95,2.0,c-l/2,s*.95,2.0,c+l/2,.015,8)
+    rod(g,poleSteel,s*.95,2.0,c-l/2,s*.95,2.0,c+l/2,.015,8)
+    rod(g,poleWhite,s*.95,2.0,c-l/4,s*.95,2.0,c+l/4,.019,8)
   }
   for(const d of [-1,1]) {
     if((i===0 && d===1)||(i===count-1 && d===-1))continue
