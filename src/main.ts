@@ -4,6 +4,10 @@ import { buildStationModel } from './model'
 import { batchScene, setMaxAtlasSize } from './batch'
 import { currentStation, stationState, type StationId } from './stations'
 import { ride } from './train'
+import {
+  driver, stepDriver, renderDriverHud, toggleDriverMode, cabClearSwitch,
+  setNotch, emergencyBrake, toggleDriverDoors, flipDriverDirection, soundHorn, switchBranchAt28May,
+} from './driver'
 import { obstacles, restoreStationObstacles, snapshotStationObstacles } from './parts'
 import { isMobile } from './device'
 import { sectionStation } from './visibility'
@@ -21,7 +25,7 @@ import { walker } from './walk'
 import { passingTrain } from './train'
 import { dust } from './dust'
 import { transit } from './transit'
-import { yieldPage } from './startup'
+import { uploadCanvases, yieldPage } from './startup'
 import { intervalClocks } from './clock'
 import { visitorNotes } from './info'
 import { createPassport } from './passport'
@@ -108,6 +112,20 @@ async function boot() {
   const badgeDot=document.querySelector<HTMLElement>('#stationBadge .dot')!
   const badgeName=document.getElementById('stationBadgeName')!
   const passport=createPassport()
+  const driverBtn=document.getElementById('driverBtn')!
+  driverBtn.onclick=e=>{e.stopPropagation();toggleDriverMode()}
+  const bindCab=(id:string,fn:()=>void)=>{
+    const el=document.getElementById(id)
+    if(el)el.onclick=e=>{e.stopPropagation();fn()}
+  }
+  bindCab('cabPlus',()=>setNotch(driver.notch+1))
+  bindCab('cabMinus',()=>setNotch(driver.notch-1))
+  bindCab('cabDoorsBtn',toggleDriverDoors)
+  bindCab('cabHornBtn',soundHorn)
+  bindCab('cabDirBtn',flipDriverDirection)
+  bindCab('cabBrakeBtn',emergencyBrake)
+  bindCab('cabBranchBtn',switchBranchAt28May)
+  bindCab('cabExitBtn',toggleDriverMode)
   const syncStationUI=()=>{
     const st=currentStation()
     badgeName.textContent=st.fullName
@@ -141,25 +159,51 @@ async function boot() {
       window.dispatchEvent(new CustomEvent('metro-switch',{detail:{id,reset:true,lockPicker:true}}))
     }
   }
+  const preloadPromises=new Map<StationId,Promise<{model:T.Group,obstacles:typeof obstacles}>>()
+  const ensureStationCached=(id:StationId)=>{
+    const hit=stationCache.get(id)
+    if(hit)return Promise.resolve(hit)
+    const inflight=preloadPromises.get(id)
+    if(inflight)return inflight
+    const job=(async()=>{
+      const saved=snapshotStationObstacles()
+      try{
+        const nextRaw=await buildStationModel(id)
+        await yieldPage()
+        const nextModel=await batchScene(nextRaw)
+        await yieldPage()
+        await compressCanvases([nextModel])
+        await yieldPage()
+        lightMaterials(nextModel,probes,false,undefined,id==='nizami'?undefined:id)
+        await uploadCanvases(renderer,nextModel)
+        const entry={model:nextModel,obstacles:snapshotStationObstacles()}
+        stationCache.set(id,entry)
+        return entry
+      }finally{
+        // Always restore the active station's obstacle list while preloading.
+        restoreStationObstacles(saved)
+        preloadPromises.delete(id)
+      }
+    })()
+    preloadPromises.set(id,job)
+    return job
+  }
+  window.addEventListener('metro-preload',e=>{
+    const id=(e as CustomEvent<StationId>).detail
+    if(!id || id===stationState.current || stationCache.has(id) || preloadPromises.has(id))return
+    void ensureStationCached(id).catch(err=>console.error('preload',id,err))
+  })
   window.addEventListener('metro-switch',e=>{
-    const detail=(e as CustomEvent<StationId|{id:StationId,reset?:boolean,lockPicker?:boolean}>).detail
+    const detail=(e as CustomEvent<StationId|{id:StationId,reset?:boolean,lockPicker?:boolean,driverJump?:boolean}>).detail
     const nextId=typeof detail==='string'?detail:detail?.id
     const fromPicker=typeof detail==='object' && !!detail?.lockPicker
+    const driverJump=typeof detail==='object' && !!detail?.driverJump
     if(!nextId || nextId===stationState.current || ride.switching)return
     ride.switching=true
     void (async()=>{
       try{
-        let entry=stationCache.get(nextId)
-        if(!entry){
-          const nextRaw=await buildStationModel(nextId)
-          const nextModel=await batchScene(nextRaw)
-          await compressCanvases([nextModel])
-          lightMaterials(nextModel,probes,false,undefined,nextId==='nizami'?undefined:nextId)
-          entry={model:nextModel,obstacles:snapshotStationObstacles()}
-          stationCache.set(nextId,entry)
-        }else{
-          restoreStationObstacles(entry.obstacles)
-        }
+        const entry=await ensureStationCached(nextId)
+        restoreStationObstacles(entry.obstacles)
         scene.remove(model)
         scene.add(entry.model)
         model=entry.model
@@ -182,6 +226,7 @@ async function boot() {
         }
       }finally{
         ride.switching=false
+        if(driverJump)cabClearSwitch()
       }
     })()
   })
@@ -257,6 +302,8 @@ async function boot() {
     breeze.value=elapsed
     ui.display(elapsed,transit.age.value,transit.future)
     dustTime+=dt*(transit.running?transit.velocity.value/trainSpeed:1)
+    stepDriver(dt)
+    renderDriverHud()
     train(transit.railSeconds)
     clocks()
     steps(elapsed)

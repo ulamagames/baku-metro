@@ -68,28 +68,28 @@ function graniteMat(hex: string, seed: number) {
   return tileMat(m)
 }
 
-function oldBakuPanel(variant: number) {
-  return label(512, 384, c => {
-    const g = c.createLinearGradient(0, 0, 0, 384)
-    g.addColorStop(0, variant % 2 === 0 ? '#2b5575' : '#3a4f66')
-    g.addColorStop(.68, variant % 2 === 0 ? '#5c8ca8' : '#7b8d9a')
-    g.addColorStop(.69, '#c9b38c')
-    g.addColorStop(1, '#9e855c')
-    c.fillStyle = g; c.fillRect(0, 0, 512, 384)
-    // Stylized Maiden Tower (Qız Qalası) & Old City fortress silhouette.
-    c.fillStyle = '#d4be96'
-    c.fillRect(190, 96, 132, 178)
-    c.fillRect(174, 82, 164, 18)
-    // Crenellations along fortress wall flanking the tower.
-    for (let x = 40; x < 470; x += 38) {
-      if (x > 165 && x < 330) continue
-      c.fillRect(x, 204, 24, 70)
-    }
-    c.fillStyle = '#6c5636'
-    c.fillRect(244, 184, 24, 42)
-    c.fillRect(236, 130, 14, 22); c.fillRect(264, 130, 14, 22)
-    c.strokeStyle = '#c99c4a'; c.lineWidth = 10; c.strokeRect(5, 5, 502, 374)
-  })
+async function photoMat(name: string, roughness = .42) {
+  const map = await new T.TextureLoader().loadAsync(import.meta.env.BASE_URL + 'mosaics/' + name + '.jpg')
+  map.colorSpace = T.SRGBColorSpace
+  map.anisotropy = 8
+  return new T.MeshStandardMaterial({ map, roughness, metalness: .04 })
+}
+
+function addFramedPhoto(g: T.Group, mat: T.Material, x: number, y: number, z: number, w: number, h: number, ry: number) {
+  const holder = new T.Group()
+  holder.position.set(x, y, z)
+  holder.rotation.y = ry
+  g.add(holder)
+  const art = new T.Mesh(new T.PlaneGeometry(w, h), mat)
+  art.position.z = .018
+  holder.add(art)
+  // Raised bronze picture frame matching İçərişəhər's warm limestone finish.
+  const t = .065, d = .045
+  box(holder, goldTrim, 0, h / 2 + t / 2, d / 2, w + 2 * t, t, d)
+  box(holder, goldTrim, 0, -(h / 2 + t / 2), d / 2, w + 2 * t, t, d)
+  box(holder, goldTrim, -(w / 2 + t / 2), 0, d / 2, t, h, d)
+  box(holder, goldTrim, w / 2 + t / 2, 0, d / 2, t, h, d)
+  box(holder, darkPlinth, 0, 0, -.002, w + t, h + t, .016)
 }
 
 function materialsIcherisheher(): Finishes {
@@ -108,28 +108,13 @@ function materialsIcherisheher(): Finishes {
   return { ...base, marble, pylonMarble, trackMarble, floor, sideFloor, passageFloor, edgeStone, plinthStone, plaster, vault, ribs }
 }
 
-function icheriMural() {
-  return label(1024, 1024, c => {
-    const g = c.createLinearGradient(0, 0, 0, 1024)
-    g.addColorStop(0, '#2a3e54'); g.addColorStop(.55, '#4c708e'); g.addColorStop(.56, '#b89f74'); g.addColorStop(1, '#6e5736')
-    c.fillStyle = g; c.fillRect(0, 0, 1024, 1024)
-    // Maiden Tower silhouette in warm sandstone.
-    c.fillStyle = '#e6d4b2'
-    c.fillRect(410, 175, 204, 385)
-    c.fillRect(388, 150, 248, 30)
-    for (let x = 140; x < 884; x += 64) {
-      if (x > 360 && x < 630) continue
-      c.fillRect(x, 420, 40, 140)
-    }
-    c.strokeStyle = '#d4a84e'; c.lineWidth = 14; c.strokeRect(36, 36, 952, 952)
-    c.fillStyle = '#faf3e4'; c.textAlign = 'center'; c.textBaseline = 'middle'
-    c.font = '700 94px Georgia, serif'; c.fillText('İÇƏRİŞƏHƏR', 512, 720)
-    c.fillStyle = '#f2d9a0'; c.font = '600 44px Arial, sans-serif'; c.fillText('1967 · 2009', 512, 835)
-  })
-}
-
 export async function buildIcherisheher(root: T.Group) {
   const f = materialsIcherisheher()
+  const [panelA, panelB, muralMat] = await Promise.all([
+    photoMat('icheri-1', .38),
+    photoMat('icheri-2', .38),
+    photoMat('icheri-mural', .36),
+  ])
   const g = new T.Group()
   g.name = 'İçərişəhər'
   root.add(g)
@@ -144,7 +129,7 @@ export async function buildIcherisheher(root: T.Group) {
 
   const holes = passageCentres.map(z => [z, arcade.passage, 2.25, 3.55])
   const z0 = -hall.hallEnd, z1 = hall.hallEnd
-  const panels = [oldBakuPanel(0), oldBakuPanel(1)]
+  const panels = [panelA, panelB]
   let pi = 0
   for (const s of [-1, 1]) {
     const facing = -s
@@ -157,10 +142,7 @@ export async function buildIcherisheher(root: T.Group) {
     }
     for (const z of pylonCentres) {
       box(g, darkPlinth, s * (hall.half - .02), .22, z, .05, .44, arcade.pylon - .2)
-      const art = new T.Mesh(new T.PlaneGeometry(2.6, 1.95), panels[pi++ % 2])
-      art.position.set(s * (hall.half - .03), 1.95, z)
-      art.rotation.y = facing < 0 ? -Math.PI / 2 : Math.PI / 2
-      g.add(art)
+      addFramedPhoto(g, panels[pi++ % 2], s * (hall.half - .03), 1.95, z, 2.6, 1.95, facing < 0 ? -Math.PI / 2 : Math.PI / 2)
     }
   }
 
@@ -214,8 +196,7 @@ export async function buildIcherisheher(root: T.Group) {
   }
   const dead = new T.Mesh(outline(), f.marble)
   dead.position.z = -hall.hallEnd; g.add(dead)
-  const mural = new T.Mesh(new T.PlaneGeometry(3.2, 4.2), icheriMural())
-  mural.position.set(0, 2.7, -hall.hallEnd + .02); g.add(mural)
+  addFramedPhoto(g, muralMat, 0, 2.75, -hall.hallEnd + .02, 3.15, 4.2, 0)
   for (const x of [-2.05, 2.05]) {
     box(g, doorRed, x, 1.05, -hall.hallEnd + .03, 1, 2.1, .05)
     box(g, steel, x + (x < 0 ? .38 : -.38), 1.05, -hall.hallEnd + .07, .03, .18, .03)

@@ -7,6 +7,7 @@ import { lightMaterials } from './materials'
 import { nose, trainLength, trainSpeed, trainMotion } from './daylight'
 import { wind } from './wind'
 import { currentStation } from './stations'
+import { driver, STOP_Z } from './driver'
 
 // Baku Metro 81-765 "Moskva": violet body with a lavender stripe, a black
 // front mask with a wide windscreen and LED lights, plug sliding doors with
@@ -21,6 +22,7 @@ const rubber=paint(0x141518,.55,.15)
 const mask=paint(0x0c0d10,.14,.35)
 const steel=paint(0xbfc3c6,.3,.8)
 const seatBlue=paint(0x2a63d6,.4,.05,.08)
+const seatSeam=paint(0x163980,.55,.04,.02)
 const floorGrey=paint(0x6f7378,.7,.05)
 // Inside, as in photos of Baku's 81-765: light grey walls and ceiling
 // panels, bright blue door leaves and grab poles, blue seats and floor.
@@ -181,6 +183,29 @@ function cabNotice(){
     txt(c,'Kənar şəxslərin girişi qadağandır',250,105,26,'#1d2230',600)
     txt(c,'Staff only · No entry',250,155,26,'#5a5f6b',500)
   })
+}
+let wcPadMat:T.Material|null=null
+function wheelchairPad(){
+  return wcPadMat??=label(256,512,c=>{
+    rect(c,'#1d4ba8',0,0,256,512,26)
+    c.fillStyle='#f5cf2e'
+    c.font='700 170px "DejaVu Sans", sans-serif'
+    c.textAlign='center'; c.textBaseline='middle'
+    c.fillText('♿',128,256)
+  },.12)
+}
+let wcFloorMat:T.Material|null=null
+function wheelchairFloor(){
+  return wcFloorMat??=label(256,256,c=>{
+    c.fillStyle='#24406e'; c.fillRect(0,0,256,256)
+    c.strokeStyle='#d6e6ff'; c.lineWidth=10; c.setLineDash([20,12])
+    c.strokeRect(14,14,228,228)
+    c.setLineDash([])
+    c.fillStyle='#f0f5ff'
+    c.font='700 120px "DejaVu Sans", sans-serif'
+    c.textAlign='center'; c.textBaseline='middle'
+    c.fillText('♿',128,132)
+  },.08)
 }
 // Live line map above the windows, as in Baku's cars: the line with its
 // stations, those already behind the train greyed out, and the station the
@@ -381,30 +406,60 @@ function carriage(g:T.Group,i:number,art:ReturnType<typeof screens>,doors:Doors,
   for(const xx of [-.62,.62])box(g,paint(0xa9aeb4,.4,.4),xx,2.5,0,.18,.015,2*half-.6)
   for(let z=-8;z<=8;z+=4)box(g,paint(0xd2bb93,.5,.2,.1),0,2.585,z,.5,.01,.9)
   slab(g,roof,0,2.76,0,2.74,.28,2*half,.14)
-  // Blue moulded seats in rows between the doors, white end screens with
-  // curved poles, and a white grab rail above.
+  // Continuous blue bench seats between doors (no white dividers between cushions),
+  // sleek tubular stainless-steel hoop handrails by the doors, and open wheelchair/
+  // stroller multi-purpose bays at the cab ends of the head and tail cars.
   for(const s of [-1,1]) for(const [a,b] of wallSpans()) {
+    const isWheelchairBay=(i===0 && a>7)||(i===count-1 && b<-7)
+    if(isWheelchairBay){
+      const dir=i===0?1:-1
+      const cBay=dir*8.42
+      const doorZ=dir*7.67
+      // Open standing space: hip-rest leaning rail + blue padded wheelchair cushion + floor decal.
+      rod(g,poleSteel,s*.82,.04,doorZ,s*.82,2.46,doorZ,.018,8)
+      rod(g,poleWhite,s*.82,.7,doorZ,s*.82,1.5,doorZ,.022,8)
+      rod(g,poleSteel,s*.82,.95,doorZ,s*1.23,.95,doorZ,.016,8)
+      rod(g,poleSteel,s*1.12,.92,cBay-.55,s*1.12,.92,cBay+.55,.018,8)
+      rod(g,poleSteel,s*1.12,.92,cBay-.55,s*1.26,.92,cBay-.55,.015,8)
+      rod(g,poleSteel,s*1.12,.92,cBay+.55,s*1.26,.92,cBay+.55,.015,8)
+      // Vertical padded wheelchair backrest on the inner wall (matches 81-765.B head car).
+      slab(g,seatBlue,s*1.2,.98,cBay,.065,.62,.36,.03)
+      const badge=sheetAt(s*1.163,.98,cBay,.3,.6,s>0?-Math.PI/2:Math.PI/2,wheelchairPad())
+      g.add(badge)
+      const fDecal=new T.Mesh(new T.PlaneGeometry(.76,.76),wheelchairFloor())
+      fDecal.rotation.x=-Math.PI/2
+      fDecal.rotation.z=s>0?Math.PI/2:-Math.PI/2
+      fDecal.position.set(s*.72,.045,cBay)
+      g.add(fDecal)
+      continue
+    }
     const l=b-a-.36, c=(a+b)/2
     if(l<.8)continue
     const n=Math.floor(l/.47), w=l/n
+    // Continuous seat & backrest bench with thin dark seams (zero white gaps between seats).
+    box(g,seatSeam,s*1.02,.43,c,.48,.055,l)
+    box(g,seatSeam,s*1.22,.79,c,.055,.58,l)
     for(let k=0;k<n;k++){
       const z=c-l/2+w*(k+.5)
-      // White moulded shell with a blue cushion and back.
-      slab(g,seatShell,s*1.02,.43,z,.5,.06,w-.02,.03)
-      slab(g,seatShell,s*1.23,.78,z,.06,.62,w-.02,.03,0,0,-s*.12)
-      slab(g,seatBlue,s*1.0,.48,z,.44,.06,w-.1,.03)
-      slab(g,seatBlue,s*1.19,.8,z,.05,.5,w-.1,.03,0,0,-s*.12)
-      box(g,poleWhite,s*1.0,.43,z,.4,.02,.06)
+      slab(g,seatBlue,s*1.0,.48,z,.45,.075,w-.018,.025)
+      slab(g,seatBlue,s*1.19,.81,z,.055,.52,w-.018,.025,0,0,-s*.12)
     }
-    box(g,cabinWall,s*1.1,.24,c,.34,.42,l)
+    // Thin outer end-caps only at the two ends of each seat row.
+    for(const e of [-1,1]){
+      const ez=c+e*(l/2+.015)
+      slab(g,seatShell,s*1.02,.45,ez,.46,.08,.025,.01)
+      slab(g,seatShell,s*1.21,.8,ez,.065,.54,.025,.01,0,0,-s*.12)
+    }
+    box(g,cabinWall,s*1.12,.22,c,.32,.4,l-.04)
     for(const e of [-1,1]) {
       const z=c+e*(l/2+.06)
-      // Bulkhead beside the door: white panel with a curved grab pole.
-      slab(g,partition,s*1.03,.98,z,.46,1.1,.03,.012)
+      // Open tubular stainless-steel hoop guard rails beside the doors (no solid white slabs).
       rod(g,poleSteel,s*.8,.04,z,s*.8,1.6,z,.018,8)
       rod(g,poleWhite,s*.8,.7,z,s*.8,1.5,z,.022,8)
       rod(g,poleSteel,s*.8,1.6,z,s*1.0,2.0,z,.018,8)
       rod(g,poleSteel,s*1.0,2.0,z,s*1.0,2.46,z,.018,8)
+      rod(g,poleSteel,s*.8,.56,z,s*1.25,.56,z,.016,8)
+      rod(g,poleSteel,s*.8,.94,z,s*1.25,.94,z,.016,8)
     }
     rod(g,poleSteel,s*.95,2.0,c-l/2,s*.95,2.0,c+l/2,.015,8)
     rod(g,poleWhite,s*.95,2.0,c-l/4,s*.95,2.0,c+l/4,.019,8)
@@ -590,70 +645,83 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
   let announced=-1, announcedBack=-1, motorA=-1, motorB=-1, lastT=NaN, lastA=0, lastB=0, arrivedA=-1, arrivedB=-1
   let skip=0, lastRaw=NaN, toldNext=-1, toldHere=-1
   return (t:number)=>{
-    // Fast-forward the tunnel part of a ride.
-    if(ride.hurry && Number.isFinite(lastRaw))skip+=(t-lastRaw)*5
+    // Fast-forward the tunnel part of a ride (never while the player drives).
+    if(driver.active){ride.aboard=-1;ride.hurry=false}
+    if(ride.hurry && !driver.active && Number.isFinite(lastRaw))skip+=(t-lastRaw)*5
     lastRaw=t
     const now=t+offset+skip
     const st=currentStation()
     const r0=st.routes[0], r1=st.routes[1]
     const p=phase(now)
     const q=phase(now+half)
+    const drv0=driver.active && driver.track===0
+    const drv1=driver.active && driver.track===1
     // Show the station being approached until the train actually stops there;
     // display the current station while doors are open, and only advance to the
     // following station once doors start closing for departure.
-    const doorLineFor=(route:typeof r0, ph:ReturnType<typeof phase>)=>{
+    const doorLineFor=(route:typeof r0, ph:ReturnType<typeof phase>, driven:boolean)=>{
+      if(driven){
+        if(driver.front<STOP_Z-12)return `Növbəti stansiya: ${st.fullName}`
+        if(driver.doorsOpen)return route.nextStation===st.id ? `Son stansiya: ${st.fullName}` : `Stansiya: ${st.fullName}`
+        return route.nextStation===st.id ? `İstiqamət: ${route.terminus}` : `Növbəti stansiya: ${route.nextName}`
+      }
       if(ph.u<ph.arrived)return `Növbəti stansiya: ${st.fullName}`
       if(ph.u<ph.departs-announce){
         return route.nextStation===st.id ? `Son stansiya: ${st.fullName}` : `Stansiya: ${st.fullName}`
       }
       return route.nextStation===st.id ? `İstiqamət: ${route.terminus}` : `Növbəti stansiya: ${route.nextName}`
     }
-    setRouteA(r0.terminus,doorLineFor(r0,p))
-    setRouteB(r1.terminus,doorLineFor(r1,q))
+    setRouteA(r0.terminus,doorLineFor(r0,p,drv0))
+    setRouteB(r1.terminus,doorLineFor(r1,q,drv1))
     service.railNow=now
     if(p.u>=p.departs)service.lastDeparture=p.startOfCycle+p.departs
     // Route-aware door warning before track 0 pulls out, plus motor pull-away.
     // While aboard a train, suppress the opposite track's voice announcement.
-    if(p.u>=p.departs-announce && p.u<p.departs && announced!==p.cycle){
+    if(!drv0 && !driver.active && p.u>=p.departs-announce && p.u<p.departs && announced!==p.cycle){
       announced=p.cycle
       const next=st.routes[0].nextStation
       if(next!==st.id && (ride.aboard<0 || ride.aboard===0)){
         window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:'next-'+next,x:-10.75,z:49.5-trainLength/2,inCar:ride.aboard===0}}))
       }
     }
-    if(p.u>=p.departs-.4 && p.u<p.departs+1 && motorA!==p.cycle){
+    if(!drv0 && p.u>=p.departs-.4 && p.u<p.departs+1 && motorA!==p.cycle){
       motorA=p.cycle
       window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:'depart-motor',x:-10.75,z:49.5-trainLength/2,inCar:ride.aboard===0}}))
     }
     // Blink twice a second while moving/closing toward a station; solid red when stopped there.
     const blink=Math.floor(t*2)%2===0
-    const mapState=(route:typeof r0, ph:ReturnType<typeof phase>)=>{
+    const mapState=(route:typeof r0, ph:ReturnType<typeof phase>, driven:boolean)=>{
+      if(driven){
+        if(driver.front<STOP_Z-12)return {heading:0,lit:blink}
+        if(driver.doorsOpen || route.nextStation===st.id)return {heading:0,lit:true}
+        return {heading:1,lit:blink}
+      }
       if(ph.u<ph.arrived)return {heading:0,lit:blink}
       if(ph.u<ph.departs-announce || route.nextStation===st.id)return {heading:0,lit:true}
       return {heading:1,lit:blink}
     }
-    const mA=mapState(r0,p)
+    const mA=mapState(r0,p,drv0)
     setMapA(r0.terminus,st.name,mA.heading,mA.lit)
-    const front=timetable(now)
+    const front=drv0?driver.front:timetable(now)
     cars.position.set(-10.75,0,front)
     nose.value=front
     cars.visible=front<1000
-    doors(doorOpening(p))
-    if(q.u>=q.departs-announce && q.u<q.departs && announcedBack!==q.cycle){
+    doors(drv0?driver.doorAnim:doorOpening(p))
+    if(!drv1 && !driver.active && q.u>=q.departs-announce && q.u<q.departs && announcedBack!==q.cycle){
       announcedBack=q.cycle
       const next=st.routes[1].nextStation
       if(next!==st.id && (ride.aboard<0 || ride.aboard===1)){
         window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:'next-'+next,x:10.75,z:-49.5+trainLength/2,inCar:ride.aboard===1}}))
       }
     }
-    if(q.u>=q.departs-.4 && q.u<q.departs+1 && motorB!==q.cycle){
+    if(!drv1 && q.u>=q.departs-.4 && q.u<q.departs+1 && motorB!==q.cycle){
       motorB=q.cycle
       window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:'depart-motor',x:10.75,z:-49.5+trainLength/2,inCar:ride.aboard===1}}))
     }
     if(q.u>=q.departs)service.lastDepartureBack=now-(q.u-q.departs)
-    const mB=mapState(r1,q)
+    const mB=mapState(r1,q,drv1)
     setMapB(r1.terminus,st.name,mB.heading,mB.lit)
-    const other=timetable(now+half)
+    const other=drv1?driver.front:timetable(now+half)
     back.position.set(10.75,0,-other)
     // Real speeds for motion vectors: zero while standing at the platform.
     const dt=t-lastT
@@ -665,12 +733,12 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
     sA.shift=front<1000&&lastA<1000?front-lastA:0
     sB.shift=other<1000&&lastB<1000?-(other-lastB):0
     sA.front=front; sB.front=other<1000?-other:1e4
-    sA.open=doorOpening(p); sB.open=doorOpening(q)
+    sA.open=drv0?driver.doorAnim:doorOpening(p); sB.open=drv1?driver.doorAnim:doorOpening(q)
     sA.doors=doorOffsets.map(o=>front+o); sB.doors=doorOffsets.map(o=>-other-o)
     sA.moving=Math.abs(sA.shift)>1e-4; sB.moving=Math.abs(sB.shift)>1e-4
     // In-car arrival melody + real Baku Metro announcement timed to finish
     // as the train brakes to a stop at the destination station.
-    if(ride.aboard>=0){
+    if(ride.aboard>=0 && !driver.active){
       const r=ride.aboard===0?p:q
       const dest=st.id
       const leads:Record<string,number>={
@@ -695,16 +763,16 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
     wind.piston=Math.max(gust(front<1000?front+51:1e4,trainMotion.speedA.value),gust(other<1000?other+51:1e4,trainMotion.speedB.value))
     // Recorded arrival from a Baku platform, timed to end as the train stops.
     const lead=44.3
-    if(p.u<p.arrived && arrivedA!==p.cycle && p.u>=Math.max(0,p.arrived-lead)){
+    if(!drv0 && !driver.active && p.u<p.arrived && arrivedA!==p.cycle && p.u>=Math.max(0,p.arrived-lead)){
       arrivedA=p.cycle
       window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:'arrive',x:-10.75,z:-30,offset:lead-(p.arrived-p.u)}}))
     }
-    if(q.u<q.arrived && arrivedB!==q.cycle && q.u>=Math.max(0,q.arrived-lead)){
+    if(!drv1 && !driver.active && q.u<q.arrived && arrivedB!==q.cycle && q.u>=Math.max(0,q.arrived-lead)){
       arrivedB=q.cycle
       window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:'arrive',x:10.75,z:30,offset:lead-(q.arrived-q.u)}}))
     }
     back.visible=other<1000
-    backDoors(doorOpening(q))
+    backDoors(drv1?driver.doorAnim:doorOpening(q))
   }
 }
 
@@ -713,6 +781,7 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
 export function seatLayout() {
   const seats:{x:number,z:number,side:number}[]=[]
   for(let i=0;i<count;i++) for(const s of [-1,1]) for(const [a,b] of wallSpans()) {
+    if((i===0 && a>7)||(i===count-1 && b<-7))continue
     const l=b-a-.36, c=(a+b)/2
     if(l<.8)continue
     const n=Math.floor(l/.47), w=l/n

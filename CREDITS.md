@@ -2,7 +2,11 @@
 
 ## Baku adaptation
 
-- Station research: mirmetro.net (Nizami Gəncəvi pages, based on M. Martirosova, *Метрострой* No. 8, 1976), ru.wikipedia and wiki.nashtransport.ru, plus freely licensed photos in [Wikimedia Commons: Nizami (Baku Metro)](https://commons.wikimedia.org/wiki/Category:Nizami_(Baku_Metro)). Used as reference only; no photos are included.
+- Station research: mirmetro.net (Nizami Gəncəvi pages, based on M. Martirosova, *Метрострой* No. 8, 1976), ru.wikipedia and wiki.nashtransport.ru, plus freely licensed photos in [Wikimedia Commons: Nizami (Baku Metro)](https://commons.wikimedia.org/wiki/Category:Nizami_(Baku_Metro)).
+- İçərişəhər station real heritage photos (`public/mosaics/icheri-*.jpg`), cropped/resized from Wikimedia Commons:
+  - [Icheri Sheher, Baku (P1090263).jpg](https://commons.wikimedia.org/wiki/File:Icheri_Sheher,_Baku_(P1090263).jpg) by Matti Blume, CC BY-SA 4.0
+  - [Fortress of Baku, 2010.jpg](https://commons.wikimedia.org/wiki/File:Fortress_of_Baku,_2010.jpg) by Gulustan, CC BY-SA 3.0
+  - [2008 in Azerbaijan triptobaku 03 03 08 0118 (2308842254).jpg](https://commons.wikimedia.org/wiki/File:2008_in_Azerbaijan_triptobaku_03_03_08_0118_(2308842254).jpg) by Andreas Kontokanis, CC BY 2.0
 - [Poly Haven](https://polyhaven.com/license), CC0: [Marble 01](https://polyhaven.com/a/marble_01), [Terrazzo Tiles](https://polyhaven.com/a/terrazzo_tiles), [Granite Tile 03](https://polyhaven.com/a/granite_tile_03), [White Plaster 02](https://polyhaven.com/a/white_plaster_02).
 - Original project: [norio/tokyo-platform](https://github.com/norio/tokyo-platform), MIT.
 

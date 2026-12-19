@@ -10,6 +10,7 @@ import { StepCycle, paceScale, runSpeed, walkSpeed } from './steps'
 import { escalator, heightAt, lower, upper } from './escalator'
 import { hall, pylonCentres, vestibule } from './baku'
 import { trains, ride } from './train'
+import { driver, toggleDriverMode, setNotch, emergencyBrake, toggleDriverDoors, flipDriverDirection, soundHorn } from './driver'
 import { currentStation, isShallowStation, stationState } from './stations'
 
 const {damp,clamp}=T.MathUtils
@@ -246,6 +247,11 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
     }
   }
   function move(dx:number,dy:number) {
+    if(driver.active){
+      driver.lookYaw=clamp(driver.lookYaw-clamp(dx,-350,350)*.00192,-.65,.65)
+      driver.lookPitch=clamp(driver.lookPitch-clamp(dy,-350,350)*.00192,-.25,.35)
+      return
+    }
     if(transit.seconds>=0 && (dx||dy))manual=true
     aim-=clamp(dx,-350,350)*.00192
     tilt=clamp(tilt-clamp(dy,-350,350)*.00192,-1.08,.42)
@@ -418,6 +424,25 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
     if(e.target instanceof HTMLSelectElement && e.code.startsWith('Arrow'))return
     if(e.code==='KeyF'){ui.toggleReflections();return}
     if(e.code==='KeyH'){document.body.classList.toggle('help'); return}
+    if(e.code==='KeyG' && document.body.classList.contains('station-locked')){
+      audio.start()
+      if(!driver.active && locked())document.exitPointerLock()
+      toggleDriverMode()
+      return
+    }
+    if(driver.active){
+      if(e.code==='KeyM'){const muted=audio.toggle();btnMute?.setAttribute('aria-pressed',String(muted));return}
+      if(e.code==='KeyP'){ui.togglePerf();return}
+      if(e.code==='KeyO' && !e.repeat){audio.start();toggleDriverDoors();return}
+      if(e.code==='KeyB' && !e.repeat){audio.start();soundHorn();return}
+      if(e.code==='KeyQ' && !e.repeat){audio.start();flipDriverDirection();return}
+      if(e.code==='Space' && !e.repeat){e.preventDefault();audio.start();emergencyBrake();return}
+      if((e.code==='KeyW' || e.code==='ArrowUp') && !e.repeat){e.preventDefault();audio.start();setNotch(driver.notch+1);return}
+      if((e.code==='KeyS' || e.code==='ArrowDown') && !e.repeat){e.preventDefault();audio.start();setNotch(driver.notch-1);return}
+      if(e.code==='KeyA' || e.code==='ArrowLeft' || e.code==='KeyD' || e.code==='ArrowRight'){e.preventDefault();keys.add(e.code);return}
+      if(e.code==='Escape'){clear();return}
+      return
+    }
     if(e.code==='KeyM'){const muted=audio.toggle();btnMute?.setAttribute('aria-pressed',String(muted));return}
     if(e.code==='KeyP'){ui.togglePerf();return}
     if(e.code==='KeyT'){e.preventDefault();cross();return}
@@ -439,6 +464,26 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
   })
   const down=(code:string)=>Number(keys.has(code))
   function update(dt:number,t:number){
+    if(driver.active){
+      if(sitHint)sitHint.classList.remove('on')
+      document.body.classList.remove('journey')
+      const trackX=driver.track===0?-10.75:10.75
+      const dir=driver.track===0?1:-1
+      const cabZ=dir*(driver.front+.65)
+      const sway=Math.min(1,driver.speed/14)
+      // Smooth left/right cab lean + glance maneuver (A/← left, D/→ right).
+      const leanTarget=clamp((down('KeyA')||down('ArrowLeft'))-(down('KeyD')||down('ArrowRight')),-1,1)
+      driver.lean=damp(driver.lean,leanTarget,7.5,dt)
+      const camX=trackX+dir*driver.lean*.38+Math.sin(t*7.2)*.008*sway
+      const camY=1.68+Math.sin(t*14.5)*.006*sway
+      const yawNow=driver.lookYaw+driver.lean*.32
+      camera.position.set(camX,camY,cabZ)
+      const baseYaw=dir>0?Math.PI:0
+      camera.rotation.order='YXZ'
+      camera.rotation.set(driver.lookPitch,baseYaw+yawNow,-driver.lean*.028)
+      audio.position(camX,cabZ,baseYaw+yawNow)
+      return driver.speed
+    }
     const {streaming}=chase
     const time=transit.seconds
     if(time<0){

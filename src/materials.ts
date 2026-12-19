@@ -112,7 +112,7 @@ function proceduralStationLightTSL(preset:AmbientPreset, p:any, n:any, needBack:
       ? float(1).add(smoothstep(2.4,0,abs(p.x)).mul(.1)).add(smoothstep(2.2,0,abs(abs(p.x).sub(9.6))).mul(.08))
       : float(1).add(smoothstep(2.5,0,abs(p.x)).mul(.12))
   const lit=mix(lo,hi,ny).mul(ao).mul(ceilLift).mul(pit).mul(bayGlow)
-  const tunnel=mix(vec3(.006,.006,.0065),vec3(.012,.011,.01),ny)
+  const tunnel=mix(vec3(.026,.027,.032),vec3(.048,.046,.042),ny)
   const front=mix(tunnel,lit,inside).mul(Math.PI)
   const back=needBack?mix(tunnel,mix(lo,hi,ny.oneMinus()).mul(ao).mul(pit),inside).mul(Math.PI):null
   return {front,back}

@@ -250,7 +250,25 @@ export class Soundscape {
       osc.stop(t0+step*1.6)
     })
   }
+  private playHorn(){
+    const ctx=this.ctx
+    if(!ctx||this.muted)return
+    const now=ctx.currentTime
+    // Authentic dual-tone metro air horn.
+    for(const f of [311.13,392.0]){
+      const osc=ctx.createOscillator(), filt=ctx.createBiquadFilter(), g=ctx.createGain()
+      osc.type='sawtooth'; osc.frequency.setValueAtTime(f,now)
+      filt.type='lowpass'; filt.frequency.value=1250
+      g.gain.setValueAtTime(.0001,now)
+      g.gain.linearRampToValueAtTime(.14,now+.04)
+      g.gain.setValueAtTime(.14,now+.42)
+      g.gain.exponentialRampToValueAtTime(.0001,now+.62)
+      osc.connect(filt).connect(g).connect(this.master!)
+      osc.start(now); osc.stop(now+.66)
+    }
+  }
   play(name:string,x:number,z:number,offset=0,inCar=false){
+    if(name==='horn'){this.playHorn();return}
     if(name==='chime-next'||name==='chime-arrive'){
       this.playChime(name==='chime-arrive')
       return
