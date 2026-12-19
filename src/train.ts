@@ -61,26 +61,49 @@ const half=9.75
 const doorsAt=[-6.9,-2.3,2.3,6.9]
 const doorWidth=1.3
 
+function makeLiveScreen(w:number,h:number){
+  const canvas=document.createElement('canvas')
+  canvas.width=w; canvas.height=h
+  const map=new T.CanvasTexture(canvas)
+  map.colorSpace=T.SRGBColorSpace
+  map.anisotropy=8
+  const material=new T.MeshBasicMaterial({map,toneMapped:false})
+  return {canvas,ctx:canvas.getContext('2d')!,map,material,shown:''}
+}
+
+function drawDestination(s:ReturnType<typeof makeLiveScreen>, terminus:string){
+  if(s.shown===terminus)return
+  s.shown=terminus
+  const c=s.ctx
+  rect(c,'#050806',0,0,800,140)
+  txt(c,'2',70,72,80,'#7dff6a')
+  txt(c,terminus,460,72,88,'#7dff6a')
+  for(let j=0;j<800;j+=4)rect(c,'#0403028c',j,0,1,140)
+  for(let j=0;j<140;j+=4)rect(c,'#04030277',0,j,800,1)
+  s.map.needsUpdate=true
+}
+
+function drawDoorDisplay(s:ReturnType<typeof makeLiveScreen>, line:string){
+  if(s.shown===line)return
+  s.shown=line
+  const c=s.ctx
+  rect(c,'#030504',0,0,1200,120)
+  txt(c,line,600,62,48,'#6cff7a',700,'"DejaVu Sans Mono", monospace')
+  for(let j=0;j<1200;j+=5)rect(c,'#0305048a',j,0,1,120)
+  for(let j=0;j<120;j+=5)rect(c,'#03050470',0,j,1200,1)
+  s.map.needsUpdate=true
+}
+
 function screens(terminus:string) {
-  const destination=label(800,140,c=>{
-    rect(c,'#050806',0,0,800,140)
-    txt(c,'2',70,72,80,'#7dff6a')
-    txt(c,terminus,460,72,88,'#7dff6a')
-    for(let j=0;j<800;j+=4)rect(c,'#0403028c',j,0,1,140)
-    for(let j=0;j<140;j+=4)rect(c,'#04030277',0,j,800,1)
-  },1.65)
+  const destScreen=makeLiveScreen(800,140)
+  drawDestination(destScreen,terminus)
+  const displayScreen=makeLiveScreen(1200,120)
+  drawDoorDisplay(displayScreen,'Növbəti stansiya: ...')
   const number=label(256,88,c=>{
     rect(c,'#0c0d10',0,0,256,88)
     txt(c,'103',128,45,62,'#f2f2f2')
   },1.4)
-  // Green LED strip above each door, as in the 81-765.
-  const display=label(1200,120,c=>{
-    rect(c,'#030504',0,0,1200,120)
-    txt(c,'Növbəti stansiya: '+(terminus==='Xətai'?'28 May':'Elmlər Akademiyası'),600,62,54,'#6cff7a',700,'"DejaVu Sans Mono", monospace')
-    for(let j=0;j<1200;j+=5)rect(c,'#0305048a',j,0,1,120)
-    for(let j=0;j<120;j+=5)rect(c,'#03050470',0,j,1200,1)
-  },1.6)
-  return {destination,number,display}
+  return {destination:destScreen.material,number,display:displayScreen.material,destScreen,displayScreen}
 }
 
 function chassis(g:T.Group) {
@@ -215,9 +238,16 @@ function doorLeaf(g:T.Group,x:number,s:number,z:number,dir:number,sticker:boolea
   if(sticker)sheet(leaf,pictogram,0,1.72,.03,.09,.135)
 }
 
+function sheetAt(x:number,y:number,z:number,w:number,h:number,ry:number,mat:T.Material){
+  const m=new T.Mesh(new T.PlaneGeometry(w,h),mat)
+  m.position.set(x,y,z)
+  m.rotation.y=ry
+  return m
+}
+
 // Doors on the platform side (+x) go into two groups so they can slide open.
 type Doors={minus:T.Group,plus:T.Group}
-function carriage(g:T.Group,i:number,art:ReturnType<typeof screens>,doors:Doors) {
+function carriage(g:T.Group,i:number,art:ReturnType<typeof screens>,doors:Doors,liveDisplays:T.Group) {
   chassis(g)
   const cab=i===0||i===count-1
   const outer=1.35, inner=1.27
@@ -265,9 +295,9 @@ function carriage(g:T.Group,i:number,art:ReturnType<typeof screens>,doors:Doors)
       }
       // Green LED strips down both sides of the doorway, inside.
       for(const e of [-1,1])box(g,ledGreen,s*(inner-.03),1.15,d+e*(doorWidth/2+.09),.01,1.6,.025)
-      // Information display above the door, inside.
+      // Information display housing above the door (live LED plane mounted separately).
       box(g,paint(0x8d939b,.35,.4),s*(inner-.03),2.17,d,.04,.15,1.24)
-      sheet(g,art.display,s*(inner-.055),2.17,d,1.18,.12,s>0?-Math.PI/2:Math.PI/2)
+      liveDisplays.add(sheetAt(s*(inner-.055),2.17,d+g.position.z,1.18,.12,s>0?-Math.PI/2:Math.PI/2,art.display))
     }
   }
   // Floor, curved white ceiling with LED strips and ventilation grilles.
@@ -355,7 +385,7 @@ function carriage(g:T.Group,i:number,art:ReturnType<typeof screens>,doors:Doors)
     box(g,doorGlass,-.55,1.45,z-end*.04,.42,.6,.01)
     sheet(g,cabNotice(),-.55,.98,z-end*.045,.5,.2,end>0?Math.PI:0)
     box(g,steel,-.25,1.0,z-end*.05,.03,.14,.03)
-    noseEnd(g,i===0,art)
+    noseEnd(g,i===0,art,liveDisplays)
   }
 }
 
@@ -374,7 +404,7 @@ const logo=label(256,128,c=>{
 },.8)
 const frontGlass=paint(0x141a22,.06,.6)
 const silverTrim=paint(0xe9ebef,.25,.6)
-function noseEnd(g:T.Group,lead:boolean,art:ReturnType<typeof screens>) {
+function noseEnd(g:T.Group,lead:boolean,art:ReturnType<typeof screens>,liveDisplays:T.Group) {
   const n=group(g,0,0,lead?half:-half,lead?0:Math.PI)
   // Violet shell and lower apron.
   slab(n,violet,0,1.15,.05,2.74,2.6,.4,.18)
@@ -391,7 +421,7 @@ function noseEnd(g:T.Group,lead:boolean,art:ReturnType<typeof screens>) {
   // Cab desk seen through the windscreen.
   box(n,shade,.4,1.18,.05,1.6,.2,.5)
   box(n,dark,-.8,1.3,.1,.6,.04,.3)
-  sheet(n,art.destination,.38,2.4,.37,1.3,.2)
+  liveDisplays.add(sheetAt(lead?.38:-.38,2.4,g.position.z+(lead?half+.37:-(half+.37)),1.3,.2,lead?0:Math.PI,art.destination))
   sheet(n,logo,.38,.78,.37,.42,.21)
   sheet(n,art.number,.95,.78,.37,.32,.12)
   box(n,paint(0x9aa0a8,.3,.7),-.45,1.05,.37,.06,.06,.02)
@@ -456,8 +486,9 @@ function timetable(t:number) {
 async function consist(scene:T.Scene,probes:T.Data3DTexture,terminus:string) {
   const root=new T.Group()
   const art=screens(terminus)
+  const liveDisplays=new T.Group()
   const doorRoots={minus:new T.Group(),plus:new T.Group()}
-  for(let i=0;i<count;i++)carriage(group(root,0,0,-10-i*20),i,art,doorRoots)
+  for(let i=0;i<count;i++)carriage(group(root,0,0,-10-i*20),i,art,doorRoots,liveDisplays)
   const cars=await batchScene(root)
   const minus=await batchScene(doorRoots.minus)
   const plus=await batchScene(doorRoots.plus)
@@ -471,13 +502,19 @@ async function consist(scene:T.Scene,probes:T.Data3DTexture,terminus:string) {
   })
   await compressCanvases([cars])
   lightMaterials(cars,probes,true)
+  // Attach live LED displays after batching/compression so they update dynamically.
+  cars.add(liveDisplays)
   // Plug doors: step out, then slide apart.
   const doors=(open:number)=>{
     const out=.05*Math.min(1,open*5), slide=.62*Math.max(0,(open-.15)/.85)
     minus.position.set(out,0,-slide)
     plus.position.set(out,0,slide)
   }
-  return {cars,doors}
+  const setRoute=(term:string,doorLine:string)=>{
+    drawDestination(art.destScreen,term)
+    drawDoorDisplay(art.displayScreen,doorLine)
+  }
+  return {cars,doors,setRoute}
 }
 
 // Doors open soon after the train stops and close after the warning.
@@ -489,8 +526,8 @@ function doorOpening(p:ReturnType<typeof phase>) {
 // Two trains: towards 28 May and Xətai on the left track, towards
 // Elmlər Akademiyası and Dərnəgül on the right, half a cycle apart.
 export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
-  const {cars,doors}=await consist(scene,probes,'Xətai')
-  const {cars:back,doors:backDoors}=await consist(scene,probes,'Dərnəgül')
+  const {cars,doors,setRoute:setRouteA}=await consist(scene,probes,'XƏTAİ')
+  const {cars:back,doors:backDoors,setRoute:setRouteB}=await consist(scene,probes,'DƏRNƏGÜL')
   back.rotation.y=Math.PI
   const half=phase(0).period/2
   // ?rail=seconds shifts the timetable, for screenshots.
@@ -503,6 +540,9 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
     lastRaw=t
     const now=t+offset+skip
     const st=currentStation()
+    const r0=st.routes[0], r1=st.routes[1]
+    setRouteA(r0.terminus, r0.nextStation===st.id ? `İstiqamət: ${r0.terminus}` : `Növbəti stansiya: ${r0.nextName}`)
+    setRouteB(r1.terminus, r1.nextStation===st.id ? `İstiqamət: ${r1.terminus}` : `Növbəti stansiya: ${r1.nextName}`)
     const p=phase(now)
     service.railNow=now
     if(p.u>=p.departs)service.lastDeparture=p.startOfCycle+p.departs

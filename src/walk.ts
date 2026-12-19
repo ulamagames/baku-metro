@@ -8,7 +8,7 @@ import type { createAvatar } from './avatar'
 import { chaseCamera } from './chase'
 import { StepCycle, paceScale, runSpeed, walkSpeed } from './steps'
 import { escalator, heightAt, lower, upper } from './escalator'
-import { vestibule } from './baku'
+import { hall, pylonCentres, vestibule } from './baku'
 import { trains, ride } from './train'
 import { currentStation, stationState } from './stations'
 
@@ -127,13 +127,51 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
   const cam=avatar?.cam
   const player=avatar?.root??new T.Object3D()
   const pos=new T.Vector2(start.x,start.z)
-  let rise=0, wasAway=false
+  let rise=0, wasAway=false, seated=false, sitBlend=0, seatStandX=0
+  const sitHint=document.getElementById('sitHint')
+  const findSeat=():{x:number,z:number,yaw:number,standX:number}|null=>{
+    if(ride.aboard>=0){
+      const s=trains[ride.aboard]
+      const nearest=s.doors.reduce((a,z)=>Math.abs(pos.y-z)<Math.abs(pos.y-a)?z:a,s.doors[0]??pos.y)
+      if(Math.abs(pos.y-nearest)<.95)return null
+      const side=pos.x>=s.x?1:-1
+      return {x:s.x+side*.66,z:pos.y,yaw:side>0?Math.PI/2:-Math.PI/2,standX:s.x+side*.18}
+    }
+    if(stationState.current==='nizami'){
+      let best:{x:number,z:number,yaw:number,standX:number,d:number}|null=null
+      for(const s of [-1,1]) for(const z of pylonCentres.slice(1)){
+        const sx=s*(hall.pylon+.3), d=Math.hypot(pos.x-sx,pos.y-z)
+        if(d<1.35 && (!best||d<best.d))best={x:sx,z,yaw:s>0?-Math.PI/2:Math.PI/2,standX:s*(hall.pylon+.95),d}
+      }
+      return best
+    }
+    return null
+  }
+  const standUp=()=>{
+    if(!seated)return
+    seated=false
+    pos.x=seatStandX
+    last.copy(pos)
+  }
+  const toggleSit=()=>{
+    if(seated){standUp();return}
+    const target=findSeat()
+    if(!target)return
+    seated=true
+    seatStandX=target.standX
+    pos.set(target.x,target.z)
+    last.copy(pos)
+    velocity.set(0,0)
+    aim=target.yaw
+  }
   window.addEventListener('metro-switch',e=>{
     const detail=(e as CustomEvent<{reset?:boolean}|string>).detail
     if(typeof detail==='object' && detail?.reset){
       ride.aboard=-1
       ride.hurry=false
       wasAway=false
+      seated=false
+      sitBlend=0
       document.body.classList.remove('journey')
       pos.set(start.x,start.z)
       last.copy(pos)
@@ -218,6 +256,8 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
     steps.reset()
     crouch=0
     crouchToggle=false
+    seated=false
+    sitBlend=0
     btnCrouch?.setAttribute('aria-pressed','false')
     transit.restart()
     ui.resetCrossing()
@@ -278,6 +318,13 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
     begin()
     canvas.focus()
     if(!locked()) {
+      // Capture mouse drag so turning left never loses events at the window edge.
+      if(lookPointerId===null){
+        lookPointerId=event.pointerId
+        lookX=event.clientX
+        lookY=event.clientY
+        try { canvas.setPointerCapture(event.pointerId) } catch { /* ignore */ }
+      }
       // Drag and arrow-key look remain usable in embedded browser windows.
       try {void canvas.requestPointerLock?.()?.catch(()=>{})} catch { /* drag */ }
     }
@@ -324,7 +371,7 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
 
   window.addEventListener('pointerup',()=>{dragging=false})
   window.addEventListener('mousemove',e=>{
-    if(!chase.streaming && (locked()||dragging))move(e.movementX,e.movementY)
+    if(!chase.streaming && locked())move(e.movementX,e.movementY)
   })
   function cross(){
     ui.acknowledgeTravel()
@@ -354,13 +401,14 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
     if(e.code==='KeyT'){e.preventDefault();cross();return}
     if(e.code==='Escape'){clear();help(true);return}
     if(e.code==='KeyV'){nextMode();return}
+    if(e.code==='KeyE'){toggleSit();return}
     const {streaming}=chase
     if(streaming && e.code==='KeyN'){cam?.recenter();return}
     if(!streaming && e.code==='KeyR'){restart();return}
     const lookOrCrouch=!streaming && /^(KeyC|Arrow(Up|Down|Left|Right))$/.test(e.code)
     if(!isMovementKey(e.code) && !isRunKey(e.code) && !lookOrCrouch)return
     e.preventDefault()
-    if(isMovementKey(e.code))heldYaw=undefined
+    if(isMovementKey(e.code)){heldYaw=undefined;standUp()}
     keys.add(e.code)
     begin()
   })
@@ -450,8 +498,20 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
       ride.hurry=away && !ride.switching
       document.body.classList.toggle('journey',away || ride.switching)
     }else{wasAway=false;ride.hurry=false;document.body.classList.remove('journey')}
-    if(velocity.lengthSq()>0 || riding || ride.aboard>=0)constrain(pos,upstairs)
+    if(velocity.lengthSq()>0 || riding || (ride.aboard>=0 && !seated))constrain(pos,upstairs)
     rise=elevation(pos,upstairs)
+    sitBlend=damp(sitBlend,seated?1:0,10,dt)
+    if(sitHint){
+      const canSit=!seated && !streaming && !!findSeat()
+      const show=seated || canSit
+      sitHint.classList.toggle('on',show)
+      if(show){
+        const az=document.documentElement.lang==='az'
+        sitHint.innerHTML=seated
+          ? (az?'<kbd>E</kbd> Qalxmaq':'<kbd>E</kbd> Stand up')
+          : (az?'<kbd>E</kbd> Oturmaq':'<kbd>E</kbd> Sit')
+      }
+    }
     const traveled=pos.distanceTo(last)
     const speed=traveled/Math.max(.0001,dt)
     if(fixedFacing && traveled>.00001)steps.direction=Math.atan2(pos.x-last.x,pos.y-last.y)-(facing+Math.PI)
@@ -470,7 +530,7 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
     player.rotation.y=facing+Math.PI
     const motion=weight+.39*steps.run
     const opacity=chase.update(dt,t,player,yaw,pitch,crouch,motion,steps.cycle,strafe,yaw-aim)
-    camera.position.y+=rise
+    camera.position.y+=rise-sitBlend*.56
     audio.position(pos.x,pos.y,chase.viewYaw)
     const blend=chase.blend
     if(avatar){

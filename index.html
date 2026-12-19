@@ -73,6 +73,11 @@
     #stationBar button{padding:6px 12px;border-radius:7px;font:600 12px/1.2 system-ui,sans-serif;color:#d6dad8;white-space:nowrap;transition:background .2s,color .2s}
     #stationBar button:hover{background:#ffffff18;color:#fff}
     #stationBar button[aria-pressed=true]{background:#1e9b4b;color:#fff}
+    #sitHint{position:fixed;bottom:max(78px,calc(62px + env(safe-area-inset-bottom)));left:50%;transform:translateX(-50%);z-index:7;
+      padding:8px 16px;border-radius:8px;background:#111417d9;border:1px solid #ffffff2b;color:#f6f3ed;
+      font:600 13px/1.2 system-ui,sans-serif;letter-spacing:.03em;opacity:0;pointer-events:none;transition:opacity .22s}
+    #sitHint.on{opacity:1}
+    #sitHint kbd{background:#ffce91;color:#22170e;box-shadow:none;font-weight:700;margin-right:6px}
     button{display:inline-flex;align-items:center;color:#ffce91;font:inherit;letter-spacing:inherit;background:none;border:none;padding:3px 0;cursor:pointer}
     .ready.help #cross,.ready.help #reflections,.ready.help #toggleStats,.ready:not(.help) #returnHint.show{pointer-events:auto}
     button:hover,button:focus-visible{color:white}
@@ -204,6 +209,7 @@
     <button data-station="28may" aria-pressed="false">28 May</button>
     <button data-station="ganclik" aria-pressed="false">Gənclik</button>
   </div>
+  <div id="sitHint" role="status" aria-live="polite"></div>
   <div id="date"><span id="year"></span><span id="era"></span></div>
   <div id="reflections" role="group" aria-labelledby="reflectionTitle" aria-keyshortcuts="F" hidden>
     <span><kbd>F</kbd><span id="reflectionTitle"></span></span>
