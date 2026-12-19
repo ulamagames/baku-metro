@@ -33,6 +33,7 @@ import { visitorNotes } from './info'
 import { createPassport } from './passport'
 import { movingSteps } from './escalator'
 import { crowd } from './crowd'
+import { spawnHeroNpc } from './npc'
 import { windAt } from './wind'
 import { KHAMSA } from './baku'
 
@@ -116,6 +117,53 @@ async function boot() {
   const passport=createPassport()
   const driverBtn=document.getElementById('driverBtn')!
   driverBtn.onclick=e=>{e.stopPropagation();toggleDriverMode()}
+  const shiftToast=document.getElementById('cabSummary')
+  const fsBtn=document.getElementById('fsBtn')
+  const btnFull=document.getElementById('btnFull')
+  const EXPAND_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>'
+  const EXIT_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>'
+  const getFsEl=()=>document.fullscreenElement||(document as unknown as {webkitFullscreenElement?:Element}).webkitFullscreenElement
+  const syncFs=()=>{
+    const active=!!getFsEl()
+    for(const el of [fsBtn,btnFull]){
+      if(!el)continue
+      el.setAttribute('aria-pressed',String(active))
+      el.innerHTML=active?EXIT_SVG:EXPAND_SVG
+    }
+  }
+  const toggleFs=async()=>{
+    const el=document.documentElement as HTMLElement & {webkitRequestFullscreen?:()=>Promise<void>|void}
+    const doc=document as Document & {webkitExitFullscreen?:()=>Promise<void>|void}
+    try{
+      if(getFsEl()){
+        if(doc.exitFullscreen)await doc.exitFullscreen()
+        else if(doc.webkitExitFullscreen)await doc.webkitExitFullscreen()
+      }else if(el.requestFullscreen){
+        await el.requestFullscreen({navigationUI:'hide'}).catch(()=>el.requestFullscreen())
+      }else if(el.webkitRequestFullscreen){
+        await el.webkitRequestFullscreen()
+      }else if(shiftToast){
+        shiftToast.textContent=document.documentElement.lang==='az'
+          ?'iPhone: Paylaş → Əsas ekrana əlavə et (tam ekran)'
+          :'iOS: Share → Add to Home Screen for fullscreen'
+        shiftToast.classList.add('on')
+        setTimeout(()=>shiftToast.classList.remove('on'),4500)
+      }
+    }catch{
+      if(shiftToast){
+        shiftToast.textContent=document.documentElement.lang==='az'
+          ?'Tam ekran bu brauzerdə dəstəklənmir'
+          :'Fullscreen is not supported in this browser'
+        shiftToast.classList.add('on')
+        setTimeout(()=>shiftToast.classList.remove('on'),3500)
+      }
+    }
+    syncFs()
+  }
+  for(const el of [fsBtn,btnFull])if(el)el.onclick=e=>{e.stopPropagation();void toggleFs()}
+  document.addEventListener('fullscreenchange',syncFs)
+  document.addEventListener('webkitfullscreenchange',syncFs)
+  syncFs()
   const bindCab=(id:string,fn:()=>void)=>{
     const el=document.getElementById(id)
     if(el)el.onclick=e=>{e.stopPropagation();fn()}
@@ -137,7 +185,6 @@ async function boot() {
   syncTrainBtn()
   if(trainModelBtn)trainModelBtn.onclick=e=>{e.stopPropagation();toggleTrainModel();syncTrainBtn()}
   window.addEventListener('metro-train-model',syncTrainBtn)
-  const shiftToast=document.getElementById('cabSummary')
   window.addEventListener('metro-driver-summary',e=>{
     const msg=(e as CustomEvent<string>).detail
     if(!shiftToast || !msg)return
@@ -261,6 +308,7 @@ async function boot() {
   const train=await passingTrain(scene,probes)
   const cab=createCabRig(scene)
   const people=enableCrowd?await crowd(scene,probes,camera):()=>{}
+  let heroNpc:((dt:number)=>void)=()=>{}
   const clocks=intervalClocks(scene)
   const notes=visitorNotes(KHAMSA)
   const steps=movingSteps(scene,probes)
@@ -332,6 +380,7 @@ async function boot() {
     const speed=walk.update(dt,elapsed)
     if(stationPicked)notes(dt,walk.x,walk.z,walk.rise,camera)
     people(dt,elapsed,{x:walk.x,z:walk.z,y:walk.rise})
+    heroNpc(dt)
     // Feel the wind: the view sways a little as gusts push past.
     // No wind sway while riding inside a train.
     const gust=walk.aboard?0:windAt(walk.x,walk.z)
@@ -349,6 +398,7 @@ async function boot() {
   frame(prev)
   ui.progress(100)
   ui.ready()
+  if(!enableCrowd && params.get('nonpc')!=='1')heroNpc=spawnHeroNpc(scene,probes)
 }
 boot().catch(error=>{
   void releaseCompression()

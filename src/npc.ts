@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { label, paint, block } from './parts'
+import { label, paint, block, obstacles } from './parts'
+import { lightMaterials } from './materials'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 // A passenger waiting on the platform, built after a photo: a broad-
@@ -152,4 +153,35 @@ export async function portraitPassenger(root:T.Group, x:number, z:number, facing
   })
   root.add(g)
   block(x,z,.6,.5,1.9)
+}
+
+// Spawn our rigged hero NPC (Xaliq.glb) in the central hall with his smooth Idle loop,
+// lit by the station probes and unaffected by station switches or initial load time.
+export function spawnHeroNpc(scene:T.Scene, probes:T.Data3DTexture, x=1.8, z=14.0, facing=-.12) {
+  let mixer:T.AnimationMixer|null=null
+  const loader=new GLTFLoader()
+  void loader.loadAsync(import.meta.env.BASE_URL+'mosaics/Xaliq.glb').then(gltf=>{
+    const g=gltf.scene
+    g.position.set(x,0,z)
+    g.rotation.y=facing
+    g.traverse(o=>{
+      if(o instanceof T.Mesh){
+        o.castShadow=false
+        o.frustumCulled=false
+        if(!(o.material instanceof T.MeshStandardMaterial)){
+          const m=o.material as T.MeshBasicMaterial
+          o.material=new T.MeshStandardMaterial({color:m.color,map:m.map,roughness:.7})
+        }
+      }
+    })
+    scene.add(g)
+    lightMaterials(g,probes,true)
+    obstacles.push({x,z,w:.3,d:.25,height:1.9,station:false})
+    const idle=gltf.animations.find(a=>a.name==='Idle')??gltf.animations[0]
+    if(idle){
+      mixer=new T.AnimationMixer(g)
+      mixer.clipAction(idle).play()
+    }
+  }).catch(err=>console.error('hero npc',err))
+  return (dt:number)=>{mixer?.update(dt)}
 }
