@@ -4,8 +4,8 @@ import { concrete } from './surface'
 import {
   hall, arcade, arcadeStart, passageCentres, pylonCentres,
   materials as baseMaterials, type Finishes,
-  panel, floorPlane, archOutline, onWall, metreUVs, archedWall, archFrame,
-  centralVault, escalators, servicePlate,
+  panel, floorPlane, archOutline, onWall, metreUVs, archedWall, archFrame, sweep,
+  centralVault, escalators, servicePlate, sideVaultPoint,
   sideHalls, track, tunnels, poster, platformEndGates, stationNameplate,
   steel, doorRed, bandGlow, darkBronze,
 } from './baku'
@@ -136,29 +136,69 @@ function centralWalls28May(root:T.Group, f:Finishes) {
   }
 }
 
-// Continuous backlit star-lattice ceiling down the central hall + side platforms.
+// Curved continuous backlit star-lattice ceiling strips aligned exactly with
+// the central vault ellipse and the smooth side vaults (zero clipping/gaps).
+function curvedStrip(pts:T.Vector2[], z0:number, z1:number, uRepeat:number, vRepeat:number) {
+  const n=pts.length, pos:number[]=[], uv:number[]=[], idx:number[]=[]
+  const len=[0]
+  for (let i=1;i<n;i++) len.push(len[i-1]+pts[i].distanceTo(pts[i-1]))
+  const total=len[n-1]||1
+  for (const [k,z] of [[0,z0],[1,z1]] as const) {
+    for (let i=0;i<n;i++) {
+      pos.push(pts[i].x,pts[i].y,z)
+      uv.push((len[i]/total)*uRepeat, k*vRepeat)
+    }
+  }
+  for (let i=0;i<n-1;i++) {
+    const a=i, b=i+1, c=n+i, d=n+i+1
+    idx.push(a,b,d,a,d,c)
+  }
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  g.setIndex(idx)
+  g.computeVertexNormals()
+  return g
+}
+
 function ceiling28May(root:T.Group) {
-  const centralMat = ceilingLatticeMat(2, 32)
-  const centralBand = new T.Mesh(new T.PlaneGeometry(3.1, 2*hall.hallEnd), centralMat)
-  centralBand.rotation.x = Math.PI/2
-  centralBand.position.set(0, hall.crown-.14, 0)
-  root.add(centralBand)
+  const centralMat = ceilingLatticeMat(1, 1)
+  centralMat.side = T.DoubleSide
+  // Central vault ellipse inset by 0.035 m, spanning the central ±23° crown band.
+  const cPts:T.Vector2[]=[]
+  for (let i=0;i<=16;i++) {
+    const a = Math.PI*(.37 + .26*i/16)
+    cPts.push(new T.Vector2((hall.half-.035)*Math.cos(a), hall.spring+(hall.crown-hall.spring-.035)*Math.sin(a)))
+  }
+  root.add(new T.Mesh(curvedStrip(cPts,-hall.hallEnd,hall.hallEnd,2,32),centralMat))
+  // Sleek aluminium edge trim rails hugging the exact vault curve.
+  for (const p of [cPts[0],cPts[cPts.length-1]]) {
+    box(root,aluminium,p.x,p.y-.02,0,.09,.07,2*hall.hallEnd)
+  }
+  // Continuous concealed cornice cove lighting along both sides of the central hall.
   for (const s of [-1,1]) {
-    box(root,aluminium,s*1.58,hall.crown-.12,0,.08,.12,2*hall.hallEnd)
     box(root,aluminium,s*(hall.half-.08),hall.spring+.06,0,.16,.12,2*hall.hallEnd)
     box(root,bandGlow,s*(hall.half-.12),hall.spring+.14,0,.08,.04,2*hall.hallEnd-.6)
   }
 
-  const sideMat = ceilingLatticeMat(1, 38)
-  const sideMidX = (hall.pylon + hall.wall) / 2
+  // Smooth side vaults: curved backlit lattice strip matching the exact vault arc.
+  const sideMat = ceilingLatticeMat(1, 1)
+  sideMat.side = T.DoubleSide
   for (const s of [-1,1]) {
-    const band = new T.Mesh(new T.PlaneGeometry(1.75, 2*hall.platformEnd), sideMat)
-    band.rotation.x = Math.PI/2
-    band.position.set(s*sideMidX, 4.72, 0)
-    root.add(band)
-    box(root,ledEdge,s*(hall.edge-.26),.0025,0,.07,.005,2*hall.platformEnd)
+    const sPts:T.Vector2[]=[]
+    for (let i=0;i<=12;i++) {
+      const t = .34 + .32*i/12
+      const p = sideVaultPoint(t,s,.035)
+      sPts.push(new T.Vector2(p.x,p.y))
+    }
+    if (s<0) sPts.reverse()
+    root.add(new T.Mesh(curvedStrip(sPts,-hall.platformEnd,hall.platformEnd,1,38),sideMat))
+    for (const p of [sPts[0],sPts[sPts.length-1]]) {
+      box(root,aluminium,p.x,p.y-.02,0,.07,.06,2*hall.platformEnd)
+    }
+    box(root,ledEdge,s*(hall.edge-.26),.003,0,.07,.005,2*hall.platformEnd)
     for (let z=-hall.platformEnd+2; z<=hall.platformEnd-2; z+=2.4) {
-      box(root,lightGranite,s*((hall.pylon+hall.edge)/2),.0015,z,hall.edge-hall.pylon-.4,.003,.06)
+      box(root,lightGranite,s*((hall.pylon+(hall.edge-.5))/2),.0015,z,hall.edge-.5-hall.pylon-.2,.003,.06)
     }
   }
 }
@@ -174,7 +214,7 @@ function pylons28May(root:T.Group, f:Finishes) {
         box(root,darkBronze,s*mid,.06,zz-e*.05,depth-.4,.1,.06)
       }
       const arc=archOutline(arcade.passage,2.25,3.55,14).slice(1,-1)
-      const soffit=new T.Mesh(sweepMirror(arc,-depth/2,depth/2),f.pylonMarble)
+      const soffit=new T.Mesh(sweep(arc.map(p=>new T.Vector2(p.x,p.y)),-depth/2,depth/2,1.6,true),f.pylonMarble)
       soffit.rotation.y=Math.PI/2
       soffit.position.set(s*mid,0,z)
       root.add(soffit)
@@ -198,29 +238,8 @@ function pylons28May(root:T.Group, f:Finishes) {
       root.add(gr)
     }
     box(root,darkPlinth,s*(hall.pylon+.02),.09,0,.04,.18,2*hall.platformEnd)
+    for (const e of [-1,1]) box(root,f.pylonMarble,s*mid,hall.sideSpring/2,e*hall.platformEnd,depth,hall.sideSpring,.06)
   }
-}
-
-function sweepMirror(profile:T.Vector2[], z0:number, z1:number) {
-  const n=profile.length, pos:number[]=[], uv:number[]=[], idx:number[]=[]
-  const len=[0]
-  for (let i=1;i<n;i++) len.push(len[i-1]+profile[i].distanceTo(profile[i-1]))
-  for (const [k,z] of [[0,z0],[1,z1]] as const) {
-    for (let i=0;i<n;i++) {
-      pos.push(profile[i].x,profile[i].y,z)
-      uv.push(len[i]/1.6,k*(z1-z0)/1.6)
-    }
-  }
-  for (let i=0;i<n-1;i++) {
-    const a=i,b=i+1,c=n+i,d=n+i+1
-    idx.push(a,b,d,a,d,c)
-  }
-  const g=new T.BufferGeometry()
-  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-  g.setIndex(idx)
-  g.computeVertexNormals()
-  return g
 }
 
 function independenceMural() {
@@ -322,7 +341,7 @@ export async function build28May(root:T.Group) {
   ceiling28May(g)
   hallEnds28May(g,f)
   pylons28May(g,f)
-  sideHalls(g,f,stationNameplate('28 MAY'),[poster(0),poster(1),poster(2)])
+  sideHalls(g,f,stationNameplate('28 MAY'),[poster(0),poster(1),poster(2)],{vault:'smooth',lamp:false})
   track(g,f)
   tunnels(g,f)
   platformEndGates(g)

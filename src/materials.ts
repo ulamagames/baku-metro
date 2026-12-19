@@ -47,7 +47,40 @@ class RadianceOnlyEnvironmentNode extends EnvironmentNode {
 const lod0=float(0)
 const matRef=(name:string,type:string):any=>materialReference(name,type)
 
-function stationLightPairTSL(field:T.Data3DTexture, p:any, n:any, needBack:boolean){
+export type AmbientPreset = '28may' | 'elmler' | 'ganclik'
+
+function proceduralStationLightTSL(preset:AmbientPreset, p:any, n:any, needBack:boolean){
+  const ny=n.y.mul(.5).add(.5)
+  const inShaft=preset==='ganclik'
+    ? step(42.5,p.z).mul(step(p.z,58.5)).mul(step(abs(p.x),3.6)).mul(step(-.2,p.y))
+    : step(42.5,p.z).mul(step(p.z,97)).mul(step(abs(p.x),8.2)).mul(step(-.2,p.y))
+  // Stay bright inside the station hall; fall off smoothly inside the running tunnels.
+  const zMask=smoothstep(51.2,54.5,abs(p.z)).oneMinus()
+  const xMask=smoothstep(13.2,13.9,abs(p.x)).oneMinus()
+  const inside=max(zMask.mul(xMask),inShaft).toVar()
+  const lo=preset==='28may'?vec3(.21,.215,.225):preset==='elmler'?vec3(.19,.16,.12):vec3(.22,.21,.195)
+  const hi=preset==='28may'?vec3(.34,.35,.365):preset==='elmler'?vec3(.34,.28,.205):vec3(.35,.34,.315)
+  // Gentle vertical grounding AO near the floor and slight ceiling brightness so
+  // white vaults and plaster ceilings don't turn dark grey.
+  const ao=mix(.84,1,smoothstep(-.15,1.2,p.y))
+  const ceilLift=smoothstep(-.2,-.95,n.y).mul(.24).add(1)
+  // Trackbeds below y = 0 are darker than the platform surface.
+  const pit=mix(.55,1,smoothstep(-1.45,-.1,p.y))
+  // Soft light bands directly under the main luminaires.
+  const bayGlow=preset==='ganclik'
+    ? float(1).add(smoothstep(2.2,0,abs(p.x)).mul(.08)).add(smoothstep(2.2,0,abs(abs(p.x).sub(9.6))).mul(.08))
+    : preset==='28may'
+      ? float(1).add(smoothstep(2.4,0,abs(p.x)).mul(.1)).add(smoothstep(2.2,0,abs(abs(p.x).sub(9.6))).mul(.08))
+      : float(1).add(smoothstep(2.5,0,abs(p.x)).mul(.12))
+  const lit=mix(lo,hi,ny).mul(ao).mul(ceilLift).mul(pit).mul(bayGlow)
+  const tunnel=mix(vec3(.006,.006,.0065),vec3(.012,.011,.01),ny)
+  const front=mix(tunnel,lit,inside).mul(Math.PI)
+  const back=needBack?mix(tunnel,mix(lo,hi,ny.oneMinus()).mul(ao).mul(pit),inside).mul(Math.PI):null
+  return {front,back}
+}
+
+function stationLightPairTSL(field:T.Data3DTexture, p:any, n:any, needBack:boolean, preset?:AmbientPreset){
+  if(preset)return proceduralStationLightTSL(preset,p,n,needBack)
   // Underground: outside the probe grid there is only dark tunnel.
   const outdoors=smoothstep(13.3,13.7,abs(p.x)).add(smoothstep(56.6,57.4,abs(p.z)))
     .add(smoothstep(6.6,7,p.y)).add(smoothstep(1.55,1.7,p.y.negate())).toVar()
@@ -117,6 +150,7 @@ type StationMaterialOptions={
   hasEmissive:boolean
   clipFloor?:boolean
   reflection?:boolean
+  ambientPreset?:AmbientPreset
 }
 
 class StationLightingModel extends PhysicalLightingModel {
@@ -170,8 +204,8 @@ class StationLightingModel extends PhysicalLightingModel {
   }
 
   indirectSpecular(builder:any){
-    const {field,weather}=this.opts
-    const {front:ibl,back:backside}=stationLightPairTSL(field,positionWorld,normalWorld,!!this.leafOpt)
+    const {field,weather,ambientPreset}=this.opts
+    const {front:ibl,back:backside}=stationLightPairTSL(field,positionWorld,normalWorld,!!this.leafOpt,ambientPreset)
     builder.context.iblIrradiance.assign(weather?ibl.mul(1.28):ibl)
     super.indirectSpecular(builder)
     if(this.leafOpt && backside){
@@ -409,7 +443,7 @@ export class StationNodeMaterial extends MeshStandardNodeMaterial {
   }
 }
 
-export function lightMaterials(model:T.Group, field:T.Data3DTexture,moving=false,weather?:AgeMaps) {
+export function lightMaterials(model:T.Group, field:T.Data3DTexture,moving=false,weather?:AgeMaps,ambientPreset?:AmbientPreset) {
   const abrasions=scuffMap()
   const aggregate=surface('asphalt_02')
   const sunVec=weather?summerSun:sunDir
@@ -424,13 +458,13 @@ export function lightMaterials(model:T.Group, field:T.Data3DTexture,moving=false
       const organic=!!m.userData.organic||(!!m.alphaTest&&m.side===T.DoubleSide)
       const hasEmissive=!!(m.emissiveIntensity && m.emissive.getHex())
       // Trains are new and clean: no station grime on moving cars.
-      const aged=!weather && !moving && !m.map && !m.transparent && !hasEmissive
+      const aged=!weather && !moving && !ambientPreset && !m.map && !m.transparent && !hasEmissive
       const packedRoughness=!!m.map && m.roughnessMap===m.map
       const packedAO=!!m.map && m.aoMap===m.map
       nodeMat=new StationNodeMaterial(m,{
         field,abrasions,aggregate,sunVec,moving,weather,finish,organic,aged,floor,
         packedRoughness,packedAO,baseRoughness:m.roughness,baseAOIntensity:m.aoMapIntensity,
-        sourceMap:m.map,hasEmissive
+        sourceMap:m.map,hasEmissive,ambientPreset
       })
       converted.set(m,nodeMat)
     }

@@ -88,6 +88,15 @@ export function clearStationObstacles() {
   for (let i=obstacles.length-1;i>=0;i--) if (obstacles[i].station) obstacles.splice(i,1)
 }
 
+export function snapshotStationObstacles() {
+  return obstacles.filter(o=>o.station).map(o=>({...o}))
+}
+
+export function restoreStationObstacles(list:typeof obstacles) {
+  clearStationObstacles()
+  obstacles.push(...list.map(o=>({...o})))
+}
+
 export function random(seed: number) {
   return () => ((seed = (Math.imul(seed,1664525)+1013904223) >>> 0) / 4294967296)
 }

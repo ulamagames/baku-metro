@@ -4,6 +4,7 @@ import { buildStationModel } from './model'
 import { batchScene, setMaxAtlasSize } from './batch'
 import { stationState, type StationId } from './stations'
 import { ride } from './train'
+import { obstacles, restoreStationObstacles, snapshotStationObstacles } from './parts'
 import { isMobile } from './device'
 import { sectionStation } from './visibility'
 import { ageMaps, breeze } from './patina'
@@ -95,9 +96,11 @@ async function boot() {
       : []
   )
   await yieldPage()
-  lightMaterials(model,probes)
+  lightMaterials(model,probes,false,undefined,stationState.current==='nizami'?undefined:stationState.current)
   scene.add(model)
-  const stationCache=new Map<StationId,T.Group>([[stationState.current,model]])
+  const stationCache=new Map<StationId,{model:T.Group,obstacles:typeof obstacles}>([
+    [stationState.current,{model,obstacles:snapshotStationObstacles()}],
+  ])
   const stationButtons=Array.from(document.querySelectorAll<HTMLButtonElement>('#stationBar button'))
   const syncStationBar=()=>{
     for(const b of stationButtons)b.setAttribute('aria-pressed',String(b.dataset.station===stationState.current))
@@ -117,17 +120,20 @@ async function boot() {
     ride.switching=true
     void (async()=>{
       try{
-        let nextModel=stationCache.get(nextId)
-        if(!nextModel){
+        let entry=stationCache.get(nextId)
+        if(!entry){
           const nextRaw=await buildStationModel(nextId)
-          nextModel=await batchScene(nextRaw)
+          const nextModel=await batchScene(nextRaw)
           await compressCanvases([nextModel])
-          lightMaterials(nextModel,probes)
-          stationCache.set(nextId,nextModel)
+          lightMaterials(nextModel,probes,false,undefined,nextId==='nizami'?undefined:nextId)
+          entry={model:nextModel,obstacles:snapshotStationObstacles()}
+          stationCache.set(nextId,entry)
+        }else{
+          restoreStationObstacles(entry.obstacles)
         }
         scene.remove(model)
-        scene.add(nextModel)
-        model=nextModel
+        scene.add(entry.model)
+        model=entry.model
         stationState.current=nextId
         syncStationBar()
         const u=new URL(location.href)

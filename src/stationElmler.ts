@@ -4,7 +4,7 @@ import { concrete } from './surface'
 import {
   hall, arcade, arcadeStart, passageCentres, pylonCentres,
   materials as baseMaterials, type Finishes,
-  panel, floorPlane, archOutline, onWall, metreUVs, archedWall, archFrame,
+  panel, floorPlane, archOutline, onWall, metreUVs, archedWall, archFrame, sweep,
   centralVault, escalators, servicePlate,
   sideHalls, track, tunnels, poster, platformEndGates, stationNameplate,
   steel, doorRed, bronze, darkBronze, bulb, cupGlow, inlay,
@@ -114,6 +114,11 @@ function pylonsElmler(root:T.Group, f:Finishes) {
         panel(root,f.pylonMarble,s*mid,1.125,zz,depth,2.25,e<0?0:Math.PI,1.6)
         box(root,darkBronze,s*mid,.06,zz-e*.05,depth-.4,.1,.06)
       }
+      const arc=archOutline(arcade.passage,2.25,3.55,14).slice(1,-1)
+      const soffit=new T.Mesh(sweep(arc.map(p=>new T.Vector2(p.x,p.y)),-depth/2,depth/2,1.6,true),f.pylonMarble)
+      soffit.rotation.y=Math.PI/2
+      soffit.position.set(s*mid,0,z)
+      root.add(soffit)
       floorPlane(root,f.passageFloor,s>0?hall.half:-hall.pylon,s>0?hall.pylon:-hall.half,z-arcade.passage/2,z+arcade.passage/2,0,2)
       box(root,inlay,s*mid,.0015,z,depth-.4,.003,.14)
     }
@@ -128,6 +133,7 @@ function pylonsElmler(root:T.Group, f:Finishes) {
       frame.position.z=z
     }
     box(root,darkPlinth,s*(hall.pylon+.02),.09,0,.04,.18,2*hall.platformEnd)
+    for (const e of [-1,1]) box(root,f.pylonMarble,s*mid,hall.sideSpring/2,e*hall.platformEnd,depth,hall.sideSpring,.06)
   }
 }
 

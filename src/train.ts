@@ -6,7 +6,7 @@ import { compressCanvases } from './compress'
 import { lightMaterials } from './materials'
 import { nose, trainLength, trainSpeed, trainMotion } from './daylight'
 import { wind } from './wind'
-import { currentStation, stationState } from './stations'
+import { currentStation } from './stations'
 
 // Baku Metro 81-765 "Moskva": violet body with a lavender stripe, a black
 // front mask with a wide windscreen and LED lights, plug sliding doors with
@@ -422,7 +422,7 @@ const doorOffsets=Array.from({length:count},(_,i)=>doorsAt.map(d=>-10-20*i+d)).f
 
 // Front of the train along the left track: run in, brake to a stop with the
 // cab at the far end of the platform, dwell, then pull out into the tunnel.
-const dwell=25, announce=6.4
+const dwell=25, announce=9.0
 function phase(t:number) {
   const v=16, brake=1.1, accel=1, stop=49.5, enter=-420, leave=stop+640
   const dBrake=v*v/(2*brake), tCruise=(stop-dBrake-enter)/v, tBrake=v/brake
@@ -494,22 +494,28 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
   const half=phase(0).period/2
   // ?rail=seconds shifts the timetable, for screenshots.
   const offset=Number(new URLSearchParams(location.search).get('rail'))||0
-  let announced=-1, announcedBack=-1, lastT=NaN, lastA=0, lastB=0, arrivedA=-1, arrivedB=-1
+  let announced=-1, announcedBack=-1, motorA=-1, motorB=-1, lastT=NaN, lastA=0, lastB=0, arrivedA=-1, arrivedB=-1
   let skip=0, lastRaw=NaN, toldNext=-1, toldHere=-1
   return (t:number)=>{
     // Fast-forward the tunnel part of a ride.
     if(ride.hurry && Number.isFinite(lastRaw))skip+=(t-lastRaw)*5
     lastRaw=t
     const now=t+offset+skip
+    const st=currentStation()
     const p=phase(now)
     service.railNow=now
     if(p.u>=p.departs)service.lastDeparture=p.startOfCycle+p.departs
-    // Door warning and departure, recorded on a Baku platform, start shortly
-    // before the train moves so the motors pull away on cue.
+    // Route-aware door warning before track 0 pulls out, plus motor pull-away.
     if(p.u>=p.departs-announce && p.u<p.departs && announced!==p.cycle){
       announced=p.cycle
-      const cue=stationState.current==='nizami'?'depart-28may':'depart'
-      window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:cue,x:-10.75,z:49.5-trainLength/2}}))
+      const next=st.routes[0].nextStation
+      if(next!==st.id){
+        window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:'next-'+next,x:-10.75,z:49.5-trainLength/2}}))
+      }
+    }
+    if(p.u>=p.departs-.4 && p.u<p.departs+1 && motorA!==p.cycle){
+      motorA=p.cycle
+      window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:'depart-motor',x:-10.75,z:49.5-trainLength/2}}))
     }
     const front=timetable(now)
     cars.position.set(-10.75,0,front)
@@ -517,9 +523,16 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
     cars.visible=front<1000
     doors(doorOpening(p))
     const q=phase(now+half)
-    if(q.u>=q.departs-announce+3 && q.u<q.departs && announcedBack!==q.cycle){
+    if(q.u>=q.departs-announce && q.u<q.departs && announcedBack!==q.cycle){
       announcedBack=q.cycle
-      window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:'depart',x:10.75,z:-49.5+trainLength/2}}))
+      const next=st.routes[1].nextStation
+      if(next!==st.id){
+        window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:'next-'+next,x:10.75,z:-49.5+trainLength/2}}))
+      }
+    }
+    if(q.u>=q.departs-.4 && q.u<q.departs+1 && motorB!==q.cycle){
+      motorB=q.cycle
+      window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:'depart-motor',x:10.75,z:-49.5+trainLength/2}}))
     }
     if(q.u>=q.departs)service.lastDepartureBack=now-(q.u-q.departs)
     const other=timetable(now+half)
@@ -537,21 +550,18 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
     sA.open=doorOpening(p); sB.open=doorOpening(q)
     sA.doors=doorOffsets.map(o=>front+o); sB.doors=doorOffsets.map(o=>-other-o)
     sA.moving=Math.abs(sA.shift)>1e-4; sB.moving=Math.abs(sB.shift)>1e-4
-    // In-car announcements on the way into the next station.
+    // In-car arrival melody + real Baku Metro announcement timed to finish
+    // as the train brakes to a stop at the destination station.
     if(ride.aboard>=0){
       const r=ride.aboard===0?p:q
-      const dest=currentStation().id
-      if(r.u<r.arrived && r.u>r.arrived-30 && toldNext!==r.cycle){
-        toldNext=r.cycle
-        const cue=dest==='28may'?'next-28may':dest==='nizami'?'next-nizami':'chime-next'
-        window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:cue,x:trains[ride.aboard].x,z:trains[ride.aboard].front-50}}))
-      }
-      if(r.u>=r.arrived-4 && r.u<r.arrived && toldHere!==r.cycle){
+      const dest=st.id
+      const leadArrive=dest==='nizami'?5.5:dest==='elmler'?11.5:dest==='ganclik'?13.8:16.2
+      if(r.u>=r.arrived-leadArrive && r.u<r.arrived && toldHere!==r.cycle){
         toldHere=r.cycle
-        const cue=dest==='28may'?'arrive-28may':dest==='nizami'?'arrive-nizami':'chime-arrive'
-        window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:cue,x:trains[ride.aboard].x,z:trains[ride.aboard].front-50}}))
+        window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:'arrive-'+dest,x:trains[ride.aboard].x,z:trains[ride.aboard].front-50}}))
       }
     }
+    void toldNext
     lastT=t; lastA=front; lastB=other
     // Piston wind ahead of a train entering the station.
     const gust=(nose:number,speed:number)=>Math.abs(speed)>2?Math.max(0,1-Math.abs(nose)/150)*Math.min(1,Math.abs(speed)/12):0

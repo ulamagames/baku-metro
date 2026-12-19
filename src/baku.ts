@@ -198,7 +198,7 @@ export function centralVaultProfile(steps=48) {
   return pts
 }
 
-function sideVaultPoint(t:number, sign:number, inset=0) {
+export function sideVaultPoint(t:number, sign:number, inset=0) {
   // t in [0,1] from the pylon top to the track wall top.
   const a0 = Math.atan2(hall.sideSpring-sideVault.cy,hall.pylon-sideVault.cx)
   const a1 = Math.atan2(hall.sideSpring-sideVault.cy,hall.wall-sideVault.cx)
@@ -904,8 +904,17 @@ function seats(root:T.Group, s:number, z:number, staff=false) {
 
 // ---------------------------------------------------------------- side halls
 
-export function sideHalls(root:T.Group, f:Finishes, nameMat:T.Material, posters:T.Material[]) {
+export function sideHalls(
+  root:T.Group,
+  f:Finishes,
+  nameMat:T.Material,
+  posters:T.Material[],
+  opts:{vault?:'ribbed'|'smooth'|'flat', lamp?:boolean, wallTop?:number}={}
+) {
   const L=hall.platformEnd
+  const vaultStyle=opts.vault??'ribbed'
+  const showLamp=opts.lamp??true
+  const wallTop=opts.wallTop??hall.sideSpring
   for (const s of [-1,1]) {
     floorPlane(root,f.sideFloor,s>0?hall.pylon:-hall.edge+.5,s>0?hall.edge-.5:-hall.pylon,-L,L,0,2.2)
     floorPlane(root,f.edgeStone,s>0?hall.edge-.5:-hall.edge,s>0?hall.edge:-hall.edge+.5,-L,L,.001,1.2)
@@ -913,24 +922,27 @@ export function sideHalls(root:T.Group, f:Finishes, nameMat:T.Material, posters:
     // Platform edge and the void below it.
     box(root,paint(0x3d3b39,.9,0),s*(hall.edge-.05),hall.bed/2,0,.1,-hall.bed,2*L)
     box(root,iron,s*(hall.edge+.04),-.06,0,.08,.12,2*L)
-    // Ribbed vault with a continuous fluorescent strip on the platform side.
-    const ribs:T.Vector2[]=[]
-    // Rounded ribs: a smooth wave across the vault, 32 ribs over the span.
-    const n=256
-    for (let i=0;i<=n;i++) {
-      const p=sideVaultPoint(i/n,s,.035*(1-Math.cos(i/n*32*Math.PI*2)))
-      ribs.push(new T.Vector2(p.x,p.y))
+    if (vaultStyle!=='flat') {
+      const prof:T.Vector2[]=[]
+      const n=vaultStyle==='ribbed'?256:64
+      for (let i=0;i<=n;i++) {
+        const inset=vaultStyle==='ribbed'?.035*(1-Math.cos(i/n*32*Math.PI*2)):0
+        const p=sideVaultPoint(i/n,s,inset)
+        prof.push(new T.Vector2(p.x,p.y))
+      }
+      if (s<0) prof.reverse()
+      root.add(new T.Mesh(sweep(prof,-L,L,1.5,true),vaultStyle==='ribbed'?f.ribs:f.vault))
     }
-    if (s<0) ribs.reverse()
-    root.add(new T.Mesh(sweep(ribs,-L,L,1.5,true),f.ribs))
-    const lamp=sideVaultPoint(.28,s,.12)
-    box(root,tube,lamp.x,lamp.y,0,.3,.06,2*L-1)
-    box(root,steel,lamp.x,lamp.y+.04,0,.24,.05,2*L-1)
+    if (showLamp) {
+      const lamp=sideVaultPoint(.28,s,.12)
+      box(root,tube,lamp.x,lamp.y,0,.3,.06,2*L-1)
+      box(root,steel,lamp.x,lamp.y+.04,0,.24,.05,2*L-1)
+    }
     // Track wall: dark plinth, beige marble, cornice.
     const wallX=s*hall.wall
     panel(root,f.plinthStone,wallX,(hall.bed+.3)/2,0,2*L,.3-hall.bed,-s*Math.PI/2,1.2)
     panel(root,f.trackMarble,wallX,(.3+3.25)/2,0,2*L,2.95,-s*Math.PI/2,1.6)
-    panel(root,f.plaster,wallX,(3.25+hall.sideSpring)/2,0,2*L,hall.sideSpring-3.25,-s*Math.PI/2,1.6)
+    panel(root,f.plaster,wallX,(3.25+wallTop)/2,0,2*L,wallTop-3.25,-s*Math.PI/2,1.6)
     box(root,f.marble,wallX-s*.04,3.28,0,.1,.1,2*L)
     for (const z of [-22,22]) {
       const name=new T.Mesh(new T.PlaneGeometry(6.2,.62),nameMat)
@@ -972,7 +984,7 @@ export function track(root:T.Group, f:Finishes) {
 }
 
 // Running tunnels beyond each portal: a lined tube with service lamps.
-export function tunnels(root:T.Group, f:Finishes) {
+export function tunnels(root:T.Group, f:Finishes, flatTop?:number) {
   // The running tunnel is a full ring meeting the station's side vault.
   const r=2.75, cy=1.05
   for (const s of [-1,1]) for (const e of [-1,1]) {
@@ -998,9 +1010,14 @@ export function tunnels(root:T.Group, f:Finishes) {
     // Portal wall with the tunnel mouth, signal and interval clock.
     // Drawn facing +z; the far portals turn round, which mirrors x.
     const m=s*(e>0?-1:1)
-    const pts=[new T.Vector2(hall.pylon,hall.bed-.06),new T.Vector2(hall.wall,hall.bed-.06),new T.Vector2(hall.wall,hall.sideSpring)]
-    for (let i=1;i<20;i++) pts.push(sideVaultPoint(1-i/20,1))
-    pts.push(new T.Vector2(hall.pylon,hall.sideSpring))
+    const pts=flatTop!==undefined
+      ? [new T.Vector2(hall.pylon,hall.bed-.06),new T.Vector2(hall.wall,hall.bed-.06),new T.Vector2(hall.wall,flatTop),new T.Vector2(hall.pylon,flatTop)]
+      : (()=>{
+          const arr=[new T.Vector2(hall.pylon,hall.bed-.06),new T.Vector2(hall.wall,hall.bed-.06),new T.Vector2(hall.wall,hall.sideSpring)]
+          for (let i=1;i<20;i++) arr.push(sideVaultPoint(1-i/20,1))
+          arr.push(new T.Vector2(hall.pylon,hall.sideSpring))
+          return arr
+        })()
     // Tunnel mouth: the same ring as the running tunnel, cut at the trackbed.
     const hole:T.Vector2[]=[]
     for (let i=0;i<=48;i++) {

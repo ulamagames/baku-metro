@@ -7,7 +7,12 @@ const volume=.42
 import { windAt } from './wind'
 
 // Announcements with the announcer's voice, and the music level they duck.
-const VOICE=new Set(['depart-28may','next-nizami','arrive-nizami','next-28may','arrive-28may'])
+const VOICE=new Set([
+  'depart-28may','next-nizami','arrive-nizami',
+  'next-28may','arrive-28may',
+  'next-elmler','arrive-elmler',
+  'next-ganclik','arrive-ganclik',
+])
 const musicLevel=.55
 import { transit } from './transit'
 import { stationState } from './stations'
@@ -119,7 +124,13 @@ export class Soundscape {
   private clips=new Map<string,AudioBuffer>()
   private listener={x:0,z:0,yaw:0}
   private async loadClips(ctx:AudioContext){
-    for(const name of ['depart-28may','depart','arrive','arrive-nizami','next-nizami','next-28may','arrive-28may']){
+    for(const name of [
+      'depart-28may','depart','depart-motor','arrive',
+      'arrive-nizami','next-nizami',
+      'next-28may','arrive-28may',
+      'next-elmler','arrive-elmler',
+      'next-ganclik','arrive-ganclik',
+    ]){
       try{
         const r=await fetch(import.meta.env.BASE_URL+'audio/'+name+'.mp3')
         this.clips.set(name,await ctx.decodeAudioData(await r.arrayBuffer()))
@@ -220,7 +231,7 @@ export class Soundscape {
     source.buffer=buffer
     const gain=ctx.createGain()
     // The arriving train must stand out over its own rush of wind.
-    gain.gain.value=(name==='arrive'?14:VOICE.has(name)?9:7)/(1+d/22)
+    gain.gain.value=(name==='arrive'?14:VOICE.has(name)?9:name==='depart-motor'?7:7)/(1+d/22)
     const pan=ctx.createStereoPanner()
     pan.pan.value=d>.1?.6*(dx*Math.cos(yaw)-dz*Math.sin(yaw))/d:0
     source.connect(gain).connect(pan).connect(this.master!)
