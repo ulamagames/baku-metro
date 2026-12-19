@@ -130,20 +130,50 @@ function draw81765Diag(d: ReturnType<typeof makeCanvas>, doorsOpen: boolean, kmh
 }
 
 function draw81765Cctv(d: ReturnType<typeof makeCanvas>, doorsOpen: boolean) {
-  const c = d.ctx
-  c.fillStyle = '#1a222b'; c.fillRect(0, 0, 256, 192)
-  // Simulated platform/door CCTV view.
-  const g = c.createLinearGradient(0, 0, 0, 192)
-  g.addColorStop(0, '#5a6c7a'); g.addColorStop(0.55, '#2b333c'); g.addColorStop(1, '#121518')
-  c.fillStyle = g; c.fillRect(8, 8, 240, 152)
-  c.fillStyle = doorsOpen ? '#ffd166' : '#5cff9a'
-  c.fillRect(108, 20, 40, 128)
-  c.strokeStyle = '#9db4c4'; c.lineWidth = 3
-  c.beginPath(); c.moveTo(12, 156); c.lineTo(106, 20); c.moveTo(244, 156); c.lineTo(150, 20); c.stroke()
-  c.fillStyle = '#0e1216'; c.fillRect(8, 162, 240, 24)
-  for (let i = 0; i < 8; i++) {
-    c.fillStyle = i < 4 ? '#28a745' : '#f4c430'
-    c.beginPath(); c.arc(26 + i * 28, 174, 6, 0, Math.PI * 2); c.fill()
+  const c = d.ctx, W = 256, H = 192
+  // Platform camera looking back along the train, wide-angle, as on the
+  // real monitor: violet car side on the left, platform floor and the
+  // station wall on the right, a timestamp overlay.
+  c.fillStyle = '#10151b'; c.fillRect(0, 0, W, H)
+  const vx = 150, vy = 62
+  const sky = c.createLinearGradient(0, 0, 0, H)
+  sky.addColorStop(0, '#c9c3b6'); sky.addColorStop(1, '#8c867b')
+  c.fillStyle = sky; c.fillRect(0, 0, W, 150)
+  // Platform floor.
+  c.fillStyle = '#a39d92'
+  c.beginPath(); c.moveTo(40, 150); c.lineTo(W, 150); c.lineTo(W, 100); c.lineTo(vx, vy); c.closePath(); c.fill()
+  c.fillStyle = '#e0d8c4'
+  c.beginPath(); c.moveTo(40, 150); c.lineTo(70, 150); c.lineTo(vx, vy); c.closePath(); c.fill()
+  // Train side: violet body, window band, doors.
+  c.fillStyle = '#5a3aa6'
+  c.beginPath(); c.moveTo(0, 8); c.lineTo(vx - 4, vy - 14); c.lineTo(vx - 4, vy + 6); c.lineTo(40, 150); c.lineTo(0, 150); c.closePath(); c.fill()
+  c.fillStyle = '#1b2230'
+  c.beginPath(); c.moveTo(0, 30); c.lineTo(vx - 4, vy - 8); c.lineTo(vx - 4, vy - 2); c.lineTo(0, 78); c.closePath(); c.fill()
+  for (let i = 0; i < 5; i++) {
+    const f = i / 5, x = f * (vx - 4), w = 18 * (1 - f) + 2
+    c.fillStyle = doorsOpen ? '#2a2f3a' : '#3d74d8'
+    c.fillRect(x, 26 + f * (vy - 34), w, 110 * (1 - f) + 14)
+  }
+  // Station wall with pylons and lamps.
+  for (let i = 0; i < 6; i++) {
+    const f = i / 6, x = W - f * (W - vx)
+    c.fillStyle = '#7d766a'; c.fillRect(x - 10 * (1 - f) - 2, 20 + f * 30, 12 * (1 - f) + 2, 90 * (1 - f) + 12)
+  }
+  c.fillStyle = 'rgba(255,248,220,.8)'
+  for (let i = 0; i < 6; i++) c.fillRect(90 + i * 22, 8 + i * 6, 14 - i * 2, 3)
+  // Slight vignette and scan noise for a camera feed.
+  const v = c.createRadialGradient(W / 2, 80, 40, W / 2, 80, 170)
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.55)')
+  c.fillStyle = v; c.fillRect(0, 0, W, 150)
+  for (let y = 0; y < 150; y += 3) { c.fillStyle = 'rgba(0,0,0,.08)'; c.fillRect(0, y, W, 1) }
+  c.fillStyle = '#e8eef2'; c.font = '700 10px monospace'
+  c.fillText('CAM 2  VAQON 1', 6, 14)
+  c.fillText(new Date().toTimeString().slice(0, 8), W - 54, 14)
+  // Bezel row of call buttons under the picture.
+  c.fillStyle = '#0e1216'; c.fillRect(0, 150, W, 42)
+  for (let i = 0; i < 12; i++) {
+    c.fillStyle = i % 3 === 2 ? '#28a745' : '#f4c430'
+    c.beginPath(); c.arc(16 + i * 20, 171, 6, 0, Math.PI * 2); c.fill()
   }
   d.map.needsUpdate = true
 }
@@ -386,11 +416,24 @@ export function createCabRig(scene: T.Scene): CabRig {
   const wingL = tier(-0.66, 0.16, 0.55)
   const mid = tier(0.0, 0, 0.12)
   const wingR = tier(0.62, -0.02, -0.08)
-  for (const [g, w] of [[wingL, 0.46], [mid, 0.76], [wingR, 0.5]] as const) {
-    addBox(g, shellGrey, 0, 0, -0.04, w, 0.30, 0.10)
-    addBox(g, shellTop, 0, 0.155, -0.04, w + 0.02, 0.02, 0.12)
-    addBox(g, fasciaMat, 0, 0, 0.012, w - 0.04, 0.27, 0.01)
+  const housing = new T.MeshBasicMaterial({ color: 0x2b2f34 })
+  for (const [g, w] of [[wingL, 0.50], [mid, 0.82], [wingR, 0.54]] as const) {
+    addBox(g, housing, 0, 0, -0.04, w, 0.31, 0.10)
+    addBox(g, fasciaMat, 0, 0, 0.012, w - 0.03, 0.29, 0.01)
   }
+  // One continuous backing and a light-grey visor over the whole tier, so
+  // no gaps open between the angled sections.
+  addBox(mid, housing, 0, -0.02, -0.10, 2.0, 0.34, 0.05)
+  addBox(mid, shellTop, 0.05, 0.175, -0.02, 1.55, 0.03, 0.22)
+  addBox(wingL, shellTop, 0, 0.175, -0.02, 0.52, 0.03, 0.22)
+  // Speaker grille beside the centre screen.
+  const speaker = makeFasciaPlate(64, 64, c => {
+    c.fillStyle = '#1a1d21'; c.fillRect(0, 0, 64, 64)
+    c.fillStyle = '#0a0c0e'
+    for (let y = 6; y < 64; y += 7) for (let x = 6; x < 64; x += 7) { c.beginPath(); c.arc(x, y, 2, 0, Math.PI * 2); c.fill() }
+  })
+  const spk = new T.Mesh(new T.PlaneGeometry(0.07, 0.07), speaker)
+  spk.position.set(-0.37, -0.09, 0.02); mid.add(spk)
 
   const mCenter = makeCanvas(768, 256)
   const mDiag = makeCanvas(256, 256)
@@ -403,7 +446,7 @@ export function createCabRig(scene: T.Scene): CabRig {
     addBox(g, rubber, x, y, 0.015, w + 0.02, h + 0.02, 0.004)
   }
   screen(wingL, mCctv.mat, 0.38, 0.25, 0)
-  screen(mid, mCenter.mat, 0.70, 0.22, 0, 0.01)
+  screen(mid, mCenter.mat, 0.66, 0.23, 0.04, 0.01)
   screen(wingR, mDiag.mat, 0.26, 0.21, -0.08)
   screen(wingR, mMano.mat, 0.10, 0.22, 0.17)
 
@@ -446,10 +489,17 @@ export function createCabRig(scene: T.Scene): CabRig {
   addCyl(deckPlate, red, 0.045, 0.04, 0.02, 16, -0.43, 0.045, 0.06)
 
   // Controller: chrome stem and T-grip in a slotted barrel.
-  addBox(deckPlate, blackGrip, 0, 0.008, 0.03, 0.12, 0.02, 0.14)
-  addCyl(deckPlate, blackGrip, 0.05, 0.05, 0.10, 16, 0, 0.02, 0.03, 0, 0, Math.PI / 2)
+  addBox(deckPlate, housing, 0, 0.015, 0.09, 0.20, 0.03, 0.24)
+  const quadrant = makeFasciaPlate(128, 160, c => {
+    c.fillStyle = '#16191c'; c.fillRect(0, 0, 128, 160)
+    c.fillStyle = '#0a0b0d'; c.fillRect(56, 10, 16, 140)
+    c.fillStyle = '#d7dde2'; c.font = '700 14px Arial'
+    ;['X3', 'X2', 'X1', '0', 'T1', 'T2'].forEach((n, i) => c.fillText(n, n.length > 1 ? 82 : 86, 24 + i * 25))
+  })
+  const qd = new T.Mesh(new T.PlaneGeometry(0.15, 0.19), quadrant)
+  qd.rotation.x = -Math.PI / 2; qd.position.set(0, 0.032, 0.09); deckPlate.add(qd)
   const modLever = new T.Group()
-  modLever.position.set(0, 0.03, 0.03)
+  modLever.position.set(0, 0.035, 0.09)
   deckPlate.add(modLever)
   addCyl(modLever, chrome, 0.008, 0.008, 0.09, 10, 0, 0.045, 0)
   addCyl(modLever, blackGrip, 0.017, 0.015, 0.10, 12, 0, 0.092, 0, 0, 0, Math.PI / 2)
@@ -593,7 +643,8 @@ export function createCabRig(scene: T.Scene): CabRig {
           mCenter.lastKey = kc
           draw81765Center(mCenter, kmh, driver.alsLimitKmh, notchLabel(driver.notch), driver.alsTripped, nextName, driver.score, driverGrade())
         }
-        const kd = `${driver.doorsOpen}|${kmh > 0 ? 1 : 0}`
+        // The CCTV clock ticks once a second.
+        const kd = `${driver.doorsOpen}|${kmh > 0 ? 1 : 0}|${Math.floor(Date.now() / 1000)}`
         if (kd !== mDiag.lastKey) {
           mDiag.lastKey = kd
           draw81765Diag(mDiag, driver.doorsOpen, kmh)
