@@ -231,7 +231,8 @@ export class Soundscape {
     source.buffer=buffer
     const gain=ctx.createGain()
     // The arriving train must stand out over its own rush of wind.
-    gain.gain.value=(name==='arrive'?14:VOICE.has(name)?9:name==='depart-motor'?7:7)/(1+d/22)
+    const isArriveVoice=name.startsWith('arrive-')
+    gain.gain.value=name==='arrive'?14/(1+d/22):isArriveVoice?8.5:VOICE.has(name)?9/(1+d*d/55):7/(1+d/22)
     const pan=ctx.createStereoPanner()
     pan.pan.value=d>.1?.6*(dx*Math.cos(yaw)-dz*Math.sin(yaw))/d:0
     source.connect(gain).connect(pan).connect(this.master!)

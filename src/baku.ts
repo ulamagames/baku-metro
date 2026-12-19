@@ -983,32 +983,53 @@ export function track(root:T.Group, f:Finishes) {
   }
 }
 
-// Running tunnels beyond each portal: a lined tube with service lamps.
+// Running tunnels beyond each portal: horseshoe-arch bore flush with the
+// platform edge (zero overlap behind the staff gate), dark steel portal
+// collar, cast-iron lining rings (tyubinq), cable trays and hooded signal.
 export function tunnels(root:T.Group, f:Finishes, flatTop?:number) {
-  // The running tunnel is a full ring meeting the station's side vault.
-  const r=2.75, cy=1.05
-  for (const s of [-1,1]) for (const e of [-1,1]) {
-    const x=s*hall.track
-    const prof:T.Vector2[]=[]
-    for (let i=0;i<=40;i++) {
-      const a=-Math.PI/2+tau*i/40
-      prof.push(new T.Vector2(x+r*Math.cos(a),cy+r*Math.sin(a)))
+  const xIn=hall.edge, xOut=hall.wall-.08 // 9.30 .. 12.82 (strictly clears platform & train)
+  const cx=(xIn+xOut)/2, rx=(xOut-xIn)/2   // 11.06, 1.76
+  const ySpring=2.95, ry=.72               // arch crown = 3.67 (clears 2.90 train roof & clock at 4.08)
+  const ribMat=paint(0x232528,.75,.45)
+  const collarMat=paint(0x1b1d20,.55,.35)
+  const tunnelProfile=(sign:number, inset=0)=>{
+    const pts:T.Vector2[]=[]
+    const xL=cx-rx+inset, xR=cx+rx-inset
+    pts.push(new T.Vector2(sign*xL,hall.bed-.05))
+    pts.push(new T.Vector2(sign*xL,ySpring))
+    for (let i=1;i<20;i++) {
+      const a=Math.PI-Math.PI*i/20
+      pts.push(new T.Vector2(sign*(cx+(rx-inset)*Math.cos(a)),ySpring+(ry-inset)*Math.sin(a)))
     }
+    pts.push(new T.Vector2(sign*xR,ySpring))
+    pts.push(new T.Vector2(sign*xR,hall.bed-.05))
+    return pts
+  }
+  for (const s of [-1,1]) for (const e of [-1,1]) {
+    const prof=tunnelProfile(s)
+    if (s>0) prof.reverse()
     const z0=e*hall.platformEnd, z1=e*(hall.platformEnd+hall.tunnel)
     root.add(new T.Mesh(sweep(prof,Math.min(z0,z1),Math.max(z0,z1),2.4,false),f.tunnelLining))
-    for (let k=1;k<hall.tunnel/25;k++) {
-      const z=z0+e*k*25
-      ball(root,tunnelLamp,x+s*(r-.25),2.4,z,.06,.06,.12)
+    // Cast-iron segmented lining rings (tyubinq halqaları) for real tunnel depth.
+    const ribProf=tunnelProfile(s,.06)
+    if (s>0) ribProf.reverse()
+    for (let d=1.5;d<hall.tunnel;d+=(d<55?2.2:5)) {
+      const rz=z0+e*d
+      root.add(new T.Mesh(sweep(ribProf,rz-.12,rz+.12,1.2,false),ribMat))
     }
-    // The far end of the modelled tunnel is closed off in darkness.
-    const cap=new T.Mesh(new T.CircleGeometry(r+.1,32),soot)
-    cap.position.set(x,cy,z1)
+    // Service lamps along the outer tunnel wall.
+    for (let k=1;k<hall.tunnel/22;k++) {
+      const z=z0+e*k*22
+      ball(root,tunnelLamp,s*(xOut-.16),2.45,z,.06,.06,.12)
+    }
+    // Dark closing bulkhead at the far end of the modelled tunnel.
+    const cap=new T.Mesh(new T.PlaneGeometry(rx*2+.4,ySpring+ry-hall.bed+.4),soot)
+    cap.position.set(s*cx,(ySpring+ry+hall.bed)/2,z1)
     cap.rotation.y=e>0?Math.PI:0
     root.add(cap)
-    // Cable runs along the wall.
-    for (const y of [1.9,2.05,2.2]) box(root,rubber,x+s*(r-.12),y,(z0+z1)/2,.05,.05,hall.tunnel)
-    // Portal wall with the tunnel mouth, signal and interval clock.
-    // Drawn facing +z; the far portals turn round, which mirrors x.
+    // Cable trays along the outer tunnel wall.
+    for (const y of [1.75,1.95,2.15]) box(root,rubber,s*(xOut-.1),y,(z0+z1)/2,.06,.05,hall.tunnel)
+    // Portal wall with horseshoe tunnel mouth (strictly outside x = hall.edge).
     const m=s*(e>0?-1:1)
     const pts=flatTop!==undefined
       ? [new T.Vector2(hall.pylon,hall.bed-.06),new T.Vector2(hall.wall,hall.bed-.06),new T.Vector2(hall.wall,flatTop),new T.Vector2(hall.pylon,flatTop)]
@@ -1018,12 +1039,7 @@ export function tunnels(root:T.Group, f:Finishes, flatTop?:number) {
           arr.push(new T.Vector2(hall.pylon,hall.sideSpring))
           return arr
         })()
-    // Tunnel mouth: the same ring as the running tunnel, cut at the trackbed.
-    const hole:T.Vector2[]=[]
-    for (let i=0;i<=48;i++) {
-      const a=Math.PI*2*i/48
-      hole.push(new T.Vector2(Math.min(hall.wall-.04,hall.track+(r-.02)*Math.cos(a)),Math.max(hall.bed-.03,cy+(r-.02)*Math.sin(a))))
-    }
+    const hole=tunnelProfile(1)
     const shape=new T.Shape(pts.map(p=>new T.Vector2(p.x*m,p.y)))
     shape.holes=[new T.Path(hole.map(p=>new T.Vector2(p.x*m,p.y)))]
     const geo=metreUVs(new T.ShapeGeometry(shape,4),1.6)
@@ -1031,13 +1047,20 @@ export function tunnels(root:T.Group, f:Finishes, flatTop?:number) {
     wall.position.z=e*hall.platformEnd
     if (e>0) wall.rotation.y=Math.PI
     root.add(wall)
+    // Heavy dark steel/concrete portal collar framing the tunnel mouth.
+    const collarProf=tunnelProfile(s,.02)
+    if (s>0) collarProf.reverse()
+    root.add(new T.Mesh(sweep(collarProf,e*hall.platformEnd-.22,e*hall.platformEnd+.22,1.2,false),collarMat))
+    // Interval clock housing centered cleanly above the horseshoe arch.
     const face=e*(hall.platformEnd-.04)
-    box(root,iron,s*(hall.track-.2),4.05,face,2.74,.42,.12)
-    // Signal head on the tunnel wall just inside the mouth.
-    const sig=s*(hall.track+2.25), sz=face+e*1.6
-    box(root,iron,sig,1.3,sz,.12,.7,.3)
-    ball(root,e<0?signalRed:signalGreen,sig-s*.07,1.45,sz,.03,.07,.07)
-    ball(root,soot,sig-s*.07,1.2,sz,.03,.07,.07)
+    box(root,iron,s*cx,4.08,face-e*.04,2.78,.44,.18)
+    // Hooded railway signal head mounted cleanly inside the outer tunnel wall.
+    const sig=s*(xOut-.28), sz=face+e*1.4
+    box(root,iron,sig,1.45,sz,.14,.74,.32)
+    box(root,collarMat,sig-s*.08,1.62,sz-e*.12,.14,.1,.22)
+    box(root,collarMat,sig-s*.08,1.35,sz-e*.12,.14,.1,.22)
+    ball(root,e<0?signalRed:signalGreen,sig-s*.08,1.6,sz-e*.04,.03,.075,.075)
+    ball(root,soot,sig-s*.08,1.32,sz-e*.04,.03,.075,.075)
   }
 }
 
@@ -1206,9 +1229,10 @@ export function nizamiPortrait() {
 
 // Where the live interval clocks (clock.ts) hang above the four tunnel mouths.
 export function clockMounts() {
+  const cx=(hall.edge+(hall.wall-.08))/2
   const mounts:{x:number,y:number,z:number,ry:number,track:number}[]=[]
   for (const s of [-1,1]) for (const e of [-1,1])
-    mounts.push({x:s*(hall.track-.2),y:4.05,z:e*(hall.platformEnd-.04)-e*.07,ry:e>0?Math.PI:0,track:s})
+    mounts.push({x:s*cx,y:4.08,z:e*(hall.platformEnd-.04)-e*.135,ry:e>0?Math.PI:0,track:s})
   return mounts
 }
 

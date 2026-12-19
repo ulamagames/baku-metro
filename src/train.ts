@@ -27,10 +27,11 @@ const floorGrey=paint(0x6f7378,.7,.05)
 // Colours from photos of Baku's 81-765 saloons (Wikimedia Commons): light
 // grey panels, white seat shells with blue cushions, stainless poles with
 // blue sleeves, a dark blue floor.
-const cabinWall=paint(0xe2d9bb,.4,.05,.06)
-const cabinCeiling=new T.MeshStandardMaterial({color:0xd9d7ca,emissive:0xd9d7ca,emissiveIntensity:.1,roughness:.5,side:T.DoubleSide})
-const partition=paint(0xe8e0c6,.3,.1,.05)
-const seatShell=paint(0xe9e1c9,.35,.05,.04)
+// Warm cream interior panels, cream doors, cream seat shells with blue cushions.
+const cabinWall=paint(0xf4ead3,.38,.04,.08)
+const cabinCeiling=new T.MeshStandardMaterial({color:0xf8f2e4,emissive:0xf6efe0,emissiveIntensity:.14,roughness:.46,side:T.DoubleSide})
+const partition=paint(0xf5ecd6,.32,.06,.08)
+const seatShell=paint(0xf4ebd6,.34,.05,.06)
 const ledGreen=paint(0x5cff9a,.3,0,3)
 const poleSteel=paint(0xc8ccd0,.22,.85)
 const poleWhite=paint(0x2f7fe0,.25,.3,.15)
@@ -38,7 +39,7 @@ const floorBlue=paint(0x3d6fb8,.7,.02,.12)
 const floorSpot=paint(0x7f8fa3,.6,.05,.04)
 const deepViolet=paint(0x3c228a,.34,.28)
 const yellow=paint(0xf0c419,.45,.1)
-const doorInside=paint(0x1d6fd6,.35,.1,.25)
+const doorInside=paint(0xede2ca,.36,.06,.08)
 const doorGlass=new T.MeshStandardMaterial({
   color:0x202631,roughness:.05,metalness:.5,transparent:true,opacity:.72,depthWrite:false
 })
@@ -506,10 +507,11 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
     service.railNow=now
     if(p.u>=p.departs)service.lastDeparture=p.startOfCycle+p.departs
     // Route-aware door warning before track 0 pulls out, plus motor pull-away.
+    // While aboard a train, suppress the opposite track's voice announcement.
     if(p.u>=p.departs-announce && p.u<p.departs && announced!==p.cycle){
       announced=p.cycle
       const next=st.routes[0].nextStation
-      if(next!==st.id){
+      if(next!==st.id && (ride.aboard<0 || ride.aboard===0)){
         window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:'next-'+next,x:-10.75,z:49.5-trainLength/2}}))
       }
     }
@@ -526,7 +528,7 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
     if(q.u>=q.departs-announce && q.u<q.departs && announcedBack!==q.cycle){
       announcedBack=q.cycle
       const next=st.routes[1].nextStation
-      if(next!==st.id){
+      if(next!==st.id && (ride.aboard<0 || ride.aboard===1)){
         window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:'next-'+next,x:10.75,z:-49.5+trainLength/2}}))
       }
     }
