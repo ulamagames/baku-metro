@@ -1,4 +1,11 @@
-export type StationId = 'elmler' | 'nizami' | '28may' | 'ganclik'
+export type StationId =
+  | 'inshaatchilar'
+  | 'elmler'
+  | 'nizami'
+  | '28may'
+  | 'ganclik'
+  | 'narimanov'
+  | 'ulduz'
 
 export type TrackRoute = {
   terminus: string
@@ -13,11 +20,25 @@ export type StationMeta = {
   english: string
   line: string
   opened: string
+  shallow?: boolean
   // Keyed by train index: 0 = left track (x = -10.75, +z), 1 = right track (x = +10.75, -z).
   routes: [TrackRoute, TrackRoute]
 }
 
 export const STATIONS: Record<StationId, StationMeta> = {
+  inshaatchilar: {
+    id: 'inshaatchilar',
+    name: 'İnşaatçılar',
+    fullName: 'İnşaatçılar',
+    english: 'Inshaatchilar (Builders)',
+    line: 'Green line',
+    opened: '31 December 1985',
+    shallow: true,
+    routes: [
+      { terminus: 'HƏZİ ASLANOV', nextStation: 'elmler', nextName: 'Elmlər Akademiyası' },
+      { terminus: 'DƏRNƏGÜL', nextStation: 'inshaatchilar', nextName: 'İnşaatçılar' },
+    ],
+  },
   elmler: {
     id: 'elmler',
     name: 'Elmlər Akademiyası',
@@ -27,7 +48,7 @@ export const STATIONS: Record<StationId, StationMeta> = {
     opened: '31 December 1985',
     routes: [
       { terminus: 'HƏZİ ASLANOV', nextStation: 'nizami', nextName: 'Nizami' },
-      { terminus: 'DƏRNƏGÜL', nextStation: 'elmler', nextName: 'Elmlər Akademiyası' },
+      { terminus: 'DƏRNƏGÜL', nextStation: 'inshaatchilar', nextName: 'İnşaatçılar' },
     ],
   },
   nizami: {
@@ -61,16 +82,43 @@ export const STATIONS: Record<StationId, StationMeta> = {
     english: 'Ganjlik (Youth)',
     line: 'Red & Green lines',
     opened: '6 November 1967',
+    shallow: true,
     routes: [
-      { terminus: 'HƏZİ ASLANOV', nextStation: 'ganclik', nextName: 'Gənclik' },
+      { terminus: 'HƏZİ ASLANOV', nextStation: 'narimanov', nextName: 'Nəriman Nərimanov' },
       { terminus: 'DƏRNƏGÜL', nextStation: '28may', nextName: '28 May' },
+    ],
+  },
+  narimanov: {
+    id: 'narimanov',
+    name: 'N. Nərimanov',
+    fullName: 'Nəriman Nərimanov',
+    english: 'Nariman Narimanov',
+    line: 'Red & Green lines',
+    opened: '6 November 1967',
+    shallow: true,
+    routes: [
+      { terminus: 'HƏZİ ASLANOV', nextStation: 'ulduz', nextName: 'Ulduz' },
+      { terminus: 'DƏRNƏGÜL', nextStation: 'ganclik', nextName: 'Gənclik' },
+    ],
+  },
+  ulduz: {
+    id: 'ulduz',
+    name: 'Ulduz',
+    fullName: 'Ulduz',
+    english: 'Ulduz (Star)',
+    line: 'Red & Green lines',
+    opened: '5 May 1970',
+    shallow: true,
+    routes: [
+      { terminus: 'HƏZİ ASLANOV', nextStation: 'ulduz', nextName: 'Ulduz' },
+      { terminus: 'DƏRNƏGÜL', nextStation: 'narimanov', nextName: 'Nəriman Nərimanov' },
     ],
   },
 }
 
 const param = new URLSearchParams(location.search).get('station')
 const initial: StationId =
-  param === '28may' || param === 'elmler' || param === 'ganclik' ? param : 'nizami'
+  param && param in STATIONS ? (param as StationId) : 'nizami'
 
 export const stationState = {
   current: initial as StationId,
@@ -79,4 +127,8 @@ export const stationState = {
 
 export function currentStation(): StationMeta {
   return STATIONS[stationState.current]
+}
+
+export function isShallowStation(id: StationId = stationState.current): boolean {
+  return !!STATIONS[id].shallow
 }

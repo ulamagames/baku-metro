@@ -12,10 +12,13 @@ const VOICE=new Set([
   'next-28may','arrive-28may',
   'next-elmler','arrive-elmler',
   'next-ganclik','arrive-ganclik',
+  'next-narimanov','arrive-narimanov',
+  'next-ulduz','arrive-ulduz',
+  'next-inshaatchilar','arrive-inshaatchilar',
 ])
 const musicLevel=.55
 import { transit } from './transit'
-import { stationState } from './stations'
+import { isShallowStation } from './stations'
 
 // Spatially quiet layers of traffic, overhead air and fluorescent ballast.
 // Sound only starts on user interaction.
@@ -130,6 +133,9 @@ export class Soundscape {
       'next-28may','arrive-28may',
       'next-elmler','arrive-elmler',
       'next-ganclik','arrive-ganclik',
+      'next-narimanov','arrive-narimanov',
+      'next-ulduz','arrive-ulduz',
+      'next-inshaatchilar','arrive-inshaatchilar',
     ]){
       try{
         const r=await fetch(import.meta.env.BASE_URL+'audio/'+name+'.mp3')
@@ -183,7 +189,7 @@ export class Soundscape {
   private nextClack=0
   private escalatorSound(x:number,z:number){
     const ctx=this.ctx!
-    if(stationState.current==='ganclik'){
+    if(isShallowStation()){
       this.escalator!.gain.setTargetAtTime(0,ctx.currentTime,.15)
       return
     }

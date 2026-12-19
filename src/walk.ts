@@ -10,7 +10,7 @@ import { StepCycle, paceScale, runSpeed, walkSpeed } from './steps'
 import { escalator, heightAt, lower, upper } from './escalator'
 import { hall, pylonCentres, vestibule } from './baku'
 import { trains, ride } from './train'
-import { currentStation, stationState } from './stations'
+import { currentStation, isShallowStation, stationState } from './stations'
 
 const {damp,clamp}=T.MathUtils
 // Start in the central hall looking down the arcade towards Nizami's portrait.
@@ -27,17 +27,17 @@ const isRunKey=(code:string)=>code==='ShiftLeft'||code==='ShiftRight'
 const lane=(x:number)=>escalator.lanes.reduce((a,b)=>Math.abs(b-x)<Math.abs(a-x)?b:a)
 const decks=3.65
 function inShaft(p:T.Vector2){
-  if(stationState.current==='ganclik')return Math.abs(p.x)<3.2 && p.y>42.6 && p.y<57.1
+  if(isShallowStation())return Math.abs(p.x)<3.2 && p.y>42.6 && p.y<57.1
   // The landing and shaft between the end walls, then the vestibule upstairs.
   return Math.abs(p.x)<4.6 && p.y>42.6 && (Math.abs(p.x)<3 || p.y>43.3) || Math.abs(p.x)<8.1 && p.y>85.5
 }
 function onSteps(p:T.Vector2,upstairs:boolean){
-  if(stationState.current==='ganclik')return false
+  if(isShallowStation())return false
   return p.y>lower && p.y<upper+.25 && Math.abs(p.x)<decks && !(upstairs && p.y>upper)
 }
 function elevation(p:T.Vector2,upstairs:boolean){
   if(ride.aboard>=0 || !inShaft(p))return 0
-  if(stationState.current==='ganclik'){
+  if(isShallowStation()){
     if(p.y<=44.5)return 0
     if(p.y>=52.5)return 3.6
     return 3.6*(p.y-44.5)/8
@@ -92,7 +92,7 @@ function constrain(p:T.Vector2,upstairs=false) {
     return
   }
   if(inShaft(p)){
-    if(stationState.current==='ganclik'){
+    if(isShallowStation()){
       p.x=clamp(p.x,-3+r,3-r)
       p.y=clamp(p.y,42.6,56.8)
       return

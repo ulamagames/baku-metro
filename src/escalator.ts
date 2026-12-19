@@ -50,7 +50,7 @@ function stepGeometry(){
   return {body:mergeGeometries([tread,riser]),edge}
 }
 
-import { stationState } from './stations'
+import { isShallowStation } from './stations'
 
 // Moving steps, one instanced mesh per lane for the aluminium steps and one
 // for their yellow edges.
@@ -74,7 +74,7 @@ export function movingSteps(scene:T.Scene,probes:T.Data3DTexture){
   lightMaterials(group,probes)
   const m=new T.Matrix4(), hidden=new T.Matrix4().makeScale(0,0,0)
   return (t:number)=>{
-    group.visible=stationState.current!=='ganclik'
+    group.visible=!isShallowStation()
     if(!group.visible)return
     for(const {x,dir,steps,edges} of lanes){
       for(let k=0;k<count;k++){

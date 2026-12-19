@@ -171,22 +171,70 @@ function spotsGanclik():Spot[] {
   ]
 }
 
+const STATION_NARIMANOV:Note = {
+  title:'Nəriman Nərimanov',
+  english:'Baku Metro · Red & Green lines · opened 6 November 1967',
+  text:'One of Baku\'s original 1967 stations. Fluted olive-gold columns with flared fan capitals rise from '+
+    'circular sage-marble bases beneath a slate-grey ceiling dotted with twin rows of warm downlights.',
+}
+
+const STATION_ULDUZ:Note = {
+  title:'Ulduz',
+  english:'Baku Metro · Red & Green lines · opened 5 May 1970',
+  text:'Designed by architect Ənvər Qasımzadə. Thirty-two marble columns line the shallow hall under '+
+    'sawtooth geometric ceiling lights echoing the station\'s name — "Star".',
+}
+
+const STATION_INSHAATCHILAR:Note = {
+  title:'İnşaatçılar',
+  english:'Baku Metro · Green line · opened 31 December 1985',
+  text:'A shallow column station defined by cream marble pillars tapering wider toward the ceiling, warm '+
+    'bronze octagonal pendant chandeliers, and a grey-blue granite floor with stepped cream inlays.',
+}
+
+function spotsNarimanov():Spot[] {
+  return [
+    {x:4.65,z:0,y:0,radius:3.2,title:'Nəriman Nərimanov · 1967',english:'Fluted olive-gold columns',
+      text:'The distinctive fluted columns and golden cornice lead from Gənclik toward Ulduz and Bakmil depot.'},
+  ]
+}
+
+function spotsUlduz():Spot[] {
+  return [
+    {x:0,z:0,y:0,radius:3.5,title:'Ulduz · 1970',english:'Star-motif lighting',
+      text:'Geometric sawtooth light strips run the full length of the 32-column hall.'},
+  ]
+}
+
+function spotsInshaatchilar():Spot[] {
+  return [
+    {x:4.65,z:0,y:0,radius:3.2,title:'İnşaatçılar · 1985',english:'Tapered marble columns',
+      text:'Cream marble pillars flare upward into transverse beams between warm bronze chandeliers.'},
+  ]
+}
+
 export function visitorNotes(captions:string[]) {
   const card=document.getElementById('note')!
   const title=card.querySelector('h2')!
   const english=card.querySelector('h3')!
   const text=card.querySelector('p')!
   const lists = {
+    inshaatchilar: spotsInshaatchilar(),
+    elmler: spotsElmler(),
     nizami: spots(captions),
     '28may': spots28May(),
-    elmler: spotsElmler(),
     ganclik: spotsGanclik(),
+    narimanov: spotsNarimanov(),
+    ulduz: spotsUlduz(),
   }
   const greetings = {
+    inshaatchilar: STATION_INSHAATCHILAR,
+    elmler: STATION_ELMLER,
     nizami: STATION,
     '28may': STATION_28MAY,
-    elmler: STATION_ELMLER,
     ganclik: STATION_GANCLIK,
+    narimanov: STATION_NARIMANOV,
+    ulduz: STATION_ULDUZ,
   }
   let lastStation=stationState.current
   let list=lists[lastStation]

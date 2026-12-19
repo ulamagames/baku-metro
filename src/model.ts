@@ -15,6 +15,9 @@ import { buildBaku, clearStationLabelCaches } from './baku'
 import { build28May } from './station28May'
 import { buildElmler } from './stationElmler'
 import { buildGanclik } from './stationGanclik'
+import { buildNarimanov } from './stationNarimanov'
+import { buildUlduz } from './stationUlduz'
+import { buildInshaatchilar } from './stationInshaatchilar'
 import { clearStationObstacles } from './parts'
 import { stationState, type StationId } from './stations'
 
@@ -26,6 +29,9 @@ export async function buildStationModel(id:StationId=stationState.current) {
   if(id==='28may') await build28May(raw)
   else if(id==='elmler') await buildElmler(raw)
   else if(id==='ganclik') await buildGanclik(raw)
+  else if(id==='narimanov') await buildNarimanov(raw)
+  else if(id==='ulduz') await buildUlduz(raw)
+  else if(id==='inshaatchilar') await buildInshaatchilar(raw)
   else await buildBaku(raw)
   return raw
 }

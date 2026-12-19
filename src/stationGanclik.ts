@@ -385,6 +385,112 @@ function hallEndsGanclik(root:T.Group, f:Finishes) {
   stairsGanclik(root,f)
 }
 
+export function shallowEndBlocksAndStairs(
+  root:T.Group,
+  f:Finishes,
+  ceilH:number,
+  plinthMat:T.Material,
+  mural:T.Material,
+  exitTitle:string,
+  exitSub:string,
+) {
+  const depth=hall.platformEnd-hall.hallEnd
+  const deadZ=-(hall.hallEnd+depth/2)
+  const exitZ=hall.hallEnd+depth/2
+  const w=6.4, hw=w/2, z0=hall.hallEnd, z1=z0+1.5, z2=z1+8, z3=z2+4.5, rise=3.6, stairCeil=rise+3.3
+
+  // Dead-end service room block (x = -6.3..+6.3, z = -51..-43, full height to ceiling).
+  box(root,f.marble,0,ceilH/2,deadZ,2*hall.pylon,ceilH,depth)
+  box(root,plinthMat,0,.09,deadZ,2*hall.pylon+.04,.18,depth+.04)
+  block(0,deadZ,2*hall.pylon,depth,ceilH)
+
+  const panelMesh=new T.Mesh(new T.PlaneGeometry(3.2,3.8),mural)
+  panelMesh.position.set(0,2.5,-hall.hallEnd+.02)
+  root.add(panelMesh)
+  for (const x of [-2.2,2.2]) {
+    box(root,doorRed,x,1.05,-hall.hallEnd+.025,1,2.1,.05)
+    box(root,steel,x+(x<0?.38:-.38),1.05,-hall.hallEnd+.065,.03,.18,.03)
+    const s=new T.Mesh(new T.PlaneGeometry(.62,.22),servicePlate())
+    s.position.set(x,1.72,-hall.hallEnd+.055)
+    root.add(s)
+  }
+
+  // Exit flanking blocks sealing x = ±3.2..±6.3, z = 43..51 flush with platform gates.
+  const flankW=hall.pylon-hw
+  for (const s of [-1,1]) {
+    const fx=s*(hw+flankW/2)
+    box(root,f.marble,fx,ceilH/2,exitZ,flankW,ceilH,depth)
+    box(root,plinthMat,fx,.09,exitZ,flankW+.04,.18,depth+.04)
+    block(fx,exitZ,flankW,depth,ceilH)
+  }
+
+  // Arched portal framing the staircase opening at z = 43.
+  const spring=3.2, apex=4.5
+  const shape=new T.Shape([new T.Vector2(-hw,0),new T.Vector2(hw,0),new T.Vector2(hw,ceilH),new T.Vector2(-hw,ceilH)])
+  shape.holes=[new T.Path(archOutline(w,spring,apex,16,.001).reverse())]
+  const portal=new T.Mesh(metreUVs(new T.ShapeGeometry(shape,4),1.4),f.marble)
+  portal.position.z=hall.hallEnd
+  portal.rotation.y=Math.PI
+  root.add(portal)
+
+  // Hanging backlit exit sign along the central axis.
+  const hangSign=label(768,160,c=>{
+    c.fillStyle='#f4f8ff'; c.fillRect(0,0,768,160)
+    c.fillStyle='#1e9b4b'; c.fillRect(0,0,28,160)
+    c.fillStyle='#1d2230'; c.textAlign='left'; c.textBaseline='middle'
+    c.font='700 46px Arial, sans-serif'; c.fillText('ÇIXIŞ · EXIT',60,56)
+    c.fillStyle='#0f7a5c'; c.font='600 32px Arial, sans-serif'; c.fillText(exitTitle,60,114,680)
+  },2.0)
+  const hs=new T.Mesh(new T.PlaneGeometry(2.4,.5),hangSign)
+  hs.position.set(0,3.95,hall.hallEnd-8)
+  hs.rotation.y=Math.PI
+  root.add(hs)
+  for (const dx of [-.9,.9]) rod(root,steel,dx,4.2,hall.hallEnd-8,dx,ceilH,hall.hallEnd-8,.018,6)
+
+  // Enclosed granite exit staircase (20 steps, full-height walls, anchored handrails).
+  floorPlane(root,f.passageFloor,-hw,hw,z0,z1,0,2)
+  const steps=20, dz=(z2-z1)/steps, dy=rise/steps
+  for (let i=0;i<steps;i++) {
+    const sy=(i+.5)*dy, sz=z1+(i+.5)*dz
+    box(root,f.passageFloor,0,sy,sz,w,dy,dz)
+    box(root,plinthMat,0,sy+dy/2+.001,sz-dz/2+.04,w-.2,.004,.05)
+  }
+  floorPlane(root,f.passageFloor,-hw,hw,z2,z3,rise,2)
+  for (const s of [-1,1]) {
+    box(root,f.marble,s*(hw+.15),stairCeil/2,(z0+z3)/2,.3,stairCeil,z3-z0)
+    box(root,plinthMat,s*(hw-.01),.09,(z0+z1)/2,.04,.18,z1-z0)
+    box(root,plinthMat,s*(hw-.01),rise+.09,(z2+z3)/2,.04,.18,z3-z2)
+  }
+  box(root,f.vault,0,stairCeil+.1,(z0+z3)/2,w+.6,.2,z3-z0)
+  for (const s of [-1,1]) box(root,f.ribs,s*1.6,stairCeil-.04,(z0+z3)/2,.3,.08,z3-z0-.4)
+  box(root,tube,0,stairCeil-.02,(z1+z3)/2,.55,.04,z3-z1-1.2)
+  for (const x of [-hw+.16,0,hw-.16]) {
+    rod(root,steel,x,.92,z1,x,rise+.92,z2,.028,8)
+    rod(root,steel,x,rise+.92,z2,x,rise+.92,z2+.8,.028,8)
+    for (let k=0;k<=4;k++) {
+      const t=k/4, py=t*rise, pz=z1+t*(z2-z1)
+      rod(root,steel,x,py,pz,x,py+.92,pz,.02,8)
+    }
+    rod(root,steel,x,rise,z2+.8,x,rise+.92,z2+.8,.02,8)
+  }
+  box(root,f.marble,0,rise+1.7,z3,w+.6,3.4,.3)
+  for (const dx of [-1.8,-.6,.6,1.8]) {
+    box(root,paint(0x1f2830,.2,.4),dx,rise+1.1,z3-.16,1.05,2.15,.04)
+    box(root,steel,dx+.42,rise+1.05,z3-.2,.03,.28,.03)
+  }
+  const exitSign=label(1024,180,c=>{
+    c.fillStyle='#14181e'; c.fillRect(0,0,1024,180)
+    c.fillStyle='#1e9b4b'; c.fillRect(0,0,28,180)
+    c.fillStyle='#f4f6f8'; c.textAlign='left'; c.textBaseline='middle'
+    c.font='700 50px Arial, sans-serif'; c.fillText(`ÇIXIŞ · ${exitTitle}`,68,66,920)
+    c.fillStyle='#9dd6be'; c.font='600 36px Arial, sans-serif'; c.fillText(`${exitSub} · Exit`,68,130,920)
+  },1.4)
+  const signMesh=new T.Mesh(new T.PlaneGeometry(3.4,.6),exitSign)
+  signMesh.position.set(0,rise+2.65,z3-.17)
+  signMesh.rotation.y=Math.PI
+  root.add(signMesh)
+}
+
 export async function buildGanclik(root:T.Group) {
   const f=materialsGanclik()
   const g=new T.Group()

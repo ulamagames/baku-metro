@@ -1094,8 +1094,8 @@ function nameplate() {
 type Plate = { name:string, u:number, v:number, color:string, kind?:'plate'|'arrow'|'transfer' }
 const RED='#d4202a', GREEN='#1f9a48', HERE='#7a1640', BLUE='#1d3f9e'
 function networkPlates(here='Nizami'):Plate[] {
-  const top=['Həzi Aslanov','Əhmədli','Xalqlar dostluğu','Neftçilər','Qara Qarayev','Koroğlu','Ulduz','Nəriman Nərimanov','Gənclik','28 May','Nizami','Elmlər Akademiyası']
-  const step=.48, u0=-((top.length-1)*step)/2
+  const top=['Həzi Aslanov','Əhmədli','Xalqlar dostluğu','Neftçilər','Qara Qarayev','Koroğlu','Ulduz','Nəriman Nərimanov','Gənclik','28 May','Nizami','Elmlər Akademiyası','İnşaatçılar']
+  const step=.45, u0=-((top.length-1)*step)/2
   const plates:Plate[]=top.map((name,i)=>({name,u:u0+i*step,v:0,color:name===here?HERE:(i>=10?GREEN:RED)}))
   for (let i=0;i<top.length-1;i++) plates.push({name:'',u:u0+i*step+step/2,v:0,color:BLUE,kind:'arrow'})
   const nar=u0+7*step, may=u0+9*step

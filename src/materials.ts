@@ -47,19 +47,20 @@ class RadianceOnlyEnvironmentNode extends EnvironmentNode {
 const lod0=float(0)
 const matRef=(name:string,type:string):any=>materialReference(name,type)
 
-export type AmbientPreset = '28may' | 'elmler' | 'ganclik'
+export type AmbientPreset = '28may' | 'elmler' | 'ganclik' | 'narimanov' | 'ulduz' | 'inshaatchilar'
 
 function proceduralStationLightTSL(preset:AmbientPreset, p:any, n:any, needBack:boolean){
   const ny=n.y.mul(.5).add(.5)
-  const inShaft=preset==='ganclik'
+  const shallow=preset==='ganclik'||preset==='narimanov'||preset==='ulduz'||preset==='inshaatchilar'
+  const inShaft=shallow
     ? step(42.5,p.z).mul(step(p.z,58.5)).mul(step(abs(p.x),3.6)).mul(step(-.2,p.y))
     : step(42.5,p.z).mul(step(p.z,97)).mul(step(abs(p.x),8.2)).mul(step(-.2,p.y))
   // Stay bright inside the station hall; fall off smoothly inside the running tunnels.
   const zMask=smoothstep(51.2,54.5,abs(p.z)).oneMinus()
   const xMask=smoothstep(13.2,13.9,abs(p.x)).oneMinus()
   const inside=max(zMask.mul(xMask),inShaft).toVar()
-  const lo=preset==='28may'?vec3(.21,.215,.225):preset==='elmler'?vec3(.19,.16,.12):vec3(.22,.21,.195)
-  const hi=preset==='28may'?vec3(.34,.35,.365):preset==='elmler'?vec3(.34,.28,.205):vec3(.35,.34,.315)
+  const lo=preset==='28may'?vec3(.21,.215,.225):preset==='elmler'?vec3(.19,.16,.12):preset==='ulduz'?vec3(.21,.22,.235):preset==='narimanov'?vec3(.22,.21,.175):vec3(.22,.21,.195)
+  const hi=preset==='28may'?vec3(.34,.35,.365):preset==='elmler'?vec3(.34,.28,.205):preset==='ulduz'?vec3(.34,.35,.37):preset==='narimanov'?vec3(.34,.33,.28):vec3(.35,.34,.315)
   // Gentle vertical grounding AO near the floor and slight ceiling brightness so
   // white vaults and plaster ceilings don't turn dark grey.
   const ao=mix(.84,1,smoothstep(-.15,1.2,p.y))
@@ -67,7 +68,7 @@ function proceduralStationLightTSL(preset:AmbientPreset, p:any, n:any, needBack:
   // Trackbeds below y = 0 are darker than the platform surface.
   const pit=mix(.55,1,smoothstep(-1.45,-.1,p.y))
   // Soft light bands directly under the main luminaires.
-  const bayGlow=preset==='ganclik'
+  const bayGlow=shallow
     ? float(1).add(smoothstep(2.2,0,abs(p.x)).mul(.08)).add(smoothstep(2.2,0,abs(abs(p.x).sub(9.6))).mul(.08))
     : preset==='28may'
       ? float(1).add(smoothstep(2.4,0,abs(p.x)).mul(.1)).add(smoothstep(2.2,0,abs(abs(p.x).sub(9.6))).mul(.08))

@@ -181,7 +181,7 @@ function cabNotice(){
 // Live line map above the windows, as in Baku's cars: the line with its
 // stations, those already behind the train greyed out, and the station the
 // train is heading for blinking red; at a station it stays lit.
-const GREEN=['Dərnəgül','Azadlıq pr.','Nəsimi','Memar Əcəmi','20 Yanvar','İnşaatçılar','Elmlər Akademiyası','Nizami','28 May','Gənclik','N. Nərimanov','Həzi Aslanov']
+const GREEN=['Dərnəgül','Azadlıq pr.','Nəsimi','Memar Əcəmi','20 Yanvar','İnşaatçılar','Elmlər Akademiyası','Nizami','28 May','Gənclik','N. Nərimanov','Ulduz','Həzi Aslanov']
 function lineFor(terminus:string, _here:string) {
   return {stops:GREEN,colour:'#1f9a48',dir:terminus==='DƏRNƏGÜL'?-1:1}
 }
@@ -643,7 +643,11 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
     if(ride.aboard>=0){
       const r=ride.aboard===0?p:q
       const dest=st.id
-      const leadArrive=dest==='nizami'?5.5:dest==='elmler'?11.5:dest==='ganclik'?13.8:16.2
+      const leads:Record<string,number>={
+        nizami:5.5, elmler:11.5, ganclik:13.8, '28may':16.2,
+        narimanov:10.2, ulduz:7.2, inshaatchilar:9.1,
+      }
+      const leadArrive=leads[dest]??10
       if(r.u>=r.arrived-leadArrive && r.u<r.arrived && toldHere!==r.cycle){
         toldHere=r.cycle
         window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:'arrive-'+dest,x:trains[ride.aboard].x,z:trains[ride.aboard].front-50}}))
