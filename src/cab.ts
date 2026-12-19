@@ -1,19 +1,25 @@
 import * as T from 'three'
-import { driver, notchLabel, driverGrade, type TrainModel } from './driver'
+import { driver, notchLabel, driverGrade } from './driver'
 import { currentStation } from './stations'
 
-// Lightweight 3D Driver's Cab interior for both 81-765 ("Moskva") and
-// classic Baku Metro retro 81-717. Uses MeshBasicMaterial / emissive tones
-// so instruments stay razor-sharp inside dark tunnels with zero extra GPU lights.
+// 1:1 photo-researched 3D Driver's Cab interiors:
+// - 81-765 ("Moskva"): sculpted cool-grey wraparound fiberglass desk, overhanging visor,
+//   3 upper screens (CCTV wing, wide arc-speedometer center console + button matrix + gooseneck mic,
+//   diagnostics LCD), twin circular white pneumatic gauges, dark white-bordered inset fascia plates,
+//   short chrome-stem T-handle lever emerging from a curved detent barrel, color-coded door/brake rings.
+// - 81-717 (classic Baku Metro retro): royal-blue steel cabinet, modular warm beige/tan faceplate racks
+//   divided by brushed-silver grab handles, red LED speed + 6 classic ALS-ARS lamps (ОЧ/0/40/60/75/80),
+//   twin pneumatic manometers, switch guards, horizontal rubber-booted КВ controller lever,
+//   and brown bakelite №013 pneumatic brake valve handle on the right.
 export type CabRig = {
   root: T.Group
   update: (trackX: number, dir: number, baseYaw: number, t: number) => void
 }
 
-function makeDisplay() {
+function makeCanvas(w: number, h: number) {
   const canvas = document.createElement('canvas')
-  canvas.width = 512
-  canvas.height = 256
+  canvas.width = w
+  canvas.height = h
   const ctx = canvas.getContext('2d')!
   const map = new T.CanvasTexture(canvas)
   map.colorSpace = T.SRGBColorSpace
@@ -22,154 +28,220 @@ function makeDisplay() {
   return { canvas, ctx, map, mat, lastKey: '' }
 }
 
-function drawModernScreen(
-  d: ReturnType<typeof makeDisplay>,
-  kmh: number,
-  lim: number,
-  notch: string,
-  doorsOpen: boolean,
-  tripped: boolean,
-  nextName: string,
-  score: number,
-  grade: string,
-) {
-  const c = d.ctx
-  c.fillStyle = '#090e12'
-  c.fillRect(0, 0, 512, 256)
-  c.strokeStyle = tripped ? '#ff4d4d' : '#2d4b5a'
-  c.lineWidth = 6
-  c.strokeRect(4, 4, 504, 248)
-
-  // Speed readout.
-  const spdColor = kmh > lim + 2 ? '#ff6b6b' : kmh > lim - 3 ? '#ffd43b' : '#6cff9a'
-  c.fillStyle = spdColor
-  c.font = '800 108px "DejaVu Sans Mono", monospace'
-  c.textAlign = 'left'
-  c.textBaseline = 'middle'
-  c.fillText(String(kmh).padStart(2, '0'), 26, 98)
-  c.fillStyle = '#8aa0a8'
-  c.font = '700 24px system-ui, sans-serif'
-  c.fillText('km/h', 176, 124)
-
-  // ALS-ARS limit pill.
-  c.fillStyle = tripped || kmh > lim + 2 ? '#4d1414' : lim <= 40 ? '#473610' : '#103b22'
-  c.fillRect(286, 26, 200, 68)
-  c.strokeStyle = tripped || kmh > lim + 2 ? '#ff6b6b' : lim <= 40 ? '#ffd43b' : '#5cff9a'
-  c.lineWidth = 3
-  c.strokeRect(286, 26, 200, 68)
-  c.fillStyle = '#d8e4e0'
-  c.font = '700 18px system-ui, sans-serif'
-  c.textAlign = 'center'
-  c.fillText('ALS-ARS LIMIT', 386, 46)
-  c.fillStyle = c.strokeStyle
-  c.font = '800 32px "DejaVu Sans Mono", monospace'
-  c.fillText(`${lim}`, 386, 76)
-
-  // Notch & doors row.
-  c.fillStyle = notch.startsWith('X') ? '#154226' : notch.startsWith('T') ? '#4a1818' : '#252c33'
-  c.fillRect(286, 108, 92, 46)
-  c.fillStyle = '#fff'
-  c.font = '800 28px "DejaVu Sans Mono", monospace'
-  c.fillText(notch, 332, 132)
-
-  c.fillStyle = doorsOpen ? '#4a3812' : '#133a24'
-  c.fillRect(388, 108, 98, 46)
-  c.fillStyle = doorsOpen ? '#ffd17a' : '#7dffaa'
-  c.font = '700 18px system-ui, sans-serif'
-  c.fillText(doorsOpen ? 'AÇIQ' : 'BAĞLI', 437, 132)
-
-  // Progress bar.
-  c.fillStyle = '#1d272e'
-  c.fillRect(24, 174, 462, 14)
-  c.fillStyle = spdColor
-  c.fillRect(24, 174, Math.min(462, (kmh / 72) * 462), 14)
-  // Limit tick marker.
-  const limX = 24 + Math.min(462, (lim / 72) * 462)
-  c.fillStyle = '#fff'
-  c.fillRect(limX - 2, 168, 4, 26)
-
-  // Footer info.
-  c.textAlign = 'left'
-  c.fillStyle = '#dde6e2'
-  c.font = '600 21px system-ui, sans-serif'
-  c.fillText(nextName.slice(0, 26), 24, 222)
-  c.textAlign = 'right'
-  c.fillStyle = '#ffd17a'
-  c.font = '700 22px "DejaVu Sans Mono", monospace'
-  c.fillText(`★${score} ${grade}`, 486, 222)
-  d.map.needsUpdate = true
-}
-
-function drawRetroScreen(
-  d: ReturnType<typeof makeDisplay>,
-  kmh: number,
-  lim: number,
-  notch: string,
-  doorsOpen: boolean,
-  tripped: boolean,
-) {
-  const c = d.ctx
-  c.fillStyle = '#2d3933'
-  c.fillRect(0, 0, 512, 256)
-  c.strokeStyle = '#9aa08c'
-  c.lineWidth = 8
-  c.strokeRect(4, 4, 504, 248)
-
-  // Classic circular analog speedometer dial (0..80 km/h).
-  const cx = 138, cy = 132, r = 98
-  c.fillStyle = '#141715'
-  c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fill()
-  c.strokeStyle = '#c8b88a'; c.lineWidth = 6; c.stroke()
-
-  for (let v = 0; v <= 80; v += 10) {
-    const a = Math.PI * 0.75 + (v / 80) * Math.PI * 1.5
-    const x1 = cx + Math.cos(a) * (r - 12), y1 = cy + Math.sin(a) * (r - 12)
-    const x2 = cx + Math.cos(a) * (r - 24), y2 = cy + Math.sin(a) * (r - 24)
-    c.strokeStyle = v > lim ? '#e05252' : '#eae6d4'
-    c.lineWidth = 3
-    c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke()
-    c.fillStyle = '#eae6d4'
-    c.font = '700 18px "DejaVu Sans Mono", monospace'
-    c.textAlign = 'center'; c.textBaseline = 'middle'
-    c.fillText(String(v), cx + Math.cos(a) * (r - 40), cy + Math.sin(a) * (r - 40))
-  }
-  // Red sweeping needle.
-  const na = Math.PI * 0.75 + Math.min(80, kmh) / 80 * Math.PI * 1.5
-  c.strokeStyle = '#ff4238'; c.lineWidth = 5; c.lineCap = 'round'
-  c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(na) * (r - 22), cy + Math.sin(na) * (r - 22)); c.stroke()
-  c.fillStyle = '#c8b88a'; c.beginPath(); c.arc(cx, cy, 10, 0, Math.PI * 2); c.fill()
-
-  // Classic Soviet ALS speed lamps row (0 / 40 / 60 / 72).
-  const lamps = [0, 40, 60, 72]
-  c.font = '800 22px "DejaVu Sans Mono", monospace'
-  lamps.forEach((v, i) => {
-    const lx = 285 + i * 54, ly = 66
-    const active = lim === v || (v === 0 && tripped)
-    c.fillStyle = active ? (v === 0 ? '#ff3b30' : v === 40 ? '#f5b700' : '#4ce075') : '#1c2420'
-    c.beginPath(); c.arc(lx, ly, 22, 0, Math.PI * 2); c.fill()
-    c.strokeStyle = '#8b8f7e'; c.lineWidth = 3; c.stroke()
-    c.fillStyle = active ? '#111' : '#7f877f'
-    c.fillText(v === 0 ? '0' : String(v), lx, ly + 1)
-  })
-
-  // Brass label plates.
-  c.fillStyle = '#1d2420'; c.fillRect(268, 118, 212, 46)
-  c.fillStyle = doorsOpen ? '#ffbe4f' : '#6cff9a'
-  c.font = '700 20px system-ui, sans-serif'
-  c.fillText(doorsOpen ? 'DVERİ / QAPI AÇIQ' : 'QAPILAR BAĞLI', 374, 142)
-
-  c.fillStyle = '#191d1b'; c.fillRect(268, 178, 212, 46)
-  c.fillStyle = '#f2e8cc'
-  c.font = '800 26px "DejaVu Sans Mono", monospace'
-  c.fillText(`81-717 · ${notch}`, 374, 202)
-  d.map.needsUpdate = true
-}
-
-function addBox(p: T.Object3D, m: T.Material, x: number, y: number, z: number, w: number, h: number, d: number) {
+function addBox(p: T.Object3D, m: T.Material, x: number, y: number, z: number, w: number, h: number, d: number, rx = 0, ry = 0, rz = 0) {
   const mesh = new T.Mesh(new T.BoxGeometry(w, h, d), m)
   mesh.position.set(x, y, z)
+  if (rx || ry || rz) mesh.rotation.set(rx, ry, rz)
   p.add(mesh)
   return mesh
+}
+
+function addCyl(p: T.Object3D, m: T.Material, rt: number, rb: number, h: number, seg: number, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) {
+  const mesh = new T.Mesh(new T.CylinderGeometry(rt, rb, h, seg), m)
+  mesh.position.set(x, y, z)
+  if (rx || ry || rz) mesh.rotation.set(rx, ry, rz)
+  p.add(mesh)
+  return mesh
+}
+
+// ---------- 81-765 dynamic screens ----------
+function draw81765Center(
+  d: ReturnType<typeof makeCanvas>,
+  kmh: number, lim: number, notch: string, tripped: boolean, nextName: string, score: number, grade: string,
+) {
+  const c = d.ctx
+  c.fillStyle = '#181c20'; c.fillRect(0, 0, 768, 256)
+  // Upper dark bezel around digital monitor.
+  c.fillStyle = '#0e1318'; c.fillRect(10, 10, 748, 134)
+  c.strokeStyle = tripped ? '#ff4d4d' : '#4a5a68'; c.lineWidth = 3; c.strokeRect(10, 10, 748, 134)
+
+  // Left half: 5-car train schematic bar + route info (just like real 81-765 MFDU).
+  for (let i = 0; i < 5; i++) {
+    c.fillStyle = '#2c4f6b'
+    c.fillRect(24 + i * 86, 22, 80, 26)
+    c.strokeStyle = '#7bb0d4'; c.lineWidth = 1.5; c.strokeRect(24 + i * 86, 22, 80, 26)
+    c.fillStyle = '#e8f4ff'; c.font = '700 13px monospace'; c.textAlign = 'center'; c.textBaseline = 'middle'
+    c.fillText(`6500${i + 1}`, 64 + i * 86, 35)
+  }
+  c.fillStyle = '#12293d'; c.fillRect(24, 58, 424, 34)
+  c.fillStyle = '#9fe2ff'; c.font = '700 18px system-ui, sans-serif'; c.textAlign = 'left'
+  c.fillText(`NÖVBƏTİ: ${nextName}`.slice(0, 28), 34, 76)
+  c.fillStyle = '#142029'; c.fillRect(24, 98, 140, 34)
+  c.fillStyle = '#ffd166'; c.font = '800 19px monospace'; c.textAlign = 'center'
+  c.fillText(`★${score} · ${grade}`, 94, 116)
+  c.fillStyle = tripped ? '#4d1414' : lim <= 40 ? '#4d3a10' : '#123d24'
+  c.fillRect(174, 98, 150, 34)
+  c.fillStyle = tripped ? '#ff6b6b' : lim <= 40 ? '#ffd43b' : '#6cff9a'
+  c.fillText(`ALS ${lim}`, 249, 116)
+  c.fillStyle = notch.startsWith('X') ? '#17482a' : notch.startsWith('T') ? '#4d1818' : '#283038'
+  c.fillRect(334, 98, 114, 34)
+  c.fillStyle = '#fff'; c.fillText(notch, 391, 116)
+
+  // Right half: iconic sweeping white arc speedometer (matches cab_81765_panel1.jpg!).
+  const cx = 602, cy = 112, r = 82
+  for (let i = 0; i <= 24; i++) {
+    const v = (i / 24) * 80
+    const a = Math.PI + (i / 24) * Math.PI
+    const len = i % 3 === 0 ? 15 : 8
+    c.strokeStyle = v <= kmh ? (kmh > lim + 2 ? '#ff5a5f' : '#6cff9a') : v > lim ? '#9e4444' : '#ced6de'
+    c.lineWidth = i % 3 === 0 ? 4 : 2
+    c.beginPath()
+    c.moveTo(cx + Math.cos(a) * (r - len), cy + Math.sin(a) * (r - len))
+    c.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r)
+    c.stroke()
+  }
+  c.fillStyle = kmh > lim + 2 ? '#ff6b6b' : '#f2f7fa'
+  c.font = '800 58px "DejaVu Sans Mono", monospace'
+  c.textAlign = 'center'
+  c.fillText(String(kmh).padStart(2, '0'), cx, cy - 8)
+  c.fillStyle = '#8fa0ad'; c.font = '700 13px sans-serif'
+  c.fillText('km/h', cx, cy + 20)
+
+  // Lower button matrix (2 rows of real illuminated orange/red/green/blue square buttons).
+  const row1 = ['#e88a25','#e88a25','#e88a25','#333b44','#333b44','#e88a25','#333b44','#333b44','#28a745','#28a745','#333b44','#333b44','#e88a25','#333b44','#28a745','#333b44']
+  const row2 = ['#28a745','#333b44','#e63946','#e63946','#f4c430','#f4c430','#e63946','#e63946','#28a745','#28a745','#333b44','#e63946','#28a745','#2274e5','#2274e5','#f2f2f2']
+  const rows = [row1, row2]
+  rows.forEach((cols, ri) => {
+    cols.forEach((col, ci) => {
+      c.fillStyle = col
+      c.fillRect(24 + ci * 45, 162 + ri * 40, 36, 28)
+      c.strokeStyle = '#0a0c0e'; c.lineWidth = 2; c.strokeRect(24 + ci * 45, 162 + ri * 40, 36, 28)
+    })
+  })
+  d.map.needsUpdate = true
+}
+
+function draw81765Diag(d: ReturnType<typeof makeCanvas>, doorsOpen: boolean, kmh: number) {
+  const c = d.ctx
+  c.fillStyle = '#121820'; c.fillRect(0, 0, 256, 256)
+  c.strokeStyle = '#4e5d6a'; c.lineWidth = 4; c.strokeRect(3, 3, 250, 250)
+  c.fillStyle = '#c8d6e0'; c.font = '700 18px sans-serif'; c.textAlign = 'center'
+  c.fillText(doorsOpen ? 'QAPILAR AÇIQ' : 'QAPILAR BAĞLI', 128, 30)
+  // Green/amber/red matrix bars like the right LCD in cab_81765_panel1.jpg.
+  for (let row = 0; row < 6; row++) {
+    for (let col = 0; col < 5; col++) {
+      c.fillStyle = row === 0 && doorsOpen ? '#ffbe3d' : row === 5 && kmh > 0 ? '#3ad16c' : row === 2 ? '#e6a825' : '#2fb35a'
+      c.fillRect(22 + col * 44, 52 + row * 24, 38, 17)
+    }
+  }
+  c.fillStyle = '#ff6b6b'; c.font = '700 16px monospace'
+  c.fillText('750 V  ·  8.0 bar', 128, 224)
+  d.map.needsUpdate = true
+}
+
+function draw81765Cctv(d: ReturnType<typeof makeCanvas>, doorsOpen: boolean) {
+  const c = d.ctx
+  c.fillStyle = '#1a222b'; c.fillRect(0, 0, 256, 192)
+  // Simulated platform/door CCTV view.
+  const g = c.createLinearGradient(0, 0, 0, 192)
+  g.addColorStop(0, '#5a6c7a'); g.addColorStop(0.55, '#2b333c'); g.addColorStop(1, '#121518')
+  c.fillStyle = g; c.fillRect(8, 8, 240, 152)
+  c.fillStyle = doorsOpen ? '#ffd166' : '#5cff9a'
+  c.fillRect(108, 20, 40, 128)
+  c.strokeStyle = '#9db4c4'; c.lineWidth = 3
+  c.beginPath(); c.moveTo(12, 156); c.lineTo(106, 20); c.moveTo(244, 156); c.lineTo(150, 20); c.stroke()
+  c.fillStyle = '#0e1216'; c.fillRect(8, 162, 240, 24)
+  for (let i = 0; i < 8; i++) {
+    c.fillStyle = i < 4 ? '#28a745' : '#f4c430'
+    c.beginPath(); c.arc(26 + i * 28, 174, 6, 0, Math.PI * 2); c.fill()
+  }
+  d.map.needsUpdate = true
+}
+
+function drawManometers(d: ReturnType<typeof makeCanvas>, kmh: number, horiz = false) {
+  const c = d.ctx
+  const W = horiz ? 320 : 160, H = horiz ? 160 : 320
+  c.fillStyle = '#1e2226'; c.fillRect(0, 0, W, H)
+  for (let idx = 0; idx < 2; idx++) {
+    const cx = horiz ? 80 + idx * 160 : 80
+    const cy = horiz ? 80 : 80 + idx * 160
+    const r = 64
+    c.fillStyle = '#eef0f2'; c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fill()
+    c.strokeStyle = '#6c737a'; c.lineWidth = 6; c.stroke()
+    for (let k = 0; k <= 10; k++) {
+      const a = Math.PI * 0.75 + (k / 10) * Math.PI * 1.5
+      c.strokeStyle = k >= 8 ? '#d63031' : '#1e272e'; c.lineWidth = k % 2 === 0 ? 3 : 1.5
+      c.beginPath()
+      c.moveTo(cx + Math.cos(a) * (r - 12), cy + Math.sin(a) * (r - 12))
+      c.lineTo(cx + Math.cos(a) * (r - 3), cy + Math.sin(a) * (r - 3))
+      c.stroke()
+    }
+    const val = idx === 0 ? 0.76 : 0.42 + (kmh > 0 ? 0.14 : -0.1)
+    const na = Math.PI * 0.75 + val * Math.PI * 1.5
+    c.strokeStyle = idx === 0 ? '#1e272e' : '#c0392b'; c.lineWidth = 4
+    c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(na) * (r - 16), cy + Math.sin(na) * (r - 16)); c.stroke()
+    c.fillStyle = '#2d3436'; c.beginPath(); c.arc(cx, cy, 6, 0, Math.PI * 2); c.fill()
+  }
+  d.map.needsUpdate = true
+}
+
+function makeFasciaPlate(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {
+  const cv = document.createElement('canvas')
+  cv.width = w; cv.height = h
+  draw(cv.getContext('2d')!)
+  const tex = new T.CanvasTexture(cv)
+  tex.colorSpace = T.SRGBColorSpace
+  tex.anisotropy = 4
+  return new T.MeshBasicMaterial({ map: tex, toneMapped: false })
+}
+
+// ---------- 81-717 dynamic rack ----------
+function draw81717AlsRack(d: ReturnType<typeof makeCanvas>, kmh: number, lim: number, tripped: boolean) {
+  const c = d.ctx
+  c.fillStyle = '#b3a585'; c.fillRect(0, 0, 512, 160)
+  c.strokeStyle = '#6f644d'; c.lineWidth = 5; c.strokeRect(4, 4, 504, 152)
+  // Red 2-digit LED readout window.
+  c.fillStyle = '#181312'; c.fillRect(32, 34, 82, 54)
+  c.fillStyle = kmh > lim + 2 ? '#ff4238' : '#ff8c2b'
+  c.font = '800 44px "DejaVu Sans Mono", monospace'; c.textAlign = 'center'; c.textBaseline = 'middle'
+  c.fillText(String(kmh).padStart(2, '0'), 73, 62)
+  c.fillStyle = '#2a241b'; c.font = '700 13px sans-serif'; c.fillText('СКОРОСТЬ КМ/Ч', 73, 108)
+
+  // Classic 6 ALS lamps row: ОЧ / 0 / 40 / 60 / 75 / 80 (exact layout from cab_81717_panel1.jpg!).
+  const labels = ['ОЧ', '0', '40', '60', '72', '80']
+  labels.forEach((lbl, i) => {
+    const lx = 152 + i * 44, ly = 64
+    const on = (lbl === '0' && tripped) || (lbl === String(lim)) || (lbl === 'ОЧ' && tripped)
+    c.fillStyle = on ? (i <= 1 ? '#ff3b30' : i === 2 ? '#f5b700' : '#4ce075') : '#2c2924'
+    c.beginPath(); c.arc(lx, ly, 15, 0, Math.PI * 2); c.fill()
+    c.strokeStyle = '#5a5343'; c.lineWidth = 2.5; c.stroke()
+    c.fillStyle = '#242018'; c.font = '700 13px monospace'; c.fillText(lbl, lx, 96)
+  })
+  // Small green/amber lamp grid on right.
+  const grid = [['ЛКВЦ','ЛН'],['РС','ЛКВД'],['ЛВД','ЛКТ']]
+  for (let r = 0; r < 3; r++) for (let col = 0; col < 2; col++) {
+    c.fillStyle = '#3e382e'; c.fillRect(410 + col * 42, 26 + r * 36, 36, 26)
+    c.fillStyle = '#dad0b8'; c.font = '700 10px sans-serif'; c.fillText(grid[r][col], 428 + col * 42, 39 + r * 36)
+  }
+  d.map.needsUpdate = true
+}
+
+function draw81717LowerPanel(c: CanvasRenderingContext2D, w: number, h: number) {
+  c.fillStyle = '#b3a585'; c.fillRect(0, 0, w, h)
+  c.strokeStyle = '#6f644d'; c.lineWidth = 5; c.strokeRect(4, 4, w - 8, h - 8)
+  // Perforated speaker grille (left).
+  c.fillStyle = '#2e2a22'
+  for (let y = 78; y < 146; y += 10) for (let x = 28; x < 98; x += 10) {
+    c.beginPath(); c.arc(x, y, 2.2, 0, Math.PI * 2); c.fill()
+  }
+  // Toggle switches, silver button caps & red flip safety guards.
+  c.strokeStyle = '#554d3b'; c.lineWidth = 3
+  for (const bx of [150, 290, 430]) { c.beginPath(); c.moveTo(bx, 10); c.lineTo(bx, h - 10); c.stroke() }
+  const btn = (x: number, y: number, r: number, col: string) => {
+    c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill()
+    c.strokeStyle = '#4a4336'; c.lineWidth = 2.5; c.stroke()
+  }
+  btn(205, 58, 12, '#28a745'); btn(240, 58, 12, '#e63946'); btn(205, 108, 14, '#e0e3e6'); btn(255, 108, 14, '#e0e3e6')
+  btn(335, 62, 13, '#f5b700'); btn(375, 62, 13, '#28a745'); btn(335, 112, 13, '#1f2326'); btn(375, 112, 13, '#1f2326')
+  btn(468, 52, 14, '#d63031'); btn(468, 96, 12, '#f5b700')
+  // Red switch flip guards.
+  for (const [gx, gy] of [[318, 138], [398, 138], [456, 138], [486, 138]]) {
+    c.fillStyle = '#b91c1c'; c.fillRect(gx - 7, gy - 14, 14, 24)
+  }
+  // Small LCD car number window.
+  c.fillStyle = '#53685c'; c.fillRect(36, 26, 74, 26)
+  c.fillStyle = '#d4e6da'; c.font = '700 16px monospace'; c.textAlign = 'center'; c.textBaseline = 'middle'
+  c.fillText('0103', 73, 40)
 }
 
 export function createCabRig(scene: T.Scene): CabRig {
@@ -178,87 +250,14 @@ export function createCabRig(scene: T.Scene): CabRig {
   root.renderOrder = 10
   scene.add(root)
 
-  const deskMat = new T.MeshBasicMaterial({ color: 0x1b2126 })
-  const trimMat = new T.MeshBasicMaterial({ color: 0x3a434a })
-  const frameMat = new T.MeshBasicMaterial({ color: 0x0e1114 })
-  const leverMetal = new T.MeshBasicMaterial({ color: 0xbac2c9 })
-  const leverGrip = new T.MeshBasicMaterial({ color: 0x111417 })
-  const stopCapMat = new T.MeshBasicMaterial({ color: 0xe02828 })
-  const doorLedMat = new T.MeshBasicMaterial({ color: 0x5cff9a, toneMapped: false })
-  const alsLedMat = new T.MeshBasicMaterial({ color: 0x36c767, toneMapped: false })
-  const lampIndMat = new T.MeshBasicMaterial({ color: 0xfff0b5, toneMapped: false })
-
-  // Subtle panoramic windscreen frame (keeps center >80% clear).
-  const frame = new T.Group()
-  root.add(frame)
-  for (const s of [-1, 1]) {
-    const p = addBox(frame, frameMat, s * 0.96, 1.72, -0.78, 0.065, 1.05, 0.06)
-    p.rotation.z = s * 0.06
-  }
-  addBox(frame, frameMat, 0, 2.22, -0.78, 2.02, 0.055, 0.06)
-  addBox(frame, frameMat, 0, 1.32, -0.84, 1.98, 0.06, 0.08)
-
-  // Angled driver's console desk (sits clearly above #cabHud with unobstructed tunnel ahead).
-  const desk = new T.Group()
-  desk.position.set(0, 1.39, -0.76)
-  desk.rotation.x = 0.2
-  root.add(desk)
-  addBox(desk, deskMat, 0, -0.09, 0.02, 1.88, 0.16, 0.44)
-  addBox(desk, trimMat, 0, 0.002, -0.18, 1.86, 0.025, 0.06)
-
-  // Center live LCD / analog dial instrument display (mounted cleanly on front of bezel).
-  const screen = makeDisplay()
-  const scrGroup = new T.Group()
-  scrGroup.position.set(0.02, 0.095, -0.04)
-  scrGroup.rotation.x = -0.32
-  desk.add(scrGroup)
-  addBox(scrGroup, trimMat, 0, 0, -0.015, 0.45, 0.235, 0.024)
-  const scrMesh = new T.Mesh(new T.PlaneGeometry(0.42, 0.21), screen.mat)
-  scrMesh.position.z = 0.002
-  scrGroup.add(scrMesh)
-
-  // Animated traction/brake controller lever (kontroller T3..N..X3).
-  const leverBase = addBox(desk, trimMat, -0.34, 0.015, -0.01, 0.12, 0.04, 0.22)
-  void leverBase
-  const leverPivot = new T.Group()
-  leverPivot.position.set(-0.34, 0.02, -0.01)
-  desk.add(leverPivot)
-  addBox(leverPivot, leverMetal, 0, 0.09, 0, 0.018, 0.18, 0.018)
-  const grip = addBox(leverPivot, leverGrip, 0, 0.18, 0, 0.11, 0.032, 0.036)
-  addBox(leverPivot, trimMat, 0, 0.18, 0.019, 0.04, 0.014, 0.004)
-
-  // Right-side emergency brake mushroom button + glowing indicator lamps.
-  const stopBtn = new T.Mesh(new T.CylinderGeometry(0.036, 0.032, 0.036, 16), stopCapMat)
-  stopBtn.position.set(0.37, 0.022, 0.02)
-  desk.add(stopBtn)
-  const stopRing = new T.Mesh(new T.CylinderGeometry(0.046, 0.046, 0.014, 16), trimMat)
-  stopRing.position.set(0.37, 0.006, 0.02)
-  desk.add(stopRing)
-
-  const ledGeo = new T.SphereGeometry(0.014, 10, 8)
-  const doorLed = new T.Mesh(ledGeo, doorLedMat)
-  doorLed.position.set(0.32, 0.025, -0.08)
-  const alsLed = new T.Mesh(ledGeo, alsLedMat)
-  alsLed.position.set(0.37, 0.025, -0.08)
-  const lampLed = new T.Mesh(ledGeo, lampIndMat)
-  lampLed.position.set(0.42, 0.025, -0.08)
-  desk.add(doorLed, alsLed, lampLed)
-
-  // Animated windscreen wiper arm parked horizontally along bottom edge when off.
-  const wiperPivot = new T.Group()
-  wiperPivot.position.set(0.32, 1.44, -0.82)
-  root.add(wiperPivot)
-  addBox(wiperPivot, frameMat, 0, 0.21, 0, 0.011, 0.42, 0.011)
-  addBox(wiperPivot, frameMat, 0, 0.3, 0.005, 0.018, 0.3, 0.008)
-
-  // Lightweight additive headlight beam pool & soft cone ahead of train (0 GPU lights!).
+  // Shared additive headlight beam pool & soft cone ahead of train (0 GPU lights!).
   const beamGeo = new T.PlaneGeometry(3.2, 42)
   beamGeo.rotateX(-Math.PI / 2)
   const beamCanvas = document.createElement('canvas')
   beamCanvas.width = 128; beamCanvas.height = 256
   const bCtx = beamCanvas.getContext('2d')!
   const bGrad = bCtx.createLinearGradient(0, 256, 0, 0)
-  bGrad.addColorStop(0, 'rgba(255,250,230,0.22)')
+  bGrad.addColorStop(0, 'rgba(255,250,230,0.24)')
   bGrad.addColorStop(0.55, 'rgba(240,245,255,0.08)')
   bGrad.addColorStop(1, 'rgba(240,245,255,0)')
   bCtx.fillStyle = bGrad
@@ -272,40 +271,207 @@ export function createCabRig(scene: T.Scene): CabRig {
   const beamFloor = new T.Mesh(beamGeo, beamMat)
   beamFloor.position.set(0, -0.62, -22)
   root.add(beamFloor)
-
-  // Side volumetric wall-wash planes inside tunnels.
   const coneGeo = new T.PlaneGeometry(2.8, 38)
   coneGeo.rotateX(-Math.PI / 2)
   const coneMat = new T.MeshBasicMaterial({
     map: beamTex, transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, opacity: 0.45,
   })
   const coneMid = new T.Mesh(coneGeo, coneMat)
-  coneMid.position.set(0, 0.9, -20)
-  coneMid.rotation.x = 0.04
+  coneMid.position.set(0, 0.9, -20); coneMid.rotation.x = 0.04
   root.add(coneMid)
 
-  let lastStyle: TrainModel | '' = ''
+  // ===================== 1. MODERN 81-765 "MOSKVA" CAB =====================
+  const modG = new T.Group()
+  root.add(modG)
+  const shellGrey = new T.MeshBasicMaterial({ color: 0x7c838a })   // cool sculpted fiberglass
+  const shellTop = new T.MeshBasicMaterial({ color: 0x939aa2 })    // subtle highlight top surface
+  const shellDark = new T.MeshBasicMaterial({ color: 0x4b5259 })   // recessed shadow apron
+  const fasciaMat = new T.MeshBasicMaterial({ color: 0x1b2025 })   // matte charcoal control face
+  const cabWall = new T.MeshBasicMaterial({ color: 0x4c5258 })     // cab interior, in the dim cab light
+  const cabCeil = new T.MeshBasicMaterial({ color: 0x43494f })
+  const rubber = new T.MeshBasicMaterial({ color: 0x16191c })
+  const chrome = new T.MeshBasicMaterial({ color: 0xaab2ba })
+  const blackGrip = new T.MeshBasicMaterial({ color: 0x0f1215 })
 
-  const applyStyle = (style: TrainModel) => {
-    if (lastStyle === style) return
-    lastStyle = style
-    if (style === '81-717') {
-      deskMat.color.setHex(0x3a4a43)   // classic Soviet green-grey steel desk
-      trimMat.color.setHex(0x6e7568)   // warm grey-olive steel trim
-      leverGrip.color.setHex(0x7c1f1f) // vintage bakelite maroon handle
-      grip.scale.set(0.68, 1.35, 1.35)
-    } else {
-      deskMat.color.setHex(0x1b2126)   // modern dark graphite 81-765 console
-      trimMat.color.setHex(0x3a434a)
-      leverGrip.color.setHex(0x111417) // modern T-bar controller
-      grip.scale.set(1, 1, 1)
-    }
-    screen.lastKey = ''
+  // Cab shell, sized from the driver's eye (1.75 m, 0.3 m behind the
+  // origin): a one-piece windscreen from 1.30 to 2.28 m, side walls, ceiling
+  // and the front wall below the screen.
+  const glassMat = new T.MeshBasicMaterial({ color: 0x0b1016, transparent: true, opacity: 0.12, depthWrite: false })
+  const glass = new T.Mesh(new T.PlaneGeometry(2.04, 0.98), glassMat)
+  glass.position.set(0, 1.79, -1.31)
+  modG.add(glass)
+  addBox(modG, rubber, 0, 2.35, -1.31, 2.36, 0.14, 0.08)
+  addBox(modG, rubber, 0, 1.27, -1.31, 2.36, 0.06, 0.08)
+  for (const s of [-1, 1]) {
+    addBox(modG, rubber, s * 1.10, 1.80, -1.31, 0.16, 1.16, 0.08)
+    addBox(modG, cabWall, s * 1.28, 1.40, -0.40, 0.10, 2.80, 1.90)
   }
+  addBox(modG, cabCeil, 0, 2.52, -0.40, 2.60, 0.10, 1.90)
+  addBox(modG, new T.MeshBasicMaterial({ color: 0xe9eef2 }), 0, 2.465, -0.20, 0.50, 0.01, 0.9)
+  addBox(modG, shellDark, 0, 0.62, -1.36, 2.60, 1.24, 0.10)
+
+  // Driver's desk: a wide grey console with a light top skin.
+  const mDesk = new T.Group()
+  mDesk.position.set(0, 1.06, -0.95)
+  modG.add(mDesk)
+  addBox(mDesk, shellGrey, 0, 0, 0, 2.36, 0.20, 0.72)
+  addBox(mDesk, shellTop, 0, 0.105, 0.02, 2.34, 0.012, 0.66)
+  addBox(mDesk, shellDark, 0, -0.55, 0.30, 2.30, 0.90, 0.10)
+  addBox(mDesk, rubber, 0, 0.09, 0.36, 2.36, 0.04, 0.03)
+
+  // Instrument binnacle under the windscreen, tilted up towards the driver:
+  // CCTV on the left wing, the speed / ALS screen in the middle, then the
+  // diagnostics screen and the brake-pipe gauges.
+  const binn = new T.Group()
+  binn.position.set(0, 1.26, -1.17)
+  binn.rotation.x = -0.5
+  modG.add(binn)
+  addBox(binn, shellGrey, 0, 0, -0.04, 1.98, 0.26, 0.10)
+  addBox(binn, shellTop, 0, 0.135, -0.04, 2.0, 0.02, 0.12)
+  addBox(binn, fasciaMat, 0, 0, 0.012, 1.90, 0.22, 0.01)
+
+  const mCenter = makeCanvas(768, 256)
+  const mDiag = makeCanvas(256, 256)
+  const mCctv = makeCanvas(256, 192)
+  const mMano = makeCanvas(160, 320)
+  const screen = (mat: T.Material, w: number, h: number, x: number, ry = 0) => {
+    const m = new T.Mesh(new T.PlaneGeometry(w, h), mat)
+    m.position.set(x, 0, 0.019); m.rotation.y = ry
+    binn.add(m)
+    addBox(binn, rubber, x, 0, 0.015, w + 0.02, h + 0.02, 0.004, 0, ry, 0)
+  }
+  screen(mCctv.mat, 0.26, 0.17, -0.70, 0.18)
+  screen(mCenter.mat, 0.66, 0.19, -0.10)
+  screen(mDiag.mat, 0.24, 0.17, 0.42)
+  screen(mMano.mat, 0.11, 0.19, 0.68)
+
+  // Gooseneck PA microphone beside the centre screen.
+  addCyl(binn, blackGrip, 0.006, 0.006, 0.16, 8, -0.47, 0.06, 0.07, 0.9, 0, 0)
+  addCyl(binn, blackGrip, 0.013, 0.013, 0.03, 10, -0.47, 0.11, 0.14, 0.9, 0, 0)
+
+  // Control deck on the desk top, sloping gently towards the driver, with
+  // white-bordered plates: door and emergency buttons left, signals right.
+  const deckPlate = new T.Group()
+  deckPlate.position.set(0, 1.19, -0.86)
+  deckPlate.rotation.x = 0.08
+  modG.add(deckPlate)
+  const leftPlateMat = makeFasciaPlate(256, 128, c => {
+    c.fillStyle = '#1d2227'; c.fillRect(0, 0, 256, 128)
+    c.strokeStyle = '#dde3e8'; c.lineWidth = 4; c.strokeRect(6, 6, 244, 116)
+    c.fillStyle = '#e02828'; c.beginPath(); c.arc(72, 46, 15, 0, Math.PI * 2); c.fill()
+    c.fillStyle = '#111'; c.beginPath(); c.arc(146, 46, 14, 0, Math.PI * 2); c.fill()
+    for (const [bx, by] of [[72, 90], [122, 90], [176, 90]]) {
+      c.fillStyle = '#c8d0d6'; c.beginPath(); c.arc(bx, by, 10, 0, Math.PI * 2); c.fill()
+    }
+  })
+  const rightPlateMat = makeFasciaPlate(384, 128, c => {
+    c.fillStyle = '#1d2227'; c.fillRect(0, 0, 384, 128)
+    c.strokeStyle = '#dde3e8'; c.lineWidth = 4; c.strokeRect(6, 6, 372, 116)
+    const row = [['#f2f4f6',42],['#28a745',92],['#f5b700',142],['#e63946',192],['#e63946',242],['#e63946',292],['#f2f4f6',342]] as const
+    for (const [col, x] of row) {
+      c.fillStyle = '#b4bcc4'; c.beginPath(); c.arc(x, 66, 16, 0, Math.PI * 2); c.fill()
+      c.fillStyle = col; c.beginPath(); c.arc(x, 66, 11, 0, Math.PI * 2); c.fill()
+    }
+    for (const x of [92, 192, 292]) {
+      c.fillStyle = '#d4dce2'; c.beginPath(); c.arc(x, 32, 8, 0, Math.PI * 2); c.fill()
+    }
+  })
+  const lp = new T.Mesh(new T.PlaneGeometry(0.34, 0.17), leftPlateMat)
+  lp.rotation.x = -Math.PI / 2; lp.position.set(-0.52, 0, 0); deckPlate.add(lp)
+  const rp = new T.Mesh(new T.PlaneGeometry(0.50, 0.17), rightPlateMat)
+  rp.rotation.x = -Math.PI / 2; rp.position.set(0.40, 0, 0); deckPlate.add(rp)
+
+  // Controller: a slotted barrel with a short chrome stem and T-grip, left
+  // of centre under the driver's left hand.
+  addBox(deckPlate, blackGrip, -0.16, 0.008, 0.02, 0.12, 0.02, 0.12)
+  addCyl(deckPlate, blackGrip, 0.05, 0.05, 0.10, 16, -0.16, 0.02, 0.02, 0, 0, Math.PI / 2)
+  const modLever = new T.Group()
+  modLever.position.set(-0.16, 0.03, 0.02)
+  deckPlate.add(modLever)
+  addCyl(modLever, chrome, 0.008, 0.008, 0.09, 10, 0, 0.045, 0)
+  addCyl(modLever, blackGrip, 0.017, 0.015, 0.10, 12, 0, 0.092, 0, 0, 0, Math.PI / 2)
+
+  // Radio handset parked on the left wing of the desk.
+  addBox(deckPlate, blackGrip, -0.92, 0.02, 0.04, 0.17, 0.035, 0.11, 0, 0.25, 0)
+  addBox(deckPlate, rubber, -0.92, 0.042, 0.04, 0.18, 0.016, 0.042, 0, 0.25, 0)
+
+  // Windscreen wiper, parked along the bottom of the glass.
+  const modWiper = new T.Group()
+  modWiper.position.set(0.32, 1.32, -1.29)
+  modG.add(modWiper)
+  addBox(modWiper, rubber, 0, 0.22, 0, 0.012, 0.44, 0.012)
+
+  // ===================== 2. RETRO 81-717 CAB =====================
+  const retG = new T.Group()
+  root.add(retG)
+  const rBlue = new T.MeshBasicMaterial({ color: 0x24559c })    // iconic Soviet royal-blue steel
+  const rTan = new T.MeshBasicMaterial({ color: 0xb3a585 })     // warm beige anodized rack face
+  const rTanSide = new T.MeshBasicMaterial({ color: 0x867a61 })
+  const rSilver = new T.MeshBasicMaterial({ color: 0xc2c8ce })
+  const rBakelite = new T.MeshBasicMaterial({ color: 0x8a3b22 }) // №013 brown bakelite valve handle
+
+  for (const s of [-1, 1]) {
+    addBox(retG, rBlue, s * 1.10, 1.80, -1.31, 0.16, 1.16, 0.08)
+    addBox(retG, rBlue, s * 1.28, 1.40, -0.40, 0.10, 2.80, 1.90)
+  }
+  addBox(retG, rBlue, 0, 2.35, -1.31, 2.36, 0.14, 0.08)
+  addBox(retG, rBlue, 0, 2.52, -0.40, 2.60, 0.10, 1.90)
+  // Classic center split-windscreen divider bar.
+  addBox(retG, rubber, 0, 1.80, -1.31, 0.06, 1.0, 0.08)
+  addBox(retG, rBlue, 0, 0.62, -1.36, 2.60, 1.24, 0.10)
+  addBox(retG, rBlue, 0, 1.06, -0.95, 2.36, 0.20, 0.72)
+  addBox(retG, rBlue, 0, 0.51, -0.65, 2.30, 0.90, 0.10)
+
+  // Modular dual-tier tan faceplate rack matching cab_81717_panel1.jpg 1:1!
+  const rDesk = new T.Group()
+  rDesk.position.set(0, 1.22, -1.12)
+  rDesk.rotation.x = -0.35
+  retG.add(rDesk)
+  addBox(rDesk, rBlue, 0, 0.05, -0.10, 2.44, 0.30, 0.24)
+  addBox(rDesk, rTanSide, 0, 0.05, -0.02, 1.62, 0.29, 0.14)
+
+  const rAls = makeCanvas(512, 160)
+  const rMano = makeCanvas(320, 160)
+  const rLowMat = makeFasciaPlate(512, 160, c => draw81717LowerPanel(c, 512, 160))
+
+  const rAlsMesh = new T.Mesh(new T.PlaneGeometry(0.62, 0.135), rAls.mat)
+  rAlsMesh.position.set(-0.02, 0.145, 0.055); rAlsMesh.rotation.x = -0.12
+  rDesk.add(rAlsMesh)
+  const rManoMesh = new T.Mesh(new T.PlaneGeometry(0.24, 0.125), rMano.mat)
+  rManoMesh.position.set(0.46, 0.145, 0.055); rManoMesh.rotation.x = -0.12
+  rDesk.add(rManoMesh)
+  const rLowMesh = new T.Mesh(new T.PlaneGeometry(1.16, 0.14), rLowMat)
+  rLowMesh.position.set(0, 0.00, 0.068); rLowMesh.rotation.x = -0.08
+  rDesk.add(rLowMesh)
+
+  // Brushed silver rack grab handles between modules.
+  for (const hx of [-0.62, -0.34, 0.30, 0.62]) {
+    addBox(rDesk, rSilver, hx, 0.145, 0.068, 0.014, 0.11, 0.025)
+  }
+
+  // Iconic horizontal rubber-booted КВ controller lever (left beneath rack).
+  const retLever = new T.Group()
+  retLever.position.set(-0.26, -0.075, 0.14)
+  rDesk.add(retLever)
+  addCyl(retLever, rubber, 0.036, 0.036, 0.06, 12, 0, 0, 0, 0, 0, Math.PI / 2)
+  addCyl(retLever, blackGrip, 0.012, 0.012, 0.19, 10, -0.095, 0, 0.04, 0, -0.38, Math.PI / 2)
+  addCyl(retLever, rBakelite, 0.022, 0.022, 0.10, 12, -0.17, 0, 0.07, 0, -0.38, Math.PI / 2)
+
+  // Iconic Soviet №013 brown bakelite brake valve handle (right beneath rack).
+  const retBrake = new T.Group()
+  retBrake.position.set(0.32, -0.07, 0.16)
+  rDesk.add(retBrake)
+  addCyl(retBrake, rBakelite, 0.032, 0.04, 0.07, 14, 0, 0, 0)
+  addCyl(retBrake, rBakelite, 0.014, 0.018, 0.13, 10, -0.07, 0.02, 0.02, 0, 0, Math.PI / 2)
+
+  const retWiper = new T.Group()
+  retWiper.position.set(0.34, 1.32, -1.29)
+  retG.add(retWiper)
+  addBox(retWiper, rubber, 0, 0.20, 0, 0.01, 0.40, 0.01)
 
   return {
     root,
-    update(trackX: number, dir: number, baseYaw: number, t: number) {
+    update(trackX: number, dir: number, baseYaw: number, _t: number) {
       const show = driver.active && driver.cameraMode === 0
       root.visible = show
       if (!driver.active) return
@@ -313,36 +479,49 @@ export function createCabRig(scene: T.Scene): CabRig {
       root.rotation.set(0, baseYaw, 0)
       if (!show) return
 
-      applyStyle(driver.model)
-      // Throttle/brake lever forward (+X) / back (-T).
-      leverPivot.rotation.x = -driver.leverAnim * 0.24
-      // Depress emergency brake button in T3.
-      stopBtn.position.y = driver.notch === -3 ? 0.011 : 0.022
-      // Wiper parks flat along bottom-right glass edge (1.45 rad) and sweeps across when on.
-      const sweep = driver.wiperOn ? 0.5 - 0.5 * Math.cos(driver.wiperPhase) : 0
-      wiperPivot.rotation.z = -1.42 + sweep * 2.55
-      // Headlight beam & tunnel intensity boost.
+      const retro = driver.model === '81-717'
+      modG.visible = !retro
+      retG.visible = retro
+
+      // Headlight beam & tunnel lift.
       const inTunnel = Math.abs(driver.front) > 51
       beamFloor.visible = driver.headlightOn
       coneMid.visible = driver.headlightOn && inTunnel
-      beamMat.opacity = inTunnel ? (driver.model === '81-717' ? 0.72 : 0.92) : 0.24
-      // Instrument LEDs.
-      doorLedMat.color.setHex(driver.doorsOpen ? 0xffb347 : 0x5cff9a)
-      const kmh = Math.round(driver.speed * 3.6)
-      const speedWarn = driver.alsTripped || kmh > driver.alsLimitKmh + 2
-      alsLedMat.color.setHex(speedWarn ? (Math.floor(t * 6) % 2 === 0 ? 0xff3b30 : 0x550000) : 0x36c767)
-      lampIndMat.color.setHex(driver.headlightOn ? 0xfff0b5 : 0x26292c)
+      beamMat.opacity = inTunnel ? (retro ? 0.72 : 0.92) : 0.24
 
+      // Wiper parks flat along bottom edge when off.
+      const sweep = driver.wiperOn ? 0.5 - 0.5 * Math.cos(driver.wiperPhase) : 0
+      const wRot = -1.42 + sweep * 2.55
+      modWiper.rotation.z = wRot
+      retWiper.rotation.z = wRot
+
+      const kmh = Math.round(driver.speed * 3.6)
       const st = currentStation()
       const route = st.routes[driver.track]
       const nextName = driver.front < 37.5 ? st.fullName : route.nextName
-      const key = `${driver.model}|${kmh}|${driver.alsLimitKmh}|${driver.notch}|${driver.doorsOpen}|${driver.alsTripped}|${nextName}|${driver.score}`
-      if (key !== screen.lastKey) {
-        screen.lastKey = key
-        if (driver.model === '81-717') {
-          drawRetroScreen(screen, kmh, driver.alsLimitKmh, notchLabel(driver.notch), driver.doorsOpen, driver.alsTripped)
-        } else {
-          drawModernScreen(screen, kmh, driver.alsLimitKmh, notchLabel(driver.notch), driver.doorsOpen, driver.alsTripped, nextName, driver.score, driverGrade())
+
+      if (retro) {
+        retLever.rotation.x = -driver.leverAnim * 0.24
+        retBrake.rotation.y = driver.notch < 0 ? driver.notch * 0.35 : 0
+        const k = `${kmh}|${driver.alsLimitKmh}|${driver.alsTripped}`
+        if (k !== rAls.lastKey) {
+          rAls.lastKey = k
+          draw81717AlsRack(rAls, kmh, driver.alsLimitKmh, driver.alsTripped)
+          drawManometers(rMano, kmh, true)
+        }
+      } else {
+        modLever.rotation.x = -driver.leverAnim * 0.28
+        const kc = `${kmh}|${driver.alsLimitKmh}|${driver.notch}|${driver.alsTripped}|${nextName}|${driver.score}`
+        if (kc !== mCenter.lastKey) {
+          mCenter.lastKey = kc
+          draw81765Center(mCenter, kmh, driver.alsLimitKmh, notchLabel(driver.notch), driver.alsTripped, nextName, driver.score, driverGrade())
+        }
+        const kd = `${driver.doorsOpen}|${kmh > 0 ? 1 : 0}`
+        if (kd !== mDiag.lastKey) {
+          mDiag.lastKey = kd
+          draw81765Diag(mDiag, driver.doorsOpen, kmh)
+          draw81765Cctv(mCctv, driver.doorsOpen)
+          drawManometers(mMano, kmh)
         }
       }
     },

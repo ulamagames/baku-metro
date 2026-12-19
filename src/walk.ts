@@ -248,8 +248,8 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
   }
   function move(dx:number,dy:number) {
     if(driver.active){
-      driver.lookYaw=clamp(driver.lookYaw-clamp(dx,-350,350)*.00192,-.65,.65)
-      driver.lookPitch=clamp(driver.lookPitch-clamp(dy,-350,350)*.00192,-.25,.35)
+      driver.lookYaw=clamp(driver.lookYaw-clamp(dx,-350,350)*.00192,-.38,.38)
+      driver.lookPitch=clamp(driver.lookPitch-clamp(dy,-350,350)*.00192,-.14,.26)
       return
     }
     if(transit.seconds>=0 && (dx||dy))manual=true
@@ -490,17 +490,18 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
         audio.position(camX,camZ,baseYaw+Math.PI)
         return driver.speed
       }
-      const cabZ=dir*(driver.front+.65)
+      // Driver's eye: 1.75 m up, 0.3 m behind the cab origin.
+      const cabZ=dir*(driver.front+.65-.30)
       const sway=Math.min(1,driver.speed/14)
       // Smooth left/right cab lean + glance maneuver (A/← left, D/→ right).
       const leanTarget=clamp((down('KeyA')||down('ArrowLeft'))-(down('KeyD')||down('ArrowRight')),-1,1)
       driver.lean=damp(driver.lean,leanTarget,7.5,dt)
-      const camX=trackX+dir*driver.lean*.38+Math.sin(t*7.2)*.008*sway
-      const camY=1.68+Math.sin(t*14.5)*.006*sway
-      const yawNow=driver.lookYaw+driver.lean*.32
+      const camX=trackX+dir*driver.lean*.14+Math.sin(t*7.2)*.008*sway
+      const camY=1.75+Math.sin(t*14.5)*.006*sway
+      const yawNow=clamp(driver.lookYaw+driver.lean*.22,-.46,.46)
       camera.position.set(camX,camY,cabZ)
       camera.rotation.order='YXZ'
-      camera.rotation.set(driver.lookPitch,baseYaw+yawNow,-driver.lean*.028)
+      camera.rotation.set(driver.lookPitch,baseYaw+yawNow,-driver.lean*.02)
       audio.position(camX,cabZ,baseYaw+yawNow)
       return driver.speed
     }

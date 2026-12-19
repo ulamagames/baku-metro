@@ -31,7 +31,7 @@ export const driver = {
   doorsOpen: false,
   doorAnim: 0,             // 0..1
   lookYaw: 0,              // gentle glance offset inside cab
-  lookPitch: -0.02,
+  lookPitch: -0.17,
   lean: 0,                 // -1 (right) .. +1 (left) smooth cab lean/glance maneuver
   announcedFor: '' as string,
   arrivedFor: '' as string,
@@ -150,7 +150,7 @@ export function enterDriverMode(track: 0 | 1 = 0) {
   driver.doorsOpen = true
   driver.doorAnim = 1
   driver.lookYaw = 0
-  driver.lookPitch = -0.02
+  driver.lookPitch = -0.17
   driver.lean = 0
   driver.leverAnim = 0
   driver.cameraMode = 0
