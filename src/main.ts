@@ -116,7 +116,7 @@ async function boot() {
   const badgeName=document.getElementById('stationBadgeName')!
   const passport=createPassport()
   const driverBtn=document.getElementById('driverBtn')!
-  driverBtn.onclick=e=>{e.stopPropagation();toggleDriverMode()}
+  driverBtn.onclick=e=>{e.stopPropagation();window.dispatchEvent(new Event('metro-audio-unlock'));toggleDriverMode()}
   const shiftToast=document.getElementById('cabSummary')
   const fsBtn=document.getElementById('fsBtn')
   const btnFull=document.getElementById('btnFull')
@@ -166,8 +166,19 @@ async function boot() {
   syncFs()
   const bindCab=(id:string,fn:()=>void)=>{
     const el=document.getElementById(id)
-    if(el)el.onclick=e=>{e.stopPropagation();fn()}
+    if(el)el.onclick=e=>{e.stopPropagation();window.dispatchEvent(new Event('metro-audio-unlock'));fn()}
   }
+  const bindHold=(id:string,val:number)=>{
+    const el=document.getElementById(id)
+    if(!el)return
+    const stop=()=>{if(driver.touchLean===val)driver.touchLean=0}
+    el.addEventListener('pointerdown',e=>{e.stopPropagation();window.dispatchEvent(new Event('metro-audio-unlock'));driver.touchLean=val})
+    el.addEventListener('pointerup',stop)
+    el.addEventListener('pointercancel',stop)
+    el.addEventListener('pointerleave',stop)
+  }
+  bindHold('cabLeanL',1)
+  bindHold('cabLeanR',-1)
   bindCab('cabPlus',()=>setNotch(driver.notch+1))
   bindCab('cabMinus',()=>setNotch(driver.notch-1))
   bindCab('cabDoorsBtn',toggleDriverDoors)
@@ -225,10 +236,24 @@ async function boot() {
       window.dispatchEvent(new CustomEvent('metro-switch',{detail:{id,reset:true,lockPicker:true}}))
     }
   }
+  const MAX_CACHED_STATIONS=4
+  const evictOldStations=()=>{
+    for(const [k,entry] of stationCache){
+      if(stationCache.size<=MAX_CACHED_STATIONS)break
+      if(k===stationState.current)continue
+      stationCache.delete(k)
+      entry.model.traverse(o=>{if(o instanceof T.Mesh)o.geometry?.dispose()})
+    }
+  }
   const preloadPromises=new Map<StationId,Promise<{model:T.Group,obstacles:typeof obstacles}>>()
   const ensureStationCached=(id:StationId)=>{
     const hit=stationCache.get(id)
-    if(hit)return Promise.resolve(hit)
+    if(hit){
+      // Refresh LRU order.
+      stationCache.delete(id)
+      stationCache.set(id,hit)
+      return Promise.resolve(hit)
+    }
     const inflight=preloadPromises.get(id)
     if(inflight)return inflight
     const job=(async()=>{
@@ -244,6 +269,7 @@ async function boot() {
         await uploadCanvases(renderer,nextModel)
         const entry={model:nextModel,obstacles:snapshotStationObstacles()}
         stationCache.set(id,entry)
+        evictOldStations()
         return entry
       }finally{
         // Always restore the active station's obstacle list while preloading.
@@ -398,7 +424,7 @@ async function boot() {
   frame(prev)
   ui.progress(100)
   ui.ready()
-  if(!enableCrowd && params.get('nonpc')!=='1')heroNpc=spawnHeroNpc(scene,probes)
+  if(params.get('npc')==='1' && !enableCrowd)heroNpc=spawnHeroNpc(scene,probes)
 }
 boot().catch(error=>{
   void releaseCompression()

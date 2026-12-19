@@ -31,7 +31,7 @@ const VOICE=new Set([
 ])
 const musicLevel=.55
 import { transit } from './transit'
-import { isShallowStation } from './stations'
+import { currentStation, isShallowStation, type StationId } from './stations'
 
 // Spatially quiet layers of traffic, overhead air and fluorescent ballast.
 // Sound only starts on user interaction.
@@ -105,6 +105,15 @@ export class Soundscape {
       const {name,x,z,offset,inCar}=(e as CustomEvent).detail
       this.play(name,x,z,offset,inCar)
     })
+    window.addEventListener('metro-switch',e=>{
+      const d=(e as CustomEvent<StationId|{id:StationId}>).detail
+      const id=typeof d==='string'?d:d?.id
+      if(id)this.prefetchStation(id)
+    })
+    window.addEventListener('metro-preload',e=>{
+      const id=(e as CustomEvent<StationId>).detail
+      if(id)this.prefetchStation(id)
+    })
     // Escalator machinery: a low motor drone, the hiss of the handrails and
     // the steady clack of steps over the comb plates.
     this.escalator=ctx.createGain()
@@ -136,38 +145,40 @@ export class Soundscape {
       tone.start()
     }
   }
-  // Recorded platform sounds and announcements, played from where they happen.
+  // Recorded platform sounds and announcements, lazy-loaded per station so boot
+  // avoids downloading and decoding all 40+ MP3 clips upfront.
   private clips=new Map<string,AudioBuffer>()
+  private loadingClips=new Map<string,Promise<AudioBuffer|null>>()
   private listener={x:0,z:0,yaw:0}
-  private async loadClips(ctx:AudioContext){
-    for(const name of [
-      'depart-28may','depart','depart-motor','arrive',
-      'arrive-nizami','next-nizami',
-      'next-28may','arrive-28may',
-      'next-elmler','arrive-elmler',
-      'next-ganclik','arrive-ganclik',
-      'next-narimanov','arrive-narimanov',
-      'next-ulduz','arrive-ulduz',
-      'next-inshaatchilar','arrive-inshaatchilar',
-      'next-koroglu','arrive-koroglu',
-      'next-qaraqarayev','arrive-qaraqarayev',
-      'next-neftchilar','arrive-neftchilar',
-      'next-xalqlar','arrive-xalqlar',
-      'next-ahmadli','arrive-ahmadli',
-      'next-haziaslanov','arrive-haziaslanov',
-      'next-20yanvar','arrive-20yanvar',
-      'next-memarecemi','arrive-memarecemi',
-      'next-nasimi','arrive-nasimi',
-      'next-azadliq','arrive-azadliq',
-      'next-darnagul','arrive-darnagul',
-      'next-sahil','arrive-sahil',
-      'next-icherisheher','arrive-icherisheher',
-    ]){
-      try{
-        const r=await fetch(import.meta.env.BASE_URL+'audio/'+name+'.mp3')
-        this.clips.set(name,await ctx.decodeAudioData(await r.arrayBuffer()))
-      }catch(e){console.warn('Cannot load sound',name,e)}
-    }
+  private fetchClip(name:string):Promise<AudioBuffer|null>{
+    const cached=this.clips.get(name)
+    if(cached)return Promise.resolve(cached)
+    const inflight=this.loadingClips.get(name)
+    if(inflight)return inflight
+    const ctx=this.ctx
+    if(!ctx)return Promise.resolve(null)
+    const p=fetch(import.meta.env.BASE_URL+'audio/'+name+'.mp3')
+      .then(r=>{if(!r.ok)throw Error(String(r.status));return r.arrayBuffer()})
+      .then(buf=>ctx.decodeAudioData(buf))
+      .then(dec=>{this.clips.set(name,dec);return dec})
+      .catch(e=>{console.warn('Cannot load sound',name,e);return null})
+      .finally(()=>this.loadingClips.delete(name))
+    this.loadingClips.set(name,p)
+    return p
+  }
+  private prefetchStation(id:StationId){
+    if(!this.ctx)return
+    void this.fetchClip('arrive-'+id)
+    void this.fetchClip('next-'+id)
+  }
+  private async loadClips(_ctx:AudioContext){
+    const core=['depart-motor','depart','arrive','depart-28may']
+    const st=currentStation()
+    const ids=new Set<StationId>([st.id,st.routes[0].nextStation,st.routes[1].nextStation])
+    await Promise.all([
+      ...core.map(n=>this.fetchClip(n)),
+      ...[...ids].flatMap(id=>[this.fetchClip('arrive-'+id),this.fetchClip('next-'+id)]),
+    ])
   }
   private escalator?:GainNode
   private gust?:GainNode
@@ -302,8 +313,13 @@ export class Soundscape {
       this.playChime(name==='chime-arrive')
       return
     }
-    const ctx=this.ctx, buffer=this.clips.get(name)
-    if(!ctx||!buffer||this.muted)return
+    const ctx=this.ctx
+    if(!ctx||this.muted)return
+    const buffer=this.clips.get(name)
+    if(!buffer){
+      void this.fetchClip(name).then(b=>{if(b && !this.muted)this.play(name,x,z,offset,inCar)})
+      return
+    }
     const {x:lx,z:lz,yaw}=this.listener
     const dx=x-lx,dz=z-lz,d=Math.hypot(dx,dz)
     const source=ctx.createBufferSource()

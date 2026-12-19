@@ -67,9 +67,10 @@ export const breeze=uniform(0).setGroup(renderGroup)
 // Generate the procedural fields while the compressed surfaces are in flight.
 export async function ageMaps(surfaces:Promise<void>){
   const [erosion,bank,waves]=await Promise.all([decayMap(),bankTexture(),waveTexture(),surfaces])
+  const fallback=surface('concrete_floor')
   return {
     erosion,bank,waves,breeze,
-    oxide:surface('rusty_metal_04'),moss:surface('concrete_moss'),litter:surface('forest_floor')
+    oxide:fallback,moss:fallback,litter:fallback
   }
 }
 

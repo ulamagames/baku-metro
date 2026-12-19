@@ -34,6 +34,7 @@ export const driver = {
   lookYaw: 0,              // gentle glance offset inside cab
   lookPitch: CAB_VIEW.pitch as number,
   lean: 0,                 // -1 (right) .. +1 (left) smooth cab lean/glance maneuver
+  touchLean: 0,            // held by mobile ◄ / ► cab buttons
   announcedFor: '' as string,
   arrivedFor: '' as string,
   preloadedFor: '' as string,
@@ -153,6 +154,7 @@ export function enterDriverMode(track: 0 | 1 = 0) {
   driver.lookYaw = 0
   driver.lookPitch = CAB_VIEW.pitch
   driver.lean = 0
+  driver.touchLean = 0
   driver.leverAnim = 0
   driver.cameraMode = 0
   driver.announcedFor = ''

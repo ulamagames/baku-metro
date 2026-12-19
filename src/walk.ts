@@ -327,6 +327,7 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
   })
   window.addEventListener('blur',()=>{clear();audio.pause()})
   window.addEventListener('focus',()=>{if(transit.running)audio.start()})
+  window.addEventListener('metro-audio-unlock',()=>audio.start())
   canvas.addEventListener('pointerdown',event=>{
     if(!document.body.classList.contains('ready'))return
     if(chase.streaming || event.pointerType==='touch'){
@@ -420,6 +421,13 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
     btnMute.setAttribute('aria-pressed',String(muted))
   })
   btnRestart?.addEventListener('click',restart)
+  sitHint?.addEventListener('pointerdown',e=>e.stopPropagation())
+  sitHint?.addEventListener('click',e=>{
+    e.stopPropagation()
+    if(!document.body.classList.contains('ready') || driver.active)return
+    audio.start()
+    toggleSit()
+  })
   window.addEventListener('keydown',e=>{
     if(e.metaKey||e.ctrlKey||e.altKey||e.repeat||!document.body.classList.contains('ready'))return
     if(e.target instanceof HTMLSelectElement && e.code.startsWith('Arrow'))return
@@ -499,7 +507,7 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
       const cabZ=dir*(driver.front+.65-.30+.89*turn)
       const sway=Math.min(1,driver.speed/14)
       // Smooth left/right cab lean + glance maneuver (A/← left, D/→ right).
-      const leanTarget=clamp((down('KeyA')||down('ArrowLeft'))-(down('KeyD')||down('ArrowRight')),-1,1)
+      const leanTarget=clamp((down('KeyA')||down('ArrowLeft'))-(down('KeyD')||down('ArrowRight'))+driver.touchLean,-1,1)
       driver.lean=damp(driver.lean,leanTarget,7.5,dt)
       // The driver sits right of the centre line (cab x +0.35).
       const camX=trackX-dir*(.35-.56*turn)+dir*driver.lean*.14+Math.sin(t*7.2)*.008*sway

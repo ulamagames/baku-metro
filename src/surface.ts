@@ -3,9 +3,11 @@ import { random } from './parts'
 
 const sources = new Map<string,T.Texture>()
 export async function loadSurfaces(load:(name:string)=>Promise<T.Texture>) {
-  const pbr=['asphalt_02','concrete_floor','concrete_floor_worn_001','corrugated_iron','ballast',
+  // Only load textures used by the active underground Baku Metro stations (skips
+  // ~19 MB of unused outdoor/2126 surfaces like corrugated_iron, moss, litter, oxide).
+  const pbr=['concrete_floor','concrete_floor_worn_001','ballast',
     'marble_01','terrazzo_tiles','granite_tile_03','white_plaster_02']
-  const names=[...pbr,...pbr.map(key=>key+'-normal'),'concrete_moss','forest_floor','rusty_metal_04']
+  const names=[...pbr,...pbr.map(key=>key+'-normal'),'asphalt_02']
   await Promise.all(names.map(async name=>sources.set(name,await load(name))))
 }
 
