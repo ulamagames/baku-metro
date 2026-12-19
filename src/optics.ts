@@ -149,7 +149,8 @@ export function optics(renderer:WebGPURenderer, camera:T.PerspectiveCamera, curr
       const occ=float(0).toVar()
       const rScaled=min(128,float(.38).div(pz.mul(px.y))).mul(1/324).toVar()
       const turn=mat2(-.73737,.67549,-.67549,-.73737)
-      Loop(18,({i})=>{
+      const aoTaps=lite?6:18
+      Loop(aoTaps,({i})=>{
         const t=float(i).add(.5)
         const off=round(dir.mul(float(1.5).add(rScaled.mul(t).mul(t))))
         const v=tapDelta(off)
@@ -158,7 +159,7 @@ export function optics(renderer:WebGPURenderer, camera:T.PerspectiveCamera, curr
         occ.addAssign(horizon.mul(max(0,float(1).sub(dist2.mul(3)))))
         dir.assign(turn.mul(dir))
       })
-      const ao=clamp(float(1).sub(occ.mul(.128)),.34,1)
+      const ao=clamp(float(1).sub(occ.mul(lite?.38:.128)),.34,1)
       const world=cameraWorld.mul(vec4(p,1)).xyz
       out.assign(avatar?mix(ao,1,avatar.softenOcclusion(world,.85,.78)):ao)
     })
@@ -283,7 +284,8 @@ export function optics(renderer:WebGPURenderer, camera:T.PerspectiveCamera, curr
     If(ground.or(upstairs).and(p.z.negate().lessThan(60)),()=>{
       const v=normalize(world.sub(eye)).toVar()
       const n=noise(fragCoord()).sub(.5)
-      const r=normalize(vec3(v.x.add(n.mul(.035)),v.y.negate(),v.z.sub(n.mul(.035))))
+      const jitter=float(lite?.004:.035)
+      const r=normalize(vec3(v.x.add(n.mul(jitter)),v.y.negate(),v.z.sub(n.mul(jitter))))
       const camRotInv:any=transpose(mat3(cameraWorld))
       const invProjHalf=vec2(.5).div(projScale)
       const hit=(traceWater({depth:textureLoad(linearZ.texture),origin:p,dir:vec3(camRotInv.mul(r)),scale:invProjHalf}) as any).toVar()
@@ -522,7 +524,24 @@ export function optics(renderer:WebGPURenderer, camera:T.PerspectiveCamera, curr
     })
     const uvRT=rtUV(u)
     const pixel=(lite
-      ? sceneHDR.sample(uvRT).level(lod0).rgb
+      ? (() => {
+        // Fast 5-tap luma-guided tangent FXAA for crisp edges without TAA overhead.
+        const cM=sceneHDR.sample(uvRT).level(lod0).rgb
+        const cN=sceneHDR.sample(rtUV(u.add(vec2(0,px.y)))).level(lod0).rgb
+        const cS=sceneHDR.sample(rtUV(u.sub(vec2(0,px.y)))).level(lod0).rgb
+        const cE=sceneHDR.sample(rtUV(u.add(vec2(px.x,0)))).level(lod0).rgb
+        const cW=sceneHDR.sample(rtUV(u.sub(vec2(px.x,0)))).level(lod0).rgb
+        const lW=vec3(.299,.587,.114)
+        const tl=(c:any)=>{const y=max(0,dot(c,lW));return y.div(float(1).add(y))}
+        const lM=tl(cM), lN=tl(cN), lS=tl(cS), lE=tl(cE), lWv=tl(cW)
+        const lMax=max(lM,max(max(lN,lS),max(lE,lWv)))
+        const lMin=min(lM,min(min(lN,lS),min(lE,lWv)))
+        const edgeMask=smoothstep(float(.028),float(.11),lMax.sub(lMin))
+        const horiz=abs(lN.add(lS).sub(lM.mul(2)))
+        const vert=abs(lE.add(lWv).sub(lM.mul(2)))
+        const along=select(horiz.greaterThan(vert),cE.add(cW),cN.add(cS)).mul(.5)
+        return mix(cM,along,edgeMask.mul(.48))
+      })()
       : (() => {
         const centerSample=sceneHDR.sample(uvRT).level(lod0)
         return vec3(
@@ -532,14 +551,16 @@ export function optics(renderer:WebGPURenderer, camera:T.PerspectiveCamera, curr
         )
       })()
     ).toVar()
-    const p=(lite?vec3(0,0,-10):point(u)).toVar()
+    const p=point(u).toVar()
     if(!lite){
       If(hasMotionU.greaterThan(.5),()=>{pixel.assign(expose(u,p,pixel))})
-      If(abandoned.lessThan(.5),()=>{pixel.assign(contact(pixel,u,p))})
     }
+    If(abandoned.lessThan(.5),()=>{pixel.assign(contact(pixel,u,p))})
     const flare=lite
-      ? blurTex[0].sample(uvRT).level(lod0).rgb.mul(.38)
-        .add(blurTex[1].sample(uvRT).level(lod0).rgb.mul(.32))
+      ? blurTex[0].sample(uvRT).level(lod0).rgb.mul(.27)
+        .add(blurTex[1].sample(uvRT).level(lod0).rgb.mul(.25))
+        .add(blurTex[2].sample(uvRT).level(lod0).rgb.mul(.26))
+        .add(blurTex[3].sample(uvRT).level(lod0).rgb.mul(.34))
       : blurTex[0].sample(uvRT).level(lod0).rgb.mul(.25)
         .add(blurTex[1].sample(uvRT).level(lod0).rgb.mul(.23))
         .add(blurTex[2].sample(uvRT).level(lod0).rgb.mul(.22))
@@ -643,22 +664,6 @@ export function optics(renderer:WebGPURenderer, camera:T.PerspectiveCamera, curr
   }
 
   function finish(after:boolean,output:T.RenderTarget|null,resetTAA=false){
-    if(lite && !after){
-      const radiance=frame
-      sceneHDR.value=radiance.texture
-      let src=radiance
-      for(let i=0;i<2;i++){
-        const rt=blur[i]
-        downTexel.value.set(1/src.width,1/src.height)
-        downFrame.value=src.texture
-        renderer.setRenderTarget(rt)
-        ;(i===0?blurFirst:blurNext).render(renderer)
-        src=rt
-      }
-      renderer.setRenderTarget(output)
-      film.render(renderer)
-      return
-    }
     renderer.setRenderTarget(linearZ)
     resolveZ.render(renderer)
     renderer.setRenderTarget(aoRT)
@@ -666,11 +671,13 @@ export function optics(renderer:WebGPURenderer, camera:T.PerspectiveCamera, curr
     renderer.setRenderTarget(flooded)
     if(after)water.render(renderer)
     else polish.render(renderer)
-    renderer.setRenderTarget(rays)
-    volume.render(renderer)
+    if(!lite){
+      renderer.setRenderTarget(rays)
+      volume.render(renderer)
+    }
     const rawRadiance=flooded
     let radiance=rawRadiance
-    if(output===null){
+    if(output===null && !lite){
       const histSrc=taaHistory[taaIndex]
       const histDst=taaHistory[1-taaIndex]
       taaCurTex.value=rawRadiance.texture
@@ -683,7 +690,9 @@ export function optics(renderer:WebGPURenderer, camera:T.PerspectiveCamera, curr
     }
     sceneHDR.value=radiance.texture
     let src=radiance
-    for(const rt of blur) {
+    const levels=lite?4:blur.length
+    for(let i=0;i<levels;i++) {
+      const rt=blur[i]
       downTexel.value.set(1/src.width,1/src.height)
       downFrame.value=src.texture
       renderer.setRenderTarget(rt)
@@ -701,16 +710,17 @@ export function optics(renderer:WebGPURenderer, camera:T.PerspectiveCamera, curr
       px.value.set(1/width,1/height)
       res.value.set(width,height)
       maxCoord.value.set(width-1,height-1)
-      if(lite){
-        for(const rt of [frame,present])rt.setSize(width,height)
-        fade?.background.setSize(width,height)
-        for(let i=0;i<2;i++)blur[i].setSize(Math.max(1,width>>(i+1)),Math.max(1,height>>(i+1)))
-        return
-      }
-      const aoW=Math.ceil(width/2), aoH=Math.ceil(height/2)
+      const aoDiv=lite?4:2
+      const aoW=Math.ceil(width/aoDiv), aoH=Math.ceil(height/aoDiv)
       aoRes.value.set(aoW,aoH)
       aoMaxCoord.value.set(aoW-1,aoH-1)
       aoRT.setSize(aoW,aoH)
+      if(lite){
+        for(const rt of [frame,linearZ,present,flooded])rt.setSize(width,height)
+        fade?.background.setSize(width,height)
+        for(let i=0;i<4;i++)blur[i].setSize(Math.max(1,width>>(i+1)),Math.max(1,height>>(i+1)))
+        return
+      }
       for(const rt of [frame,linearZ,present,ruins,flooded,...taaHistory])rt.setSize(width,height)
       fade?.background.setSize(width,height)
       taaLastEra=-1

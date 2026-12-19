@@ -63,7 +63,7 @@ export async function readTexture(name:string):Promise<T.Texture>{
       map.wrapT=T.RepeatWrapping
       map.minFilter=decoded.mipLevelCount>1?T.LinearMipmapLinearFilter:T.LinearFilter
       map.magFilter=T.LinearFilter
-      map.anisotropy=isMobile?4:8
+      map.anisotropy=8
     }
     const origDispose=map.dispose.bind(map)
     map.dispose=()=>{decoded.gpuTexture.destroy();origDispose()}
