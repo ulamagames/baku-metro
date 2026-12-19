@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { hall, passageCentres, pylonCentres, vestibule } from './baku'
+import { stationState } from './stations'
 
 // Short English notes for visitors, shown as a card when you walk up to
 // something worth explaining. Titles keep their Azerbaijani names.
@@ -99,12 +100,52 @@ function spots(captions:string[]):Spot[] {
   return list
 }
 
+const STATION_28MAY:Note = {
+  title:'28 May',
+  english:'Baku Metro · Red & Green lines · opened 6 November 1967',
+  text:'One of Baku\'s first stations and its busiest interchange, designed by Y. Khachiev and Sh. Kuliev. '+
+    'Its pylons are clad in cool grey-blue Ural "Ufaley" marble, paired with a red-and-black granite floor '+
+    'in Azerbaijani carpet patterns and stamped aluminium eight-pointed star grilles.',
+}
+
+function spots28May():Spot[] {
+  const list:Spot[]=[]
+  for (const s of [-1,1]) list.push({x:s*(hall.half-1.2),z:pylonCentres[4],y:0,radius:2.6,
+    title:'Ufaley mərməri və ulduz şəbəkə',english:'Ufaley marble & eight-pointed star grilles',
+    text:'The massive pylons are clad in Ural Ufaley marble, punctuated by stamped aluminium ventilation grilles '+
+      'featuring the traditional Azerbaijani eight-pointed star (səkkizguşəli ulduz).'})
+  list.push({x:0,z:-hall.hallEnd+3,y:0,radius:4.5,title:'28 May · 1918–1920',
+    english:'Azerbaijan Democratic Republic',
+    text:'Originally opened in 1967 as "28 April", the station was renamed "28 May" in 1992 to honour the '+
+      'proclamation of the Azerbaijan Democratic Republic on 28 May 1918. The crescent and eight-pointed star '+
+      'close the central hall.'})
+  list.push({x:0,z:passageCentres[4],y:0,radius:2.5,title:'Xalça naxışlı döşəmə',
+    english:'Carpet-ornament granite floor',
+    text:'Red and black granite inlays down the central hall echo traditional Azerbaijani carpet medallions (göl).'})
+  for (const s of [-1,1]) list.push({x:s*(hall.edge-.6),z:s*22,y:0,radius:3,title:'28 MAY',
+    english:'The track wall',
+    text:'From 28 May you can transfer to Cəfər Cabbarlı station for the Green line branch to Xətai, or ride '+
+      'the main line toward Nizami, Dərnəgül, İçərişəhər and Həzi Aslanov.'})
+  for (const s of [-1,1]) list.push({x:s*(hall.edge-.8),z:s*(hall.platformEnd-4),y:0,radius:3.2,
+    title:'İnterval saatı',english:'The platform clock',
+    text:'Above each tunnel: the direction of travel (Həzi Aslanov or Dərnəgül), the time in Baku, and the '+
+      'interval since the last train.'})
+  list.push({x:0,z:hall.hallEnd+1.5,y:0,radius:3,title:'Çıxış və keçid',
+    english:'Baku Railway Station & Cəfər Cabbarlı transfer',
+    text:'The escalators lead up to the main concourse beside Baku Central Railway Station and the underground '+
+      'transfer passage to Cəfər Cabbarlı.'})
+  return list
+}
+
 export function visitorNotes(captions:string[]) {
   const card=document.getElementById('note')!
   const title=card.querySelector('h2')!
   const english=card.querySelector('h3')!
   const text=card.querySelector('p')!
-  const list=spots(captions)
+  const nizamiList=spots(captions)
+  const mayList=spots28May()
+  let lastStation=stationState.current
+  let list=lastStation==='28may'?mayList:nizamiList
   let current:Note|null=null
   let welcome=0
   const dir=new T.Vector3()
@@ -118,9 +159,15 @@ export function visitorNotes(captions:string[]) {
     text.textContent=note.text
   }
   return (dt:number,x:number,z:number,y:number,camera:T.Camera)=>{
+    if(stationState.current!==lastStation){
+      lastStation=stationState.current
+      list=lastStation==='28may'?mayList:nizamiList
+      welcome=0
+      current=null
+    }
     // The station card greets you for the first seconds of the walk.
     welcome+=dt
-    if(welcome<9){show(STATION);return}
+    if(welcome<9){show(lastStation==='28may'?STATION_28MAY:STATION);return}
     camera.getWorldDirection(dir)
     let best:Spot|null=null,score=Infinity
     for(const s of list){

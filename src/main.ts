@@ -1,7 +1,9 @@
 import * as T from 'three'
 import { PMREMGenerator, WebGPURenderer } from 'three/webgpu'
-import { buildModel } from './model'
+import { buildStationModel } from './model'
 import { batchScene, setMaxAtlasSize } from './batch'
+import { stationState, type StationId } from './stations'
+import { ride } from './train'
 import { isMobile } from './device'
 import { sectionStation } from './visibility'
 import { ageMaps, breeze } from './patina'
@@ -76,10 +78,10 @@ async function boot() {
   ])
   ui.progress(39)
   await yieldPage()
-  const raw=await buildModel()
+  const raw=await buildStationModel(stationState.current)
   ui.progress(45)
   await yieldPage()
-  const model=await batchScene(raw)
+  let model=await batchScene(raw)
   ui.progress(48)
   await yieldPage()
   ui.progress(55)
@@ -94,6 +96,30 @@ async function boot() {
   await yieldPage()
   lightMaterials(model,probes)
   scene.add(model)
+  const stationCache=new Map<StationId,T.Group>([[stationState.current,model]])
+  window.addEventListener('metro-switch',e=>{
+    const nextId=(e as CustomEvent<StationId>).detail
+    if(!nextId || nextId===stationState.current || ride.switching)return
+    ride.switching=true
+    void (async()=>{
+      try{
+        let nextModel=stationCache.get(nextId)
+        if(!nextModel){
+          const nextRaw=await buildStationModel(nextId)
+          nextModel=await batchScene(nextRaw)
+          await compressCanvases([nextModel])
+          lightMaterials(nextModel,probes)
+          stationCache.set(nextId,nextModel)
+        }
+        scene.remove(model)
+        scene.add(nextModel)
+        model=nextModel
+        stationState.current=nextId
+      }finally{
+        ride.switching=false
+      }
+    })()
+  })
   ui.progress(58)
   await yieldPage()
   const filter=new PMREMGenerator(renderer)
@@ -108,7 +134,6 @@ async function boot() {
   const clocks=intervalClocks(scene)
   const notes=visitorNotes(KHAMSA)
   const steps=movingSteps(scene,probes)
-  await releaseCompression()
   const particles=dust(scene,sun)
   ui.progress(88)
   await yieldPage()

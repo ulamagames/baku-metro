@@ -1,5 +1,6 @@
 import { waterSSR } from './waterline'
 import { isMobile } from './device'
+import { currentStation } from './stations'
 
 const messages={
   az:{
@@ -77,12 +78,13 @@ export function stationUI(startInFuture:boolean){
     reflections.hidden=age===0
     if(age===1)crossed=true
     mobileCross.hidden=!crossed
+    const st=currentStation()
     year.textContent=String(2026+Math.round(age*100))
-    era.textContent=age===1?text.future:age===0?text.now:text.station
+    era.textContent=st.fullName
     const dest=future?text.back:text.forward
     next.textContent=dest
     mobileCross.textContent=dest
-    const title=age>=.5?text.futureTitle:text.nowTitle
+    const title=`${st.fullName} | ${document.documentElement.lang==='az'?'Bakı metrosu':'Baku Metro'}`
     if(document.title!==title)document.title=title
   }
 

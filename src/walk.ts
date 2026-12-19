@@ -10,6 +10,7 @@ import { StepCycle, paceScale, runSpeed, walkSpeed } from './steps'
 import { escalator, heightAt, lower, upper } from './escalator'
 import { vestibule } from './baku'
 import { trains, ride } from './train'
+import { currentStation, stationState } from './stations'
 
 const {damp,clamp}=T.MathUtils
 // Start in the central hall looking down the arcade towards Nizami's portrait.
@@ -114,7 +115,7 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
   const cam=avatar?.cam
   const player=avatar?.root??new T.Object3D()
   const pos=new T.Vector2(start.x,start.z)
-  let rise=0
+  let rise=0, wasAway=false
   let heldYaw:number|undefined
   const velocity=new T.Vector2()
   const target=new T.Vector2()
@@ -416,9 +417,14 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
       if(Math.abs(pos.x)<edgeX+.15 && s.open>.85)ride.aboard=-1
       // Out of sight in the tunnel the trip runs faster, behind a fade.
       const away=s.front>300 || s.front<-300 || s.front-s.dir*100>300 || s.front-s.dir*100<-300
-      ride.hurry=away
-      document.body.classList.toggle('journey',away)
-    }else{ride.hurry=false;document.body.classList.remove('journey')}
+      if(away && !wasAway){
+        wasAway=true
+        const next=currentStation().routes[ride.aboard].nextStation
+        if(next!==stationState.current)window.dispatchEvent(new CustomEvent('metro-switch',{detail:next}))
+      }else if(!away)wasAway=false
+      ride.hurry=away && !ride.switching
+      document.body.classList.toggle('journey',away || ride.switching)
+    }else{wasAway=false;ride.hurry=false;document.body.classList.remove('journey')}
     if(velocity.lengthSq()>0 || riding || ride.aboard>=0)constrain(pos,upstairs)
     rise=elevation(pos,upstairs)
     const traveled=pos.distanceTo(last)

@@ -12,12 +12,21 @@ import { damageRoof } from './roofDecay'
 import { reclaim } from './overgrowth'
 import { yieldPage } from './startup'
 import { buildBaku } from './baku'
+import { build28May } from './station28May'
+import { clearStationObstacles } from './parts'
+import { stationState, type StationId } from './stations'
 
-export async function buildModel() {
+export async function buildStationModel(id:StationId=stationState.current) {
+  clearStationObstacles()
   const raw=new T.Group()
   await yieldPage()
-  await buildBaku(raw)
+  if(id==='28may') await build28May(raw)
+  else await buildBaku(raw)
   return raw
+}
+
+export async function buildModel() {
+  return buildStationModel(stationState.current)
 }
 
 // The original Kōenji platform, kept for reference.

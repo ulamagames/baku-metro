@@ -1,12 +1,12 @@
 import * as T from 'three'
 import { clockMounts } from './baku'
 import { service } from './train'
+import { currentStation } from './stations'
 
 // Platform-end displays as in the Baku Metro: a green direction sign next
 // to a black LED panel with the time to the second and the interval since
 // the last train on that track. They redraw live, so they stay out of the
 // batched, compressed station model.
-const DIRECTIONS:Record<number,string>={[-1]:'XƏTAİ',[1]:'DƏRNƏGÜL'}
 
 export function intervalClocks(scene:T.Scene) {
   const time=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Baku',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})
@@ -28,7 +28,7 @@ export function intervalClocks(scene:T.Scene) {
     dial.rotation.y=ry
     scene.add(dial)
   }
-  function draw(p:typeof panels[number],clock:string,interval:string){
+  function draw(p:typeof panels[number],dir:string,clock:string,interval:string){
     const c=p.ctx
     c.fillStyle='#050505'
     c.fillRect(0,0,1600,200)
@@ -38,7 +38,7 @@ export function intervalClocks(scene:T.Scene) {
     c.textAlign='center'
     c.textBaseline='middle'
     c.font='700 92px Arial, sans-serif'
-    c.fillText(DIRECTIONS[p.track],288,104,520)
+    c.fillText(dir,288,104,520)
     c.fillStyle='#0b0b0d'
     c.fillRect(592,14,1000,172)
     c.font='700 112px "DejaVu Sans Mono", "Courier New", monospace'
@@ -50,14 +50,16 @@ export function intervalClocks(scene:T.Scene) {
   }
   return ()=>{
     const clock=time.format(new Date())
+    const routes=currentStation().routes
     for(const p of panels){
+      const dir=p.track<0?routes[0].terminus:routes[1].terminus
       const last=p.track<0?service.lastDeparture:service.lastDepartureBack
       const since=Math.max(0,service.railNow-last)
       const interval=pad(since/60%100)+':'+pad(since%60)
-      const text=clock+'|'+interval
+      const text=dir+'|'+clock+'|'+interval
       if(text===p.shown)continue
       p.shown=text
-      draw(p,clock,interval)
+      draw(p,dir,clock,interval)
     }
   }
 }

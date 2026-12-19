@@ -78,10 +78,14 @@ export function label(width: number, height: number, draw: (ctx: CanvasRendering
   })
 }
 
-export const obstacles: {x: number,z: number,w: number,d: number,height:number}[] = []
+export const obstacles: {x: number,z: number,w: number,d: number,height:number,station?:boolean}[] = []
 
 export function block(x: number, z: number, width: number, depth: number,height=4) {
-  obstacles.push({x,z,w:width/2,d:depth/2,height})
+  obstacles.push({x,z,w:width/2,d:depth/2,height,station:true})
+}
+
+export function clearStationObstacles() {
+  for (let i=obstacles.length-1;i>=0;i--) if (obstacles[i].station) obstacles.splice(i,1)
 }
 
 export function random(seed: number) {

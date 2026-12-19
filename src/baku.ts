@@ -33,27 +33,27 @@ sideVault.r = Math.hypot(hall.pylon-sideVault.cx, hall.sideSpring-sideVault.cy)
 const tau = Math.PI*2
 
 // ---------------------------------------------------------------- finishes
-const plinth = paint(0x55524e,.42,.05)
+export const plinth = paint(0x55524e,.42,.05)
 const caption = paint(0xd9ccb4,.32,.02)
-const inlay = paint(0xe6dac4,.22,.02)
-const bronze = paint(0x9c7440,.38,.92)
-const darkBronze = paint(0x5b4224,.5,.85)
-const steel = paint(0x8d918f,.35,.75)
-const iron = paint(0x2b2c2b,.62,.55)
+export const inlay = paint(0xe6dac4,.22,.02)
+export const bronze = paint(0x9c7440,.38,.92)
+export const darkBronze = paint(0x5b4224,.5,.85)
+export const steel = paint(0x8d918f,.35,.75)
+export const iron = paint(0x2b2c2b,.62,.55)
 const rubber = paint(0x1d1e1e,.7,.05)
 const sleeperTone = paint(0x4a4440,.8,.02)
 const coverBoard = paint(0x9a8a66,.7,.02)
-const doorRed = paint(0x7d1f18,.45,.08)
-const soot = paint(0x161514,.95,0)
-const bulb = paint(0xfff6e6,.3,0,9)
-const cupGlow = paint(0xffdca6,.35,.5,4.5)
-const bandGlow = paint(0xffe8c8,.4,.3,3)
-const tube = paint(0xf4f6ff,.3,0,40)
+export const doorRed = paint(0x7d1f18,.45,.08)
+export const soot = paint(0x161514,.95,0)
+export const bulb = paint(0xfff6e6,.3,0,9)
+export const cupGlow = paint(0xffdca6,.35,.5,4.5)
+export const bandGlow = paint(0xffe8c8,.4,.3,3)
+export const tube = paint(0xf4f6ff,.3,0,40)
 const tunnelLamp = paint(0xffe2b0,.3,0,9)
 const signalRed = paint(0xff2a1a,.4,0,8)
 const signalGreen = paint(0x3dff7a,.4,0,5)
 
-function materials() {
+export function materials() {
   const marble = concrete('marble_01',0xfff3e6,.32,.55)
   const pylonMarble = concrete('marble_01',0xffece2,.3,.55)
   const trackMarble = concrete('marble_01',0xffe9cf,.34,.5)
@@ -73,12 +73,12 @@ function materials() {
   const vault = paint(0xf4efe6,.82,0)
   return {vault,marble,pylonMarble,trackMarble,plaster,floor,sideFloor,passageFloor,edgeStone,plinthStone,bed,tunnelLining,ribs}
 }
-type Finishes = ReturnType<typeof materials>
+export type Finishes = ReturnType<typeof materials>
 
 // ---------------------------------------------------------------- geometry helpers
 
 // A plane with UVs in metres so adjacent panels share one continuous texture.
-function panel(parent:T.Object3D, mat:T.Material, x:number, y:number, z:number,
+export function panel(parent:T.Object3D, mat:T.Material, x:number, y:number, z:number,
                w:number, h:number, ry:number, scale=1.6) {
   const g = new T.PlaneGeometry(w,h)
   const uv = g.attributes.uv
@@ -95,7 +95,7 @@ function panel(parent:T.Object3D, mat:T.Material, x:number, y:number, z:number,
   return m
 }
 
-function floorPlane(parent:T.Object3D, mat:T.Material, x0:number, x1:number, z0:number, z1:number, y=0, scale=2) {
+export function floorPlane(parent:T.Object3D, mat:T.Material, x0:number, x1:number, z0:number, z1:number, y=0, scale=2) {
   const g = new T.PlaneGeometry(x1-x0,z1-z0)
   const uv = g.attributes.uv
   for (let i=0;i<uv.count;i++) {
@@ -109,7 +109,7 @@ function floorPlane(parent:T.Object3D, mat:T.Material, x0:number, x1:number, z0:
 }
 
 // Two-centred arch outline, from the left foot up and over to the right foot.
-function archOutline(w:number, spring:number, apex:number, steps=14, foot=0) {
+export function archOutline(w:number, spring:number, apex:number, steps=14, foot=0) {
   const rise = apex-spring
   const c = (rise*rise-w*w/4)/w
   const R = w/2+c
@@ -129,7 +129,7 @@ function archOutline(w:number, spring:number, apex:number, steps=14, foot=0) {
 
 // Place a shape drawn in (along, up) wall coordinates onto a wall plane at x,
 // facing -x or +x. Walls facing +x mirror along z, so shapes must be symmetric.
-function onWall(parent:T.Object3D, geo:T.BufferGeometry, mat:T.Material, x:number, facing:number) {
+export function onWall(parent:T.Object3D, geo:T.BufferGeometry, mat:T.Material, x:number, facing:number) {
   const m = new T.Mesh(geo,mat)
   // Local +x runs along world +z, local +z points along `facing` in x.
   m.rotation.y = facing<0 ? -Math.PI/2 : Math.PI/2
@@ -138,14 +138,14 @@ function onWall(parent:T.Object3D, geo:T.BufferGeometry, mat:T.Material, x:numbe
   return m
 }
 
-function metreUVs(geo:T.BufferGeometry, scale:number, flipU=false) {
+export function metreUVs(geo:T.BufferGeometry, scale:number, flipU=false) {
   const p = geo.attributes.position, uv = geo.attributes.uv
   for (let i=0;i<uv.count;i++) uv.setXY(i,(flipU?-p.getX(i):p.getX(i))/scale,p.getY(i)/scale)
   return geo
 }
 
 // Flat wall with arch-shaped holes. Holes are [centre, width, spring, apex].
-function archedWall(z0:number, z1:number, height:number, holes:number[][], scale:number) {
+export function archedWall(z0:number, z1:number, height:number, holes:number[][], scale:number) {
   // Start the wall a little below the floor so the arch holes stay strictly
   // inside the outline and triangulate cleanly.
   const outline = new T.Shape([new T.Vector2(z0,-.06),new T.Vector2(z1,-.06),new T.Vector2(z1,height),new T.Vector2(z0,height)])
@@ -157,7 +157,7 @@ function archedWall(z0:number, z1:number, height:number, holes:number[][], scale
 }
 
 // Band of stone framing an arch, extruded slightly proud of the wall.
-function archFrame(w:number, spring:number, apex:number, band:number, depth:number, foot=0) {
+export function archFrame(w:number, spring:number, apex:number, band:number, depth:number, foot=0) {
   const outer = archOutline(w+2*band,spring,apex+band,16,foot)
   const inner = archOutline(w,spring,apex,16,foot).reverse()
   const s = new T.Shape([...outer,...inner])
@@ -166,7 +166,7 @@ function archFrame(w:number, spring:number, apex:number, band:number, depth:numb
 }
 
 // Sweep a 2D profile (x,y) along z, UVs in metres along the profile and the hall.
-function sweep(profile:T.Vector2[], z0:number, z1:number, scale:number, inward=true) {
+export function sweep(profile:T.Vector2[], z0:number, z1:number, scale:number, inward=true) {
   const positions:number[]=[], uv:number[]=[], index:number[]=[]
   let s=0
   profile.forEach((p,i)=>{
@@ -189,7 +189,7 @@ function sweep(profile:T.Vector2[], z0:number, z1:number, scale:number, inward=t
   return g
 }
 
-function centralVaultProfile(steps=48) {
+export function centralVaultProfile(steps=48) {
   const pts:T.Vector2[]=[]
   for (let i=0;i<=steps;i++) {
     const a = Math.PI*i/steps
@@ -388,7 +388,7 @@ function centralWalls(root:T.Group, f:Finishes, mosaics:T.Material[]) {
   }
 }
 
-function centralVault(root:T.Group, f:Finishes) {
+export function centralVault(root:T.Group, f:Finishes) {
   root.add(new T.Mesh(sweep(centralVaultProfile(),-hall.hallEnd,hall.hallEnd,5,false),f.vault))
 }
 
@@ -481,7 +481,7 @@ function hallEnds(root:T.Group, f:Finishes, nizami:T.Material) {
   escalators(root,f,w)
 }
 
-function escalators(root:T.Group, f:Finishes, w:number) {
+export function escalators(root:T.Group, f:Finishes, w:number) {
   const z0=hall.hallEnd, landing=escalator.bottom-z0, angle=escalator.angle, half=4.6, top=7.2
   const sin=Math.sin(angle), cos=Math.cos(angle), r=4, cy=1.9
   const inc=(escalator.top-escalator.bottom)/cos
@@ -807,7 +807,7 @@ function stationBoard() {
 
 // ---------------------------------------------------------------- pylons and passages
 
-function pylons(root:T.Group, f:Finishes, grille:T.Material) {
+export function pylons(root:T.Group, f:Finishes, grille:T.Material) {
   const depth=hall.pylon-hall.half, mid=(hall.pylon+hall.half)/2
   for (const s of [-1,1]) {
     for (const z of passageCentres) {
@@ -848,7 +848,7 @@ function pylons(root:T.Group, f:Finishes, grille:T.Material) {
 }
 
 let serviceMaterial:T.Material|null=null
-function servicePlate() {
+export function servicePlate() {
   return serviceMaterial??=label(620,220,c=>{
     c.fillStyle='#f1efe8'; c.fillRect(0,0,620,220)
     c.fillStyle='#c4122f'; c.fillRect(0,0,620,18)
@@ -858,7 +858,7 @@ function servicePlate() {
   })
 }
 let noEntryMaterial:T.Material|null=null
-function noEntry() {
+export function noEntry() {
   return noEntryMaterial??=label(720,260,c=>{
     for (let i=-4;i<20;i++){c.fillStyle=i%2?'#111':'#f2c200';c.beginPath();c.moveTo(i*40,0);c.lineTo(i*40+40,0);c.lineTo(i*40+40-260,260);c.lineTo(i*40-260,260);c.fill()}
     c.fillStyle='#fff'; c.fillRect(40,40,640,180)
@@ -904,7 +904,7 @@ function seats(root:T.Group, s:number, z:number, staff=false) {
 
 // ---------------------------------------------------------------- side halls
 
-function sideHalls(root:T.Group, f:Finishes, nameMat:T.Material, posters:T.Material[]) {
+export function sideHalls(root:T.Group, f:Finishes, nameMat:T.Material, posters:T.Material[]) {
   const L=hall.platformEnd
   for (const s of [-1,1]) {
     floorPlane(root,f.sideFloor,s>0?hall.pylon:-hall.edge+.5,s>0?hall.edge-.5:-hall.pylon,-L,L,0,2.2)
@@ -950,7 +950,7 @@ function sideHalls(root:T.Group, f:Finishes, nameMat:T.Material, posters:T.Mater
   }
 }
 
-function track(root:T.Group, f:Finishes) {
+export function track(root:T.Group, f:Finishes) {
   const L=hall.platformEnd+hall.tunnel
   for (const s of [-1,1]) {
     const x=s*hall.track
@@ -972,7 +972,7 @@ function track(root:T.Group, f:Finishes) {
 }
 
 // Running tunnels beyond each portal: a lined tube with service lamps.
-function tunnels(root:T.Group, f:Finishes) {
+export function tunnels(root:T.Group, f:Finishes) {
   // The running tunnel is a full ring meeting the station's side vault.
   const r=2.75, cy=1.05
   for (const s of [-1,1]) for (const e of [-1,1]) {
@@ -1112,7 +1112,7 @@ function networkMap(root:T.Group, wallX:number, s:number, z:number, y:number) {
   }
 }
 
-function poster(kind:number) {
+export function poster(kind:number) {
   return label(1024,536,c=>{
     const bg=['#1f4fae','#f2efe6','#0d6b57'][kind]
     c.fillStyle=bg; c.fillRect(0,0,1024,536)
@@ -1198,7 +1198,7 @@ export function intervalClock() {
 }
 
 // Red emergency call column ("Həyəcan") as seen on the platform.
-function sosColumn(root:T.Group, x:number, z:number, ry:number) {
+export function sosColumn(root:T.Group, x:number, z:number, ry:number) {
   const red=paint(0xb01e1e,.45,.15)
   const face=label(256,1024,c=>{
     c.fillStyle='#b01e1e'; c.fillRect(0,0,256,1024)
@@ -1213,7 +1213,7 @@ function sosColumn(root:T.Group, x:number, z:number, ry:number) {
   block(x,z,.5,.5,2)
 }
 
-function cctv(root:T.Group, x:number, y:number, z:number, s:number) {
+export function cctv(root:T.Group, x:number, y:number, z:number, s:number) {
   box(root,paint(0xdedede,.4,.2),x,y,z,.1,.1,.32)
   box(root,iron,x+s*.08,y+.08,z-.1,.06,.08,.06)
 }
@@ -1234,6 +1234,25 @@ async function photo(name:string, roughness=.42) {
   return new T.MeshStandardMaterial({map,roughness,metalness:.05})
 }
 
+export function platformEndGates(g:T.Group) {
+  // Staff-only gates where each platform ends at the tunnel mouth.
+  for (const s of [-1,1]) for (const e of [-1,1]) {
+    const z=e*(hall.platformEnd-.6), x0=s*hall.pylon, x1=s*(hall.edge-.05)
+    const gate=new T.Group()
+    g.add(gate)
+    for (const x of [x0,(x0+x1)/2,x1]) rod(gate,paint(0x8d918f,.35,.75),x,0,z,x,1.1,z,.03,8)
+    for (const y of [.5,1.05]) rod(gate,paint(0x8d918f,.35,.75),x0,y,z,x1,y,z,.025,8)
+    const sgn=new T.Mesh(new T.PlaneGeometry(1.3,.47),noEntry())
+    sgn.position.set((x0+x1)/2,.78,z-e*.04)
+    sgn.rotation.y=e>0?Math.PI:0
+    g.add(sgn)
+    block((x0+x1)/2,z,Math.abs(x1-x0),.2,1.2)
+  }
+  sosColumn(g,hall.pylon+.45,-hall.platformEnd+6,Math.PI/2)
+  sosColumn(g,-hall.pylon-.45,hall.platformEnd-6,-Math.PI/2)
+  for (const s of [-1,1]) for (const z of passageCentres.filter((_,i)=>i%3===1)) cctv(g,s*(hall.pylon+.12),3.2,z+1.8,s)
+}
+
 export async function buildBaku(root:T.Group) {
   const f=materials()
   const panels=await Promise.all(PANELS.map(([id])=>photo('khamsa-'+id)))
@@ -1251,20 +1270,5 @@ export async function buildBaku(root:T.Group) {
   sideHalls(g,f,nameplate(),[poster(0),poster(1),poster(2)])
   track(g,f)
   tunnels(g,f)
-  // Staff-only gates where each platform ends at the tunnel mouth.
-  for (const s of [-1,1]) for (const e of [-1,1]) {
-    const z=e*(hall.platformEnd-.6), x0=s*hall.pylon, x1=s*(hall.edge-.05)
-    const gate=new T.Group()
-    g.add(gate)
-    for (const x of [x0,(x0+x1)/2,x1]) rod(gate,paint(0x8d918f,.35,.75),x,0,z,x,1.1,z,.03,8)
-    for (const y of [.5,1.05]) rod(gate,paint(0x8d918f,.35,.75),x0,y,z,x1,y,z,.025,8)
-    const sgn=new T.Mesh(new T.PlaneGeometry(1.3,.47),noEntry())
-    sgn.position.set((x0+x1)/2,.78,z-e*.04)
-    sgn.rotation.y=e>0?Math.PI:0
-    g.add(sgn)
-    block((x0+x1)/2,z,Math.abs(x1-x0),.2,1.2)
-  }
-  sosColumn(g,hall.pylon+.45,-hall.platformEnd+6,Math.PI/2)
-  sosColumn(g,-hall.pylon-.45,hall.platformEnd-6,-Math.PI/2)
-  for (const s of [-1,1]) for (const z of passageCentres.filter((_,i)=>i%3===1)) cctv(g,s*(hall.pylon+.12),3.2,z+1.8,s)
+  platformEndGates(g)
 }
