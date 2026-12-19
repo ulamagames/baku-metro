@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { driver, notchLabel, driverGrade } from './driver'
 import { currentStation } from './stations'
 
@@ -28,8 +29,40 @@ function makeCanvas(w: number, h: number) {
   return { canvas, ctx, map, mat, lastKey: '' }
 }
 
+// Soft studio shading without scene lights: a matcap lit from above-left,
+// with a slight rim, so the cab reads as moulded plastic and metal rather
+// than flat colour.
+let studio: T.Texture | null = null
+function matcap() {
+  if (studio) return studio
+  const c = document.createElement('canvas')
+  c.width = c.height = 256
+  const g = c.getContext('2d')!
+  const r = g.createRadialGradient(100, 86, 10, 128, 128, 128)
+  r.addColorStop(0, '#ffffff'); r.addColorStop(0.45, '#d9d9d9'); r.addColorStop(0.85, '#8a8a8a'); r.addColorStop(1, '#bdbdbd')
+  g.fillStyle = '#000'; g.fillRect(0, 0, 256, 256)
+  g.fillStyle = r; g.beginPath(); g.arc(128, 128, 128, 0, Math.PI * 2); g.fill()
+  studio = new T.CanvasTexture(c)
+  studio.colorSpace = T.SRGBColorSpace
+  return studio
+}
+function solid(color: number) {
+  return new T.MeshMatcapMaterial({ color, matcap: matcap() })
+}
+
+// Boxes get softly rounded edges, like moulded panels.
+const boxes = new Map<string, T.BufferGeometry>()
+function boxGeometry(w: number, h: number, d: number) {
+  const k = [w, h, d].map(v => v.toFixed(3)).join('/')
+  if (!boxes.has(k)) {
+    const r = Math.min(0.018, Math.min(w, h, d) * 0.3)
+    boxes.set(k, r > 0.002 ? new RoundedBoxGeometry(w, h, d, 2, r) : new T.BoxGeometry(w, h, d))
+  }
+  return boxes.get(k)!
+}
+
 function addBox(p: T.Object3D, m: T.Material, x: number, y: number, z: number, w: number, h: number, d: number, rx = 0, ry = 0, rz = 0) {
-  const mesh = new T.Mesh(new T.BoxGeometry(w, h, d), m)
+  const mesh = new T.Mesh(boxGeometry(w, h, d), m)
   mesh.position.set(x, y, z)
   if (rx || ry || rz) mesh.rotation.set(rx, ry, rz)
   p.add(mesh)
@@ -37,7 +70,7 @@ function addBox(p: T.Object3D, m: T.Material, x: number, y: number, z: number, w
 }
 
 function addCyl(p: T.Object3D, m: T.Material, rt: number, rb: number, h: number, seg: number, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) {
-  const mesh = new T.Mesh(new T.CylinderGeometry(rt, rb, h, seg), m)
+  const mesh = new T.Mesh(new T.CylinderGeometry(rt, rb, h, Math.max(seg, 20)), m)
   mesh.position.set(x, y, z)
   if (rx || ry || rz) mesh.rotation.set(rx, ry, rz)
   p.add(mesh)
@@ -313,15 +346,15 @@ export function createCabRig(scene: T.Scene): CabRig {
   // ===================== 1. MODERN 81-765 "MOSKVA" CAB =====================
   const modG = new T.Group()
   root.add(modG)
-  const shellGrey = new T.MeshBasicMaterial({ color: 0x9ba1a7 })   // cool sculpted fiberglass
-  const shellTop = new T.MeshBasicMaterial({ color: 0xadb3b9 })    // subtle highlight top surface
-  const shellDark = new T.MeshBasicMaterial({ color: 0x4b5259 })   // recessed shadow apron
-  const fasciaMat = new T.MeshBasicMaterial({ color: 0x1b2025 })   // matte charcoal control face
-  const cabWall = new T.MeshBasicMaterial({ color: 0x787f85 })     // cab interior, in the dim cab light
-  const cabCeil = new T.MeshBasicMaterial({ color: 0x6b7278 })
-  const rubber = new T.MeshBasicMaterial({ color: 0x16191c })
-  const chrome = new T.MeshBasicMaterial({ color: 0xaab2ba })
-  const blackGrip = new T.MeshBasicMaterial({ color: 0x0f1215 })
+  const shellGrey = solid(0x9ba1a7)   // cool sculpted fiberglass
+  const shellTop = solid(0xadb3b9)    // subtle highlight top surface
+  const shellDark = solid(0x4b5259)   // recessed shadow apron
+  const fasciaMat = solid(0x1b2025)   // matte charcoal control face
+  const cabWall = solid(0x787f85)     // cab interior, in the dim cab light
+  const cabCeil = solid(0x6b7278)
+  const rubber = solid(0x16191c)
+  const chrome = solid(0xaab2ba)
+  const blackGrip = solid(0x0f1215)
 
   // Laid out after photos of the 81-765 cab: the driver sits right of the
   // centre line (eye 1.75 m, local x +0.35); the light-grey console wraps
@@ -338,7 +371,7 @@ export function createCabRig(scene: T.Scene): CabRig {
   addBox(modG, rubber, 0, 2.35, -1.31, 2.36, 0.14, 0.08)
   addBox(modG, rubber, 0, 1.27, -1.31, 2.36, 0.06, 0.08)
   const sideGlass = new T.MeshBasicMaterial({ color: 0x0b1016, transparent: true, opacity: 0.18, depthWrite: false })
-  const seam = new T.MeshBasicMaterial({ color: 0x6f767c })
+  const seam = solid(0x6f767c)
   for (const s of [-1, 1]) {
     addBox(modG, rubber, s * 1.10, 1.80, -1.31, 0.16, 1.16, 0.08)
     // Side wall built round a real window opening (1.55-2.15 m, z -1.15..-0.55),
@@ -385,10 +418,10 @@ export function createCabRig(scene: T.Scene): CabRig {
     modG.add(g)
   }
   addBox(modG, cabCeil, 0, 2.52, -0.40, 2.60, 0.10, 1.90)
-  addBox(modG, new T.MeshBasicMaterial({ color: 0xe9eef2 }), 0, 2.465, -0.20, 0.50, 0.01, 0.9)
+  addBox(modG, solid(0xe9eef2), 0, 2.465, -0.20, 0.50, 0.01, 0.9)
   addBox(modG, cabWall, 0, 0.62, -1.36, 2.60, 1.24, 0.10)
   // Two red fire extinguishers on the right-hand wall.
-  const red = new T.MeshBasicMaterial({ color: 0xc0262b })
+  const red = solid(0xc0262b)
   for (const [z, y] of [[0.05, 1.15], [0.35, 0.95]] as const) {
     addCyl(modG, red, 0.06, 0.06, 0.40, 14, 1.15, y, z)
     addCyl(modG, blackGrip, 0.02, 0.03, 0.07, 10, 1.15, y + 0.23, z)
@@ -416,7 +449,7 @@ export function createCabRig(scene: T.Scene): CabRig {
   const wingL = tier(-0.66, 0.16, 0.55)
   const mid = tier(0.0, 0, 0.12)
   const wingR = tier(0.62, -0.02, -0.08)
-  const housing = new T.MeshBasicMaterial({ color: 0x2b2f34 })
+  const housing = solid(0x2b2f34)
   for (const [g, w] of [[wingL, 0.50], [mid, 0.82], [wingR, 0.54]] as const) {
     addBox(g, housing, 0, 0, -0.04, w, 0.31, 0.10)
     addBox(g, fasciaMat, 0, 0, 0.012, w - 0.03, 0.29, 0.01)
@@ -531,11 +564,11 @@ export function createCabRig(scene: T.Scene): CabRig {
   // ===================== 2. RETRO 81-717 CAB =====================
   const retG = new T.Group()
   root.add(retG)
-  const rBlue = new T.MeshBasicMaterial({ color: 0x24559c })    // iconic Soviet royal-blue steel
-  const rTan = new T.MeshBasicMaterial({ color: 0xb3a585 })     // warm beige anodized rack face
-  const rTanSide = new T.MeshBasicMaterial({ color: 0x867a61 })
-  const rSilver = new T.MeshBasicMaterial({ color: 0xc2c8ce })
-  const rBakelite = new T.MeshBasicMaterial({ color: 0x8a3b22 }) // №013 brown bakelite valve handle
+  const rBlue = solid(0x24559c)    // iconic Soviet royal-blue steel
+  const rTan = solid(0xb3a585)     // warm beige anodized rack face
+  const rTanSide = solid(0x867a61)
+  const rSilver = solid(0xc2c8ce)
+  const rBakelite = solid(0x8a3b22) // №013 brown bakelite valve handle
 
   for (const s of [-1, 1]) {
     addBox(retG, rBlue, s * 1.10, 1.80, -1.31, 0.16, 1.16, 0.08)
