@@ -264,10 +264,10 @@ const RED=[
   'Qara Qarayev','Neftçilər','Xalqlar dostluğu','Əhmədli','Həzi Aslanov',
 ]
 function lineFor(terminus:string, here:string) {
-  if(terminus==='İÇƏRİŞƏHƏR' || here==='Sahil' || here==='İçərişəhər') {
-    return {stops:RED,colour:'#d4202a',dir:terminus==='İÇƏRİŞƏHƏR'?-1:1}
+  if(terminus==='İçərişəhər' || here==='Sahil' || here==='İçərişəhər') {
+    return {stops:RED,colour:'#d4202a',dir:terminus==='İçərişəhər'?-1:1}
   }
-  return {stops:GREEN,colour:'#1f9a48',dir:terminus==='DƏRNƏGÜL'?-1:1}
+  return {stops:GREEN,colour:'#1f9a48',dir:terminus==='Dərnəgül'?-1:1}
 }
 function drawRouteMap(s:ReturnType<typeof makeLiveScreen>, terminus:string, here:string, heading:number, lit:boolean){
   const key=[terminus,here,heading,lit].join('|')
@@ -698,9 +698,9 @@ type TrainPair={
 // Supports lazy-loaded switching between modern violet 81-765 and retro blue 81-717.
 export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
   const buildPair=async(livery:TrainModel):Promise<TrainPair>=>{
-    const a=await consist(scene,probes,'XƏTAİ',livery)
+    const a=await consist(scene,probes,'Xətai',livery)
     await yieldPage()
-    const b=await consist(scene,probes,'DƏRNƏGÜL',livery)
+    const b=await consist(scene,probes,'Dərnəgül',livery)
     b.cars.rotation.y=Math.PI
     return {
       cars:a.cars, back:b.cars,

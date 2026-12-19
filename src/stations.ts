@@ -48,8 +48,8 @@ export const STATIONS: Record<StationId, StationMeta> = {
     opened: '29 June 2011',
     shallow: true,
     routes: [
-      { terminus: 'HƏZİ ASLANOV', nextStation: 'azadliq', nextName: 'Azadlıq prospekti' },
-      { terminus: 'DƏRNƏGÜL', nextStation: 'darnagul', nextName: 'Dərnəgül' },
+      { terminus: 'Həzi Aslanov', nextStation: 'azadliq', nextName: 'Azadlıq prospekti' },
+      { terminus: 'Dərnəgül', nextStation: 'darnagul', nextName: 'Dərnəgül' },
     ],
   },
   azadliq: {
@@ -61,8 +61,8 @@ export const STATIONS: Record<StationId, StationMeta> = {
     opened: '30 December 2009',
     shallow: true,
     routes: [
-      { terminus: 'HƏZİ ASLANOV', nextStation: 'nasimi', nextName: 'Nəsimi' },
-      { terminus: 'DƏRNƏGÜL', nextStation: 'darnagul', nextName: 'Dərnəgül' },
+      { terminus: 'Həzi Aslanov', nextStation: 'nasimi', nextName: 'Nəsimi' },
+      { terminus: 'Dərnəgül', nextStation: 'darnagul', nextName: 'Dərnəgül' },
     ],
   },
   nasimi: {
@@ -74,8 +74,8 @@ export const STATIONS: Record<StationId, StationMeta> = {
     opened: '9 October 2008',
     shallow: true,
     routes: [
-      { terminus: 'HƏZİ ASLANOV', nextStation: 'memarecemi', nextName: 'Memar Əcəmi' },
-      { terminus: 'DƏRNƏGÜL', nextStation: 'azadliq', nextName: 'Azadlıq prospekti' },
+      { terminus: 'Həzi Aslanov', nextStation: 'memarecemi', nextName: 'Memar Əcəmi' },
+      { terminus: 'Dərnəgül', nextStation: 'azadliq', nextName: 'Azadlıq prospekti' },
     ],
   },
   memarecemi: {
@@ -87,8 +87,8 @@ export const STATIONS: Record<StationId, StationMeta> = {
     opened: '31 December 1985',
     shallow: true,
     routes: [
-      { terminus: 'HƏZİ ASLANOV', nextStation: '20yanvar', nextName: '20 Yanvar' },
-      { terminus: 'DƏRNƏGÜL', nextStation: 'nasimi', nextName: 'Nəsimi' },
+      { terminus: 'Həzi Aslanov', nextStation: '20yanvar', nextName: '20 Yanvar' },
+      { terminus: 'Dərnəgül', nextStation: 'nasimi', nextName: 'Nəsimi' },
     ],
   },
   '20yanvar': {
@@ -100,8 +100,8 @@ export const STATIONS: Record<StationId, StationMeta> = {
     opened: '31 December 1985',
     shallow: true,
     routes: [
-      { terminus: 'HƏZİ ASLANOV', nextStation: 'inshaatchilar', nextName: 'İnşaatçılar' },
-      { terminus: 'DƏRNƏGÜL', nextStation: 'memarecemi', nextName: 'Memar Əcəmi' },
+      { terminus: 'Həzi Aslanov', nextStation: 'inshaatchilar', nextName: 'İnşaatçılar' },
+      { terminus: 'Dərnəgül', nextStation: 'memarecemi', nextName: 'Memar Əcəmi' },
     ],
   },
   inshaatchilar: {
@@ -113,8 +113,8 @@ export const STATIONS: Record<StationId, StationMeta> = {
     opened: '31 December 1985',
     shallow: true,
     routes: [
-      { terminus: 'HƏZİ ASLANOV', nextStation: 'elmler', nextName: 'Elmlər Akademiyası' },
-      { terminus: 'DƏRNƏGÜL', nextStation: '20yanvar', nextName: '20 Yanvar' },
+      { terminus: 'Həzi Aslanov', nextStation: 'elmler', nextName: 'Elmlər Akademiyası' },
+      { terminus: 'Dərnəgül', nextStation: '20yanvar', nextName: '20 Yanvar' },
     ],
   },
   elmler: {
@@ -125,8 +125,8 @@ export const STATIONS: Record<StationId, StationMeta> = {
     line: 'Green line',
     opened: '31 December 1985',
     routes: [
-      { terminus: 'HƏZİ ASLANOV', nextStation: 'nizami', nextName: 'Nizami Gəncəvi' },
-      { terminus: 'DƏRNƏGÜL', nextStation: 'inshaatchilar', nextName: 'İnşaatçılar' },
+      { terminus: 'Həzi Aslanov', nextStation: 'nizami', nextName: 'Nizami Gəncəvi' },
+      { terminus: 'Dərnəgül', nextStation: 'inshaatchilar', nextName: 'İnşaatçılar' },
     ],
   },
   nizami: {
@@ -137,8 +137,8 @@ export const STATIONS: Record<StationId, StationMeta> = {
     line: 'Green line',
     opened: '31 December 1976',
     routes: [
-      { terminus: 'HƏZİ ASLANOV', nextStation: '28may', nextName: '28 May' },
-      { terminus: 'DƏRNƏGÜL', nextStation: 'elmler', nextName: 'Elmlər Akademiyası' },
+      { terminus: 'Həzi Aslanov', nextStation: '28may', nextName: '28 May' },
+      { terminus: 'Dərnəgül', nextStation: 'elmler', nextName: 'Elmlər Akademiyası' },
     ],
   },
   '28may': {
@@ -149,8 +149,8 @@ export const STATIONS: Record<StationId, StationMeta> = {
     line: 'Red & Green lines',
     opened: '6 November 1967',
     routes: [
-      { terminus: 'HƏZİ ASLANOV', nextStation: 'ganclik', nextName: 'Gənclik' },
-      { terminus: 'DƏRNƏGÜL', nextStation: 'nizami', nextName: 'Nizami Gəncəvi' },
+      { terminus: 'Həzi Aslanov', nextStation: 'ganclik', nextName: 'Gənclik' },
+      { terminus: 'Dərnəgül', nextStation: 'nizami', nextName: 'Nizami Gəncəvi' },
     ],
   },
   ganclik: {
@@ -162,8 +162,8 @@ export const STATIONS: Record<StationId, StationMeta> = {
     opened: '6 November 1967',
     shallow: true,
     routes: [
-      { terminus: 'HƏZİ ASLANOV', nextStation: 'narimanov', nextName: 'Nəriman Nərimanov' },
-      { terminus: 'DƏRNƏGÜL', nextStation: '28may', nextName: '28 May' },
+      { terminus: 'Həzi Aslanov', nextStation: 'narimanov', nextName: 'Nəriman Nərimanov' },
+      { terminus: 'Dərnəgül', nextStation: '28may', nextName: '28 May' },
     ],
   },
   narimanov: {
@@ -175,8 +175,8 @@ export const STATIONS: Record<StationId, StationMeta> = {
     opened: '6 November 1967',
     shallow: true,
     routes: [
-      { terminus: 'HƏZİ ASLANOV', nextStation: 'ulduz', nextName: 'Ulduz' },
-      { terminus: 'DƏRNƏGÜL', nextStation: 'ganclik', nextName: 'Gənclik' },
+      { terminus: 'Həzi Aslanov', nextStation: 'ulduz', nextName: 'Ulduz' },
+      { terminus: 'Dərnəgül', nextStation: 'ganclik', nextName: 'Gənclik' },
     ],
   },
   ulduz: {
@@ -188,8 +188,8 @@ export const STATIONS: Record<StationId, StationMeta> = {
     opened: '5 May 1970',
     shallow: true,
     routes: [
-      { terminus: 'HƏZİ ASLANOV', nextStation: 'koroglu', nextName: 'Koroğlu' },
-      { terminus: 'DƏRNƏGÜL', nextStation: 'narimanov', nextName: 'Nəriman Nərimanov' },
+      { terminus: 'Həzi Aslanov', nextStation: 'koroglu', nextName: 'Koroğlu' },
+      { terminus: 'Dərnəgül', nextStation: 'narimanov', nextName: 'Nəriman Nərimanov' },
     ],
   },
   koroglu: {
@@ -201,8 +201,8 @@ export const STATIONS: Record<StationId, StationMeta> = {
     opened: '6 November 1972',
     shallow: true,
     routes: [
-      { terminus: 'HƏZİ ASLANOV', nextStation: 'qaraqarayev', nextName: 'Qara Qarayev' },
-      { terminus: 'DƏRNƏGÜL', nextStation: 'ulduz', nextName: 'Ulduz' },
+      { terminus: 'Həzi Aslanov', nextStation: 'qaraqarayev', nextName: 'Qara Qarayev' },
+      { terminus: 'Dərnəgül', nextStation: 'ulduz', nextName: 'Ulduz' },
     ],
   },
   qaraqarayev: {
@@ -214,8 +214,8 @@ export const STATIONS: Record<StationId, StationMeta> = {
     opened: '6 November 1972',
     shallow: true,
     routes: [
-      { terminus: 'HƏZİ ASLANOV', nextStation: 'neftchilar', nextName: 'Neftçilər' },
-      { terminus: 'DƏRNƏGÜL', nextStation: 'koroglu', nextName: 'Koroğlu' },
+      { terminus: 'Həzi Aslanov', nextStation: 'neftchilar', nextName: 'Neftçilər' },
+      { terminus: 'Dərnəgül', nextStation: 'koroglu', nextName: 'Koroğlu' },
     ],
   },
   neftchilar: {
@@ -227,8 +227,8 @@ export const STATIONS: Record<StationId, StationMeta> = {
     opened: '6 November 1972',
     shallow: true,
     routes: [
-      { terminus: 'HƏZİ ASLANOV', nextStation: 'xalqlar', nextName: 'Xalqlar dostluğu' },
-      { terminus: 'DƏRNƏGÜL', nextStation: 'qaraqarayev', nextName: 'Qara Qarayev' },
+      { terminus: 'Həzi Aslanov', nextStation: 'xalqlar', nextName: 'Xalqlar dostluğu' },
+      { terminus: 'Dərnəgül', nextStation: 'qaraqarayev', nextName: 'Qara Qarayev' },
     ],
   },
   xalqlar: {
@@ -240,8 +240,8 @@ export const STATIONS: Record<StationId, StationMeta> = {
     opened: '28 April 1989',
     shallow: true,
     routes: [
-      { terminus: 'HƏZİ ASLANOV', nextStation: 'ahmadli', nextName: 'Əhmədli' },
-      { terminus: 'DƏRNƏGÜL', nextStation: 'neftchilar', nextName: 'Neftçilər' },
+      { terminus: 'Həzi Aslanov', nextStation: 'ahmadli', nextName: 'Əhmədli' },
+      { terminus: 'Dərnəgül', nextStation: 'neftchilar', nextName: 'Neftçilər' },
     ],
   },
   ahmadli: {
@@ -253,8 +253,8 @@ export const STATIONS: Record<StationId, StationMeta> = {
     opened: '28 April 1989',
     shallow: true,
     routes: [
-      { terminus: 'HƏZİ ASLANOV', nextStation: 'haziaslanov', nextName: 'Həzi Aslanov' },
-      { terminus: 'DƏRNƏGÜL', nextStation: 'xalqlar', nextName: 'Xalqlar dostluğu' },
+      { terminus: 'Həzi Aslanov', nextStation: 'haziaslanov', nextName: 'Həzi Aslanov' },
+      { terminus: 'Dərnəgül', nextStation: 'xalqlar', nextName: 'Xalqlar dostluğu' },
     ],
   },
   haziaslanov: {
@@ -266,8 +266,8 @@ export const STATIONS: Record<StationId, StationMeta> = {
     opened: '10 December 2002',
     shallow: true,
     routes: [
-      { terminus: 'HƏZİ ASLANOV', nextStation: 'haziaslanov', nextName: 'Həzi Aslanov' },
-      { terminus: 'DƏRNƏGÜL', nextStation: 'ahmadli', nextName: 'Əhmədli' },
+      { terminus: 'Həzi Aslanov', nextStation: 'haziaslanov', nextName: 'Həzi Aslanov' },
+      { terminus: 'Dərnəgül', nextStation: 'ahmadli', nextName: 'Əhmədli' },
     ],
   },
   sahil: {
@@ -278,8 +278,8 @@ export const STATIONS: Record<StationId, StationMeta> = {
     line: 'Red line',
     opened: '6 November 1967',
     routes: [
-      { terminus: 'HƏZİ ASLANOV', nextStation: '28may', nextName: '28 May' },
-      { terminus: 'İÇƏRİŞƏHƏR', nextStation: 'icherisheher', nextName: 'İçərişəhər' },
+      { terminus: 'Həzi Aslanov', nextStation: '28may', nextName: '28 May' },
+      { terminus: 'İçərişəhər', nextStation: 'icherisheher', nextName: 'İçərişəhər' },
     ],
   },
   icherisheher: {
@@ -290,8 +290,8 @@ export const STATIONS: Record<StationId, StationMeta> = {
     line: 'Red line',
     opened: '6 November 1967',
     routes: [
-      { terminus: 'HƏZİ ASLANOV', nextStation: 'sahil', nextName: 'Sahil' },
-      { terminus: 'İÇƏRİŞƏHƏR', nextStation: 'icherisheher', nextName: 'İçərişəhər' },
+      { terminus: 'Həzi Aslanov', nextStation: 'sahil', nextName: 'Sahil' },
+      { terminus: 'İçərişəhər', nextStation: 'icherisheher', nextName: 'İçərişəhər' },
     ],
   },
 }
