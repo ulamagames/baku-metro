@@ -804,7 +804,9 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
     const front=drv0?driver.front:timetable(now)
     cars.position.set(-10.75,0,front)
     nose.value=front
-    cars.visible=front<1000
+    // The exterior nose and saloon partition intersect the full interior rig.
+    const interior=driver.cameraMode===0 && driver.model==='81-765'
+    cars.visible=front<1000 && !(drv0 && interior)
     doors(drv0?driver.doorAnim:doorOpening(p))
     if(!drv1 && !driver.active && q.u>=q.departs-announce && q.u<q.departs && announcedBack!==q.cycle){
       announcedBack=q.cycle
@@ -870,7 +872,7 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
       arrivedB=q.cycle
       window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:'arrive',x:10.75,z:30,offset:lead-(q.arrived-q.u)}}))
     }
-    back.visible=other<1000
+    back.visible=other<1000 && !(drv1 && interior)
     backDoors(drv1?driver.doorAnim:doorOpening(q))
   }
 }

@@ -10,7 +10,7 @@ import { StepCycle, paceScale, runSpeed, walkSpeed } from './steps'
 import { escalator, heightAt, lower, upper } from './escalator'
 import { hall, pylonCentres, vestibule } from './baku'
 import { trains, ride } from './train'
-import { driver, toggleDriverMode, setNotch, emergencyBrake, toggleDriverDoors, flipDriverDirection, soundHorn, cycleCabCamera, toggleWiper, toggleHeadlight } from './driver'
+import { CAB_VIEW, driver, toggleDriverMode, setNotch, emergencyBrake, toggleDriverDoors, flipDriverDirection, soundHorn, cycleCabCamera, toggleWiper, toggleHeadlight } from './driver'
 import { currentStation, isShallowStation, stationState } from './stations'
 
 const {damp,clamp}=T.MathUtils
@@ -248,8 +248,9 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
   }
   function move(dx:number,dy:number) {
     if(driver.active){
-      driver.lookYaw=clamp(driver.lookYaw-clamp(dx,-350,350)*.00192,-.38,.38)
-      driver.lookPitch=clamp(driver.lookPitch-clamp(dy,-350,350)*.00192,-.14,.26)
+      const angle=driver.lookYaw-clamp(dx,-350,350)*.00192
+      driver.lookYaw=driver.model==='81-765'?Math.atan2(Math.sin(angle),Math.cos(angle)):clamp(angle,-.38,.38)
+      driver.lookPitch=clamp(driver.lookPitch-clamp(dy,-350,350)*.00192,CAB_VIEW.minPitch,CAB_VIEW.maxPitch)
       return
     }
     if(transit.seconds>=0 && (dx||dy))manual=true
@@ -431,6 +432,7 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
       return
     }
     if(driver.active){
+      if(e.code==='KeyR'){driver.lookYaw=0;driver.lookPitch=CAB_VIEW.pitch;return}
       if(e.code==='KeyM'){const muted=audio.toggle();btnMute?.setAttribute('aria-pressed',String(muted));return}
       if(e.code==='KeyP'){ui.togglePerf();return}
       if(e.code==='KeyO' && !e.repeat){audio.start();toggleDriverDoors();return}
@@ -491,15 +493,18 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
         return driver.speed
       }
       // Driver's eye: 1.75 m up, 0.3 m behind the cab origin.
-      const cabZ=dir*(driver.front+.65-.30)
+      const modern=driver.model==='81-765'
+      // Shift forward and across the aisle when looking back, clear of the headrest.
+      const turn=modern?T.MathUtils.smoothstep(Math.abs(driver.lookYaw),.65,2.85):0
+      const cabZ=dir*(driver.front+.65-.30+.89*turn)
       const sway=Math.min(1,driver.speed/14)
       // Smooth left/right cab lean + glance maneuver (A/← left, D/→ right).
       const leanTarget=clamp((down('KeyA')||down('ArrowLeft'))-(down('KeyD')||down('ArrowRight')),-1,1)
       driver.lean=damp(driver.lean,leanTarget,7.5,dt)
       // The driver sits right of the centre line (cab x +0.35).
-      const camX=trackX-dir*.35+dir*driver.lean*.14+Math.sin(t*7.2)*.008*sway
+      const camX=trackX-dir*(.35-.56*turn)+dir*driver.lean*.14+Math.sin(t*7.2)*.008*sway
       const camY=1.75+Math.sin(t*14.5)*.006*sway
-      const yawNow=clamp(driver.lookYaw+driver.lean*.22,-.46,.46)
+      const yawNow=modern?driver.lookYaw+driver.lean*.22:clamp(driver.lookYaw+driver.lean*.22,-.46,.46)
       camera.position.set(camX,camY,cabZ)
       camera.rotation.order='YXZ'
       camera.rotation.set(driver.lookPitch,baseYaw+yawNow,-driver.lean*.02)

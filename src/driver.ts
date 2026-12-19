@@ -8,6 +8,7 @@ export const TUNNEL_ENTER_Z = -140
 const MAX_SPEED = 20 // 72 km/h (m/s)
 const NOTCH_LABELS = ['T3', 'T2', 'T1', 'N', 'X1', 'X2', 'X3']
 const MODEL_KEY = 'bakuMetro.trainModel.v1'
+export const CAB_VIEW = { pitch: -0.36, minPitch: -0.62, maxPitch: 0.26 } as const
 
 export type TrainModel = '81-765' | '81-717'
 export type CabCameraMode = 0 | 1 | 2 // 0: 3D cab, 1: roof chase, 2: front-3/4 cinematic
@@ -31,7 +32,7 @@ export const driver = {
   doorsOpen: false,
   doorAnim: 0,             // 0..1
   lookYaw: 0,              // gentle glance offset inside cab
-  lookPitch: -0.17,
+  lookPitch: CAB_VIEW.pitch as number,
   lean: 0,                 // -1 (right) .. +1 (left) smooth cab lean/glance maneuver
   announcedFor: '' as string,
   arrivedFor: '' as string,
@@ -150,7 +151,7 @@ export function enterDriverMode(track: 0 | 1 = 0) {
   driver.doorsOpen = true
   driver.doorAnim = 1
   driver.lookYaw = 0
-  driver.lookPitch = -0.17
+  driver.lookPitch = CAB_VIEW.pitch
   driver.lean = 0
   driver.leverAnim = 0
   driver.cameraMode = 0

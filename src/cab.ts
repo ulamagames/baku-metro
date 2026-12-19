@@ -19,9 +19,10 @@ export type CabRig = {
 
 function makeCanvas(w: number, h: number) {
   const canvas = document.createElement('canvas')
-  canvas.width = w
-  canvas.height = h
+  canvas.width = w * 2
+  canvas.height = h * 2
   const ctx = canvas.getContext('2d')!
+  ctx.scale(2, 2)
   const map = new T.CanvasTexture(canvas)
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4
@@ -98,7 +99,12 @@ function draw81765Center(
   }
   c.fillStyle = '#12293d'; c.fillRect(24, 58, 424, 34)
   c.fillStyle = '#9fe2ff'; c.font = '700 18px system-ui, sans-serif'; c.textAlign = 'left'
-  c.fillText(`NÖVBƏTİ: ${nextName}`.slice(0, 28), 34, 76)
+  const routeText = `NÖVBƏTİ: ${nextName}`
+  let routeFont = 18
+  while (c.measureText(routeText).width > 404 && routeFont > 12) {
+    c.font = `700 ${--routeFont}px system-ui, sans-serif`
+  }
+  c.fillText(routeText, 34, 76, 404)
   c.fillStyle = '#142029'; c.fillRect(24, 98, 140, 34)
   c.fillStyle = '#ffd166'; c.font = '800 19px monospace'; c.textAlign = 'center'
   c.fillText(`★${score} · ${grade}`, 94, 116)
@@ -136,8 +142,15 @@ function draw81765Center(
   const rows = [row1, row2]
   rows.forEach((cols, ri) => {
     cols.forEach((col, ci) => {
-      c.fillStyle = col
-      c.fillRect(24 + ci * 45, 162 + ri * 40, 36, 28)
+      const x = 24 + ci * 45, y = 162 + ri * 40
+      c.fillStyle = '#090d10'; c.fillRect(x-3,y-3,42,34)
+      c.fillStyle = col; c.fillRect(x,y,36,28)
+      c.fillStyle = 'rgba(255,255,255,.32)'; c.fillRect(x+2,y+2,32,2)
+      if (col !== '#333b44') {
+        c.fillStyle = '#142028'; c.font = 'bold 11px Arial'
+        c.fillText((ri ? ['S','D','ST','T','Q','K','B','A','R','V','','C','M','+','−','0'] :
+          ['1','2','3','','','4','','','5','6','','','7','','8',''])[ci],x+18,y+15)
+      }
       c.strokeStyle = '#0a0c0e'; c.lineWidth = 2; c.strokeRect(24 + ci * 45, 162 + ri * 40, 36, 28)
     })
   })
@@ -150,15 +163,23 @@ function draw81765Diag(d: ReturnType<typeof makeCanvas>, doorsOpen: boolean, kmh
   c.strokeStyle = '#4e5d6a'; c.lineWidth = 4; c.strokeRect(3, 3, 250, 250)
   c.fillStyle = '#c8d6e0'; c.font = '700 18px sans-serif'; c.textAlign = 'center'
   c.fillText(doorsOpen ? 'QAPILAR AÇIQ' : 'QAPILAR BAĞLI', 128, 30)
-  // Green/amber/red matrix bars like the right LCD in cab_81765_panel1.jpg.
-  for (let row = 0; row < 6; row++) {
-    for (let col = 0; col < 5; col++) {
-      c.fillStyle = row === 0 && doorsOpen ? '#ffbe3d' : row === 5 && kmh > 0 ? '#3ad16c' : row === 2 ? '#e6a825' : '#2fb35a'
-      c.fillRect(22 + col * 44, 52 + row * 24, 38, 17)
+  // Five car columns surrounded by the diagnostic monitor's soft keys.
+  for (let col=0;col<5;col++) {
+    const x=24+col*38
+    c.fillStyle='#c5d4e1'; c.font='bold 11px monospace'
+    c.fillText(String(col+1),x+16,49)
+    for (let row=0;row<10;row++) {
+      c.fillStyle = row<2 && doorsOpen ? '#ffbe3d' : row===6 && !kmh ? '#e6a825' : '#49c95d'
+      c.fillRect(x,56+row*13,33,10)
     }
   }
-  c.fillStyle = '#ff6b6b'; c.font = '700 16px monospace'
-  c.fillText('750 V  ·  8.0 bar', 128, 224)
+  c.strokeStyle='#97a6b1'; c.lineWidth=1.5
+  for (let i=0;i<10;i++) {
+    c.strokeRect(226,42+i*17,14,13)
+    c.strokeRect(23+i*20,225,16,15)
+  }
+  c.fillStyle='#c8d6e0'; c.font='bold 15px monospace'
+  c.fillText('750 V   ·   8.0 bar',117,208)
   d.map.needsUpdate = true
 }
 
@@ -229,6 +250,12 @@ function drawManometers(d: ReturnType<typeof makeCanvas>, kmh: number, horiz = f
       c.lineTo(cx + Math.cos(a) * (r - 3), cy + Math.sin(a) * (r - 3))
       c.stroke()
     }
+    c.fillStyle = '#3b434a'; c.font = '600 12px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'
+    for (const k of [0, 2, 4, 6, 8, 10]) {
+      const a = Math.PI * 0.75 + (k / 10) * Math.PI * 1.5
+      c.fillText(String(k), cx + Math.cos(a) * (r - 24), cy + Math.sin(a) * (r - 24))
+    }
+    c.font = '600 11px Arial'; c.fillText('bar', cx, cy + 26)
     const val = idx === 0 ? 0.76 : 0.42 + (kmh > 0 ? 0.14 : -0.1)
     const na = Math.PI * 0.75 + val * Math.PI * 1.5
     c.strokeStyle = idx === 0 ? '#1e272e' : '#c0392b'; c.lineWidth = 4
@@ -240,8 +267,10 @@ function drawManometers(d: ReturnType<typeof makeCanvas>, kmh: number, horiz = f
 
 function makeFasciaPlate(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {
   const cv = document.createElement('canvas')
-  cv.width = w; cv.height = h
-  draw(cv.getContext('2d')!)
+  cv.width = w * 2; cv.height = h * 2
+  const ctx = cv.getContext('2d')!
+  ctx.scale(2, 2)
+  draw(ctx)
   const tex = new T.CanvasTexture(cv)
   tex.colorSpace = T.SRGBColorSpace
   tex.anisotropy = 4
@@ -346,12 +375,13 @@ export function createCabRig(scene: T.Scene): CabRig {
   // ===================== 1. MODERN 81-765 "MOSKVA" CAB =====================
   const modG = new T.Group()
   root.add(modG)
+  const housing = solid(0x2b2f34)
   const shellGrey = solid(0x9ba1a7)   // cool sculpted fiberglass
   const shellTop = solid(0xadb3b9)    // subtle highlight top surface
   const shellDark = solid(0x4b5259)   // recessed shadow apron
   const fasciaMat = solid(0x1b2025)   // matte charcoal control face
-  const cabWall = solid(0x787f85)     // cab interior, in the dim cab light
-  const cabCeil = solid(0x6b7278)
+  const cabWall = solid(0xd9d9d5)     // cab interior, in the dim cab light
+  const cabCeil = solid(0xb5b9be)
   const rubber = solid(0x16191c)
   const chrome = solid(0xaab2ba)
   const blackGrip = solid(0x0f1215)
@@ -377,35 +407,102 @@ export function createCabRig(scene: T.Scene): CabRig {
     // Side wall built round a real window opening (1.55-2.15 m, z -1.15..-0.55),
     // so the tunnel shows through it.
     const x = s * 1.28
-    addBox(modG, cabWall, x, 0.775, -0.40, 0.10, 1.55, 1.90)
-    addBox(modG, cabWall, x, 2.475, -0.40, 0.10, 0.65, 1.90)
-    addBox(modG, cabWall, x, 1.85, -1.25, 0.10, 0.60, 0.20)
-    addBox(modG, cabWall, x, 1.85, 0.075, 0.10, 0.60, 1.25)
-    const pane = new T.Mesh(new T.PlaneGeometry(0.60, 0.60), sideGlass)
-    pane.position.set(s * 1.235, 1.85, -0.85); pane.rotation.y = -s * Math.PI / 2
-    modG.add(pane)
-    // Rubber surround and a rounded-look frame.
-    addBox(modG, rubber, s * 1.228, 2.17, -0.85, 0.03, 0.04, 0.66)
-    addBox(modG, rubber, s * 1.228, 1.53, -0.85, 0.03, 0.04, 0.66)
-    addBox(modG, rubber, s * 1.228, 1.85, -1.17, 0.03, 0.66, 0.04)
-    addBox(modG, rubber, s * 1.228, 1.85, -0.53, 0.03, 0.66, 0.04)
-    // Panel seams and a grab handle below the window.
-    for (const z of [-0.30, 0.30]) addBox(modG, seam, s * 1.228, 1.30, z, 0.005, 2.3, 0.008)
-    addBox(modG, seam, s * 1.228, 1.15, -0.40, 0.005, 0.008, 1.88)
-    addCyl(modG, chrome, 0.014, 0.014, 0.40, 10, s * 1.19, 1.42, -0.85, Math.PI / 2, 0, 0)
+    // Side entrance and quarter light. Local +z runs back towards the saloon.
+    const side = new T.Group()
+    side.position.x = x
+    side.scale.x = s
+    modG.add(side)
+    const wall = (y:number,z:number,h:number,w:number) =>
+      addBox(side,cabWall,0,y,z,.10,h,w)
+    wall(.59,.04,1.18,2.80)
+    wall(2.38,.04,.38,2.80)
+    for (const [z,w] of [[-1.26,.20],[-.46,.46],[.96,.96]]) wall(1.685,z,1.02,w)
+    for (const [z,w] of [[-.925,.47],[.125,.71]]) {
+      const pane = new T.Mesh(new T.PlaneGeometry(w,1.01), sideGlass)
+      pane.position.set(-.032,1.685,z)
+      pane.rotation.y=-Math.PI/2
+      side.add(pane)
+      for(const edge of [-1,1]) {
+        addBox(side,rubber,-.05,1.685,z+edge*(w/2-.023),.042,1.04,.05)
+        addBox(side,rubber,-.05,1.685+edge*.49,z,.042,.055,w)
+      }
+    }
+    addBox(side,rubber,-.06,1.69,.125,.035,.041,.68)
+    for(const z of [-.306,.56]) addBox(side,seam,-.052,1.19,z,.009,2.26,.013)
+    addBox(side,seam,-.052,2.32,.127,.01,.012,.88)
+    addBox(side,cabCeil,-.084,2.39,.127,.11,.15,1.02)
+    for(const y of [.84,.95,1.06]) addCyl(side,chrome,.027,.027,.04,24,-.078,y,-.227,0,0,Math.PI/2)
+    addBox(side,chrome,-.11,.95,-.145,.032,.026,.19)
+    addBox(side,rubber,-.07,.131,.125,.06,.025,.86)
+    addBox(side,cabCeil,-.065,1.31,.99,.05,2.22,.80)
+    addBox(side,cabWall,-.097,1.31,.99,.025,2.19,.77)
+    addBox(side,blackGrip,-.12,1.16,.72,.03,.12,.025)
   }
-  // Electrical panel with switch rows on the left wall, as in the photos.
-  const elec = makeFasciaPlate(256, 512, c => {
-    c.fillStyle = '#d9dde0'; c.fillRect(0, 0, 256, 512)
-    c.strokeStyle = '#8f969c'; c.lineWidth = 3; c.strokeRect(4, 4, 248, 504)
-    for (let r = 0; r < 9; r++) for (let k = 0; k < 4; k++) {
-      c.fillStyle = '#2b3036'; c.fillRect(26 + k * 56, 40 + r * 50, 36, 26)
-      c.fillStyle = r % 3 === 0 && k === 1 ? '#e63946' : '#f2f4f6'; c.fillRect(38 + k * 56, 44 + r * 50, 12, 18)
+  // Rear service bulkhead, equipment lockers, louvres and recessed access door.
+  addBox(modG,cabWall,0,1.24,1.43,2.56,2.48,.10)
+  for (const x of [-.87,.87]) {
+    addBox(modG,seam,x,1.29,1.37,.69,2.23,.04)
+    addBox(modG,cabWall,x,1.29,1.343,.68,2.21,.035)
+    for(const y of [.7,1.84]) addCyl(modG,chrome,.021,.021,.018,20,x-Math.sign(x)*.26,y,1.313,Math.PI/2)
+    for(let i=0;i<8;i++) addBox(modG,seam,x,.31+i*.024,1.321,.45,.011,.01)
+  }
+  addBox(modG,seam,0,1.16,1.35,.90,2.21,.065)
+  addBox(modG,cabWall,0,1.16,1.313,.866,2.18,.05)
+  addBox(modG,rubber,0,1.59,1.28,.54,.78,.035)
+  addBox(modG,solid(0x33414c),0,1.59,1.258,.48,.72,.016)
+  addBox(modG,chrome,.33,1.04,1.26,.045,.21,.042)
+  addBox(modG,chrome,.254,1.04,1.217,.18,.03,.045)
+  addBox(modG,rubber,0,.108,1.26,2.46,.09,.05)
+  const switches = makeFasciaPlate(320,480,c=>{
+    c.fillStyle='#191e22'; c.fillRect(0,0,320,480)
+    c.fillStyle='#d7cfac'; c.fillRect(213,24,78,55)
+    c.fillStyle='#0c1012'; c.fillRect(19,24,160,55)
+    for(let j=0;j<6;j++) for(let i=0;i<6;i++){
+      const x=36+i*49,y=124+j*59
+      c.fillStyle='#bebfbb'; c.fillRect(x-16,y-16,32,32)
+      c.fillStyle=j===0?['#83f6be','#ffc04b','#387db7','#15191d','#15191d','#15191d'][i]:'#101519'
+      c.beginPath(); c.arc(x,y,13,0,Math.PI*2); c.fill()
+      c.fillStyle='#dde1dd'; c.fillRect(x-10,y+20,20,3)
+      if(j) c.fillRect(x-2,y-10,4,10)
     }
   })
-  const ep = new T.Mesh(new T.PlaneGeometry(0.34, 0.68), elec)
-  ep.position.set(-1.225, 1.05, -0.05); ep.rotation.y = Math.PI / 2
-  modG.add(ep)
+  const breakers = new T.Mesh(new T.PlaneGeometry(.59,.88),switches)
+  breakers.rotation.y=Math.PI/2
+  breakers.position.set(-1.149,1.77,.99)
+  modG.add(breakers)
+  addBox(modG,rubber,-1.16,2.30,.99,.14,.13,.23,0,0,-.32)
+  addCyl(modG,cabWall,.062,.08,.07,24,-1.066,2.42,.47)
+  addCyl(modG,blackGrip,.043,.023,.047,24,-1.066,2.37,.47)
+  // Adjustable seat, padded armrests and blue side bolsters.
+  const seat = new T.Group()
+  seat.position.set(.35,0,.20)
+  modG.add(seat)
+  const fabric=solid(0x565e67), blue=solid(0x239cc6)
+  const pad=(m:T.Material,x:number,y:number,z:number,w:number,h:number,d:number,tilt=0)=>{
+    const cushion=new T.Mesh(new RoundedBoxGeometry(w,h,d,4,Math.min(w,h,d)*.42),m)
+    cushion.position.set(x,y,z); cushion.rotation.x=tilt; seat.add(cushion)
+  }
+  addBox(seat,rubber,0,.132,0,.58,.085,.56)
+  addCyl(seat,chrome,.065,.085,.41,24,0,.36,0)
+  for(let i=0;i<5;i++) addBox(seat,housing,0,.56+i*.043,0,.38,.034,.34)
+  pad(rubber,0,.793,0,.59,.10,.55)
+  pad(fabric,0,.87,0,.54,.13,.56)
+  pad(fabric,0,1.269,.302,.51,.79,.15,.14)
+  pad(rubber,0,1.271,.39,.47,.75,.075,.14)
+  pad(fabric,0,1.78,.374,.40,.236,.18,.14)
+  for(const s of [-1,1]){
+    pad(blue,s*.235,.886,0,.103,.133,.55)
+    pad(blue,s*.225,1.26,.251,.113,.73,.167,.14)
+    pad(blue,s*.192,1.78,.374,.04,.20,.158,.14)
+    addBox(seat,housing,s*.316,1.02,.173,.04,.30,.053)
+    pad(rubber,s*.316,1.17,0,.086,.068,.425)
+  }
+  addBox(modG,solid(0x343c47),0,.043,.03,2.54,.086,2.80)
+  addBox(modG,chrome,.23,.189,-.51,.81,.055,.42,.22)
+  for(const x of [.06,.39]){
+    addBox(modG,rubber,x,.25,-.51,.145,.05,.23,.28)
+    for(let k=-3;k<=3;k++) addBox(modG,seam,x,.279-k*.007,-.51+k*.025,.128,.007,.011,.28)
+  }
   // Ceiling: ventilation grilles either side of the light panel.
   const grille = makeFasciaPlate(256, 128, c => {
     c.fillStyle = '#9aa1a7'; c.fillRect(0, 0, 256, 128)
@@ -417,51 +514,76 @@ export function createCabRig(scene: T.Scene): CabRig {
     g.position.set(x, 2.468, -0.55); g.rotation.x = Math.PI / 2
     modG.add(g)
   }
-  addBox(modG, cabCeil, 0, 2.52, -0.40, 2.60, 0.10, 1.90)
+  addBox(modG, cabCeil, 0, 2.52, .04, 2.60, 0.10, 2.82)
   addBox(modG, solid(0xe9eef2), 0, 2.465, -0.20, 0.50, 0.01, 0.9)
   addBox(modG, cabWall, 0, 0.62, -1.36, 2.60, 1.24, 0.10)
   // Two red fire extinguishers on the right-hand wall.
   const red = solid(0xc0262b)
-  for (const [z, y] of [[0.05, 1.15], [0.35, 0.95]] as const) {
-    addCyl(modG, red, 0.06, 0.06, 0.40, 14, 1.15, y, z)
-    addCyl(modG, blackGrip, 0.02, 0.03, 0.07, 10, 1.15, y + 0.23, z)
-    addBox(modG, chrome, 1.21, y, z, 0.02, 0.05, 0.12)
+  const labelBand=solid(0xf2f1eb)
+  for (const y of [.88,1.53]) {
+    addCyl(modG,red,.089,.089,.414,32,1.12,y,-.458)
+    addCyl(modG,red,.035,.089,.047,32,1.12,y+.228,-.458)
+    addCyl(modG,chrome,.02,.02,.06,20,1.12,y+.268,-.458)
+    addBox(modG,rubber,1.12,y+.30,-.414,.028,.02,.14,-.26)
+    addBox(modG,labelBand,1.031,y,-.458,.009,.247,.106)
+    for(const offset of [-.11,.11]) addCyl(modG,blue,.095,.095,.025,32,1.12,y+offset,-.458)
+    const hose=new T.CatmullRomCurve3([[y+.278,-.46],[y+.24,-.57],[y+.11,-.60],[y-.14,-.575]].map(([h,z])=>new T.Vector3(1.10,h,z)))
+    modG.add(new T.Mesh(new T.TubeGeometry(hose,20,.011,8),rubber))
   }
 
   // Console body: front section across the cab and a wing to the driver's left.
-  const mDesk = new T.Group()
-  mDesk.position.set(CX, 1.0, -1.0)
-  modG.add(mDesk)
-  addBox(mDesk, shellGrey, 0, 0, 0, 1.80, 0.16, 0.62)
-  addBox(mDesk, shellTop, 0, 0.085, 0.02, 1.78, 0.012, 0.58)
-  addBox(mDesk, shellGrey, 0, -0.50, 0.27, 1.76, 0.86, 0.08)
-  addBox(mDesk, rubber, 0, 0.075, 0.31, 1.80, 0.035, 0.03)
+  addBox(modG, shellGrey, CX, 0.52, -0.98, 1.81, 0.92, 0.38)
 
   // Instrument tier, tilted up towards the driver, in three angled sections.
   const tier = (x: number, z: number, ry: number) => {
     const g = new T.Group()
-    g.position.set(CX + x, 1.20, -1.17 + z)
+    g.position.set(CX + x, 1.25, -1.17 + z)
     g.rotation.order = 'YXZ'
     g.rotation.set(-0.55, ry, 0)
     modG.add(g)
     return g
   }
   const wingL = tier(-0.66, 0.16, 0.55)
-  const mid = tier(0.0, 0, 0.12)
-  const wingR = tier(0.62, -0.02, -0.08)
-  const housing = solid(0x2b2f34)
-  for (const [g, w] of [[wingL, 0.50], [mid, 0.82], [wingR, 0.54]] as const) {
-    addBox(g, housing, 0, 0, -0.04, w, 0.31, 0.10)
-    addBox(g, fasciaMat, 0, 0, 0.012, w - 0.03, 0.29, 0.01)
+  const mid = tier(0, 0, 0)
+  // The main display, diagnostics and gauges share a single fascia plane.
+  // Separate rotations made their edges overlap and broke the continuous visor.
+  const wingR = new T.Group()
+  wingR.position.x = 0.68
+  mid.add(wingR)
+  addBox(wingL, housing, 0, 0, -0.04, 0.50, 0.31, 0.10)
+  addBox(wingL, fasciaMat, 0, 0, 0.012, 0.47, 0.29, 0.01)
+  addBox(mid, housing, 0.27, 0, -0.04, 1.40, 0.31, 0.10)
+  addBox(mid, fasciaMat, 0.27, 0, 0.012, 1.37, 0.29, 0.01)
+  // Each visor follows its housing and meets the adjoining section at the seam.
+  addBox(mid, housing, 0.27, 0.158, -0.04, 1.42, 0.025, 0.15)
+  addBox(mid, shellTop, 0.27, 0.178, -0.03, 1.44, 0.018, 0.17)
+  addBox(wingL, housing, 0, 0.158, -0.04, 0.50, 0.025, 0.15)
+  addBox(wingL, shellTop, 0, 0.178, -0.03, 0.52, 0.018, 0.17)
+  // Close the wedge between the angled CCTV wing and the straight fascia.
+  // Joining transformed edges keeps the seam sealed along its entire height.
+  const joinSections = (leftX: number, rightX: number, bottom: number, top: number, back: number, front: number, material: T.Material) => {
+    wingL.updateMatrix(); mid.updateMatrix()
+    const vertices: number[] = []
+    for (const [section, x] of [[wingL, leftX], [mid, rightX]] as const) {
+      for (const [y, z] of [[bottom, back], [bottom, front], [top, front], [top, back]]) {
+        const v = new T.Vector3(x, y, z).applyMatrix4(section.matrix)
+        vertices.push(v.x, v.y, v.z)
+      }
+    }
+    const geo = new T.BufferGeometry()
+    geo.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+    geo.setIndex([
+      0, 1, 2, 0, 2, 3, 4, 7, 6, 4, 6, 5,
+      1, 5, 6, 1, 6, 2, 0, 3, 7, 0, 7, 4,
+      0, 4, 5, 0, 5, 1, 3, 2, 6, 3, 6, 7,
+    ])
+    const flat = geo.toNonIndexed()
+    geo.dispose()
+    flat.computeVertexNormals()
+    modG.add(new T.Mesh(flat, material))
   }
-  // One continuous backing and a light-grey visor over the whole tier, so
-  // no gaps open between the angled sections.
-  addBox(mid, housing, 0, -0.02, -0.10, 2.0, 0.34, 0.05)
-  // Visor sitting directly on the housing, with a filler so no gap shows.
-  addBox(mid, housing, 0.05, 0.158, -0.06, 1.55, 0.03, 0.16)
-  addBox(mid, shellTop, 0.05, 0.170, -0.03, 1.55, 0.025, 0.21)
-  addBox(wingL, housing, 0, 0.158, -0.06, 0.50, 0.03, 0.16)
-  addBox(wingL, shellTop, 0, 0.170, -0.03, 0.50, 0.025, 0.21)
+  joinSections(0.22, -0.40, -0.148, 0.155, -0.08, 0.008, fasciaMat)
+  joinSections(0.23, -0.42, 0.169, 0.187, -0.10, 0.045, shellTop)
   // Speaker grille beside the centre screen.
   const speaker = makeFasciaPlate(64, 64, c => {
     c.fillStyle = '#1a1d21'; c.fillRect(0, 0, 64, 64)
@@ -483,86 +605,155 @@ export function createCabRig(scene: T.Scene): CabRig {
   }
   screen(wingL, mCctv.mat, 0.38, 0.25, 0)
   screen(mid, mCenter.mat, 0.66, 0.23, 0.04, 0.01)
-  screen(wingR, mDiag.mat, 0.26, 0.21, -0.08)
-  screen(wingR, mMano.mat, 0.10, 0.22, 0.17)
+  screen(wingR, mDiag.mat, 0.23, 0.23, -0.09, 0.01)
+  screen(wingR, mMano.mat, 0.11, 0.22, 0.16, 0.01)
 
-  // Gooseneck PA microphone between the left wing and the centre screen.
-  addCyl(mid, blackGrip, 0.006, 0.006, 0.18, 8, -0.40, 0.08, 0.08, 0.9, 0, 0)
-  addCyl(mid, blackGrip, 0.013, 0.013, 0.03, 10, -0.40, 0.13, 0.16, 0.9, 0, 0)
+  const cable = (parent: T.Group, points: number[][], radius: number) => {
+    const path = new T.CatmullRomCurve3(points.map(([x,y,z]) => new T.Vector3(x,y,z)))
+    parent.add(new T.Mesh(new T.TubeGeometry(path, 32, radius, 8), blackGrip))
+  }
+  cable(mid, [[-.36,0,.025],[-.35,0,.11],[-.26,.045,.15],[-.18,.12,.16]], .004)
+  addCyl(mid, blackGrip, .014,.011,.06,20,-.16,.14,.16,0,0,-.78)
+  addCyl(mid, rubber, .018,.018,.045,20,-.36,0,.045,Math.PI/2)
+  for (const x of [-.398,.396,.735,.935]) for (const y of [-.128,.128])
+    addCyl(mid, chrome, .006,.006,.005,12,x,y,.02,Math.PI/2)
 
   // Lower deck on the console top: emergency mushroom and door buttons on
   // the left, the controller in the middle, the signal buttons on the right.
   const deckPlate = new T.Group()
-  deckPlate.position.set(CX, 1.11, -0.88)
+  deckPlate.position.set(CX, 1.10, -0.88)
   deckPlate.rotation.x = 0.10
   modG.add(deckPlate)
-  const leftPlateMat = makeFasciaPlate(256, 128, c => {
-    c.fillStyle = '#1d2227'; c.fillRect(0, 0, 256, 128)
-    c.strokeStyle = '#dde3e8'; c.lineWidth = 4; c.strokeRect(6, 6, 244, 116)
-    for (const [bx, by] of [[150, 46], [196, 46], [150, 90], [196, 90]]) {
-      c.fillStyle = '#c8d0d6'; c.beginPath(); c.arc(bx, by, 12, 0, Math.PI * 2); c.fill()
-    }
-    c.fillStyle = '#f5b700'; c.fillRect(30, 24, 74, 80)
-  })
-  const rightPlateMat = makeFasciaPlate(384, 128, c => {
-    c.fillStyle = '#1d2227'; c.fillRect(0, 0, 384, 128)
-    c.strokeStyle = '#dde3e8'; c.lineWidth = 4; c.strokeRect(6, 6, 372, 116)
-    const row = [['#f2f4f6',42],['#28a745',92],['#f5b700',142],['#e63946',192],['#e63946',242],['#e63946',292],['#f2f4f6',342]] as const
-    for (const [col, x] of row) {
-      c.fillStyle = '#b4bcc4'; c.beginPath(); c.arc(x, 66, 16, 0, Math.PI * 2); c.fill()
-      c.fillStyle = col; c.beginPath(); c.arc(x, 66, 11, 0, Math.PI * 2); c.fill()
-    }
-    for (const x of [92, 192, 292]) {
-      c.fillStyle = '#d4dce2'; c.beginPath(); c.arc(x, 32, 8, 0, Math.PI * 2); c.fill()
-    }
-  })
-  const lp = new T.Mesh(new T.PlaneGeometry(0.30, 0.15), leftPlateMat)
-  lp.rotation.x = -Math.PI / 2; lp.position.set(-0.36, 0, 0.06); deckPlate.add(lp)
-  const rp = new T.Mesh(new T.PlaneGeometry(0.46, 0.15), rightPlateMat)
-  rp.rotation.x = -Math.PI / 2; rp.position.set(0.44, 0, 0.02); deckPlate.add(rp)
-  // Red emergency-stop mushroom on the yellow pad.
-  addCyl(deckPlate, red, 0.03, 0.03, 0.03, 16, -0.43, 0.02, 0.06)
-  addCyl(deckPlate, red, 0.045, 0.04, 0.02, 16, -0.43, 0.045, 0.06)
+  // In plan the console wraps around the seat, with a deeper shelf for the radio.
+  const outline = new T.Shape()
+  outline.moveTo(-1.12,.39)
+  outline.lineTo(.98,.39)
+  outline.lineTo(.98,-.23)
+  outline.quadraticCurveTo(.98,-.31,.86,-.31)
+  outline.bezierCurveTo(.70,-.31,.77,-.205,.57,-.205)
+  outline.lineTo(-.12,-.205)
+  outline.bezierCurveTo(-.38,-.205,-.31,-.41,-.56,-.41)
+  outline.lineTo(-1.04,-.41)
+  outline.quadraticCurveTo(-1.12,-.41,-1.12,-.32)
+  outline.closePath()
+  const desk = new T.Mesh(new T.ExtrudeGeometry(outline, {
+    depth:.105, bevelSize:.018, bevelThickness:.018, bevelSegments:5,
+  }), shellTop)
+  desk.rotation.x = -Math.PI/2
+  desk.position.y = -.123
+  deckPlate.add(desk)
 
-  // Controller: chrome stem and T-grip in a slotted barrel.
-  addBox(deckPlate, housing, 0, 0.015, 0.09, 0.20, 0.03, 0.24)
-  const quadrant = makeFasciaPlate(128, 160, c => {
-    c.fillStyle = '#16191c'; c.fillRect(0, 0, 128, 160)
-    c.fillStyle = '#0a0b0d'; c.fillRect(56, 10, 16, 140)
-    c.fillStyle = '#d7dde2'; c.font = '700 14px Arial'
-    ;['X3', 'X2', 'X1', '0', 'T1', 'T2'].forEach((n, i) => c.fillText(n, n.length > 1 ? 82 : 86, 24 + i * 25))
+  // Layout coordinates are millimetres from the rear left corner of each insert.
+  const white = 0xe5edf0, dark = 0x171a1e
+  const capMaterials = new Map<number,T.Material>()
+  function insert(left: number, width: number, draw: (ctx: CanvasRenderingContext2D) => void) {
+    const mat = makeFasciaPlate(width, 320, c => {
+      c.fillStyle = '#22292e'; c.fillRect(0,0,width,320)
+      c.strokeStyle = '#d0d7d9'; c.lineWidth = 2.5
+      c.beginPath(); c.roundRect(6,6,width-12,308,16); c.stroke()
+      for (const x of [13,width-13]) for (const y of [13,307]) {
+        c.fillStyle = '#adb6ba'; c.beginPath(); c.arc(x,y,4,0,Math.PI*2); c.fill()
+        c.fillStyle = '#353b40'; c.fillRect(x-3,y-1,6,2)
+      }
+      c.textAlign = 'center'; c.font = '600 10px Arial'; c.fillStyle = '#eff3f4'
+      draw(c)
+    })
+    const face = new T.Mesh(new T.PlaneGeometry(width/1000,.32),mat)
+    face.rotation.x = -Math.PI/2
+    face.position.set(left+width/2000,.002,.014)
+    deckPlate.add(face)
+  }
+  function key(x:number, y:number, color:number, r=17) {
+    const z=y/1000-.146
+    if (!capMaterials.has(color)) capMaterials.set(color, solid(color))
+    addCyl(deckPlate, chrome,(r+4)/1000,(r+6)/1000,.006,24,x,.005,z)
+    addCyl(deckPlate, capMaterials.get(color)!,r/1000,(r+1)/1000,.009,24,x,.012,z)
+  }
+  insert(-.476,320,c=>{
+    c.fillText('TƏCİLİ ƏYLƏC',99,48); c.fillText('REJİM',234,48)
+    c.fillText('QAPILAR',161,153); c.fillText('SOL',161,233); c.fillText('SAĞ',247,233)
   })
-  const qd = new T.Mesh(new T.PlaneGeometry(0.15, 0.19), quadrant)
-  qd.rotation.x = -Math.PI / 2; qd.position.set(0, 0.032, 0.09); deckPlate.add(qd)
+  key(-.377,93,0xd32920,24)
+  addCyl(deckPlate,red,.034,.026,.023,32,-.377,.028,-.053)
+  key(-.242,93,dark,22)
+  addBox(deckPlate,blackGrip,-.242,.024,-.053,.011,.022,.048,0,-.45)
+  for (const [x,y,col] of [[70,194,dark],[161,194,white],[247,194,white],[119,268,dark],[247,268,white]])
+    key(-.476+x/1000,y,col,21)
+
+  insert(-.156,330,()=>{})
   const modLever = new T.Group()
-  modLever.position.set(0, 0.035, 0.09)
+  modLever.position.set(.009,.003,.018)
   deckPlate.add(modLever)
-  addCyl(modLever, chrome, 0.008, 0.008, 0.09, 10, 0, 0.045, 0)
-  addCyl(modLever, blackGrip, 0.017, 0.015, 0.10, 12, 0, 0.092, 0, 0, 0, Math.PI / 2)
-
-  // Keypad telephone on a low angled panel at the left.
-  const phone = new T.Group()
-  phone.position.set(CX - 0.78, 0.92, -0.62)
-  phone.rotation.order = 'YXZ'
-  phone.rotation.set(-0.5, 0.6, 0)
-  modG.add(phone)
-  addBox(phone, shellGrey, 0, 0, -0.02, 0.36, 0.26, 0.06)
-  const keypad = makeFasciaPlate(256, 192, c => {
-    c.fillStyle = '#16191c'; c.fillRect(0, 0, 256, 192)
-    c.fillStyle = '#9fb7c4'; c.fillRect(20, 16, 120, 56)
-    c.fillStyle = '#d7dde2'
-    for (let r = 0; r < 4; r++) for (let k = 0; k < 3; k++) c.fillRect(24 + k * 40, 88 + r * 24, 30, 16)
+  for (const x of [-.06,.078])
+    addCyl(deckPlate, housing,.083,.083,.116,48,x,-.031,.018,0,0,Math.PI/2)
+  const scale = makeFasciaPlate(116,160,c=>{
+    c.fillStyle='#161b20'; c.fillRect(0,0,116,160)
+    c.font='bold 12px Arial'; c.fillStyle='#f0f2f4'
+    for(let i=0;i<7;i++) {
+      c.fillRect(6,19+i*20,12,2); c.fillText(notchLabel(3-i),24,24+i*20)
+    }
   })
-  const kp = new T.Mesh(new T.PlaneGeometry(0.22, 0.17), keypad)
-  kp.position.set(-0.05, 0, 0.012)
-  phone.add(kp)
-  addBox(phone, blackGrip, 0.12, 0, 0.03, 0.05, 0.22, 0.05)
+  // Project the seven notch markings along the curved face, towards the seat.
+  const band = new T.PlaneGeometry(.116,.16,1,32)
+  const pos = band.getAttribute('position')
+  for (let i=0;i<pos.count;i++) {
+    const angle = .26 - pos.getY(i)*10
+    pos.setXYZ(i,pos.getX(i),.084*Math.cos(angle),.084*Math.sin(angle))
+  }
+  band.computeVertexNormals()
+  const arc = new T.Mesh(band,scale)
+  arc.position.set(.078,-.031,.018)
+  deckPlate.add(arc)
+  addCyl(modLever,blackGrip,.011,.014,.123,24,0,.061,0)
+  addCyl(modLever,blackGrip,.021,.021,.132,32,0,.124,0,0,0,Math.PI/2)
+  for(const x of [-.065,.065]) addCyl(modLever,housing,.022,.022,.006,24,x,.124,0,0,0,Math.PI/2)
 
-  // Windscreen wiper, parked along the bottom of the glass.
+  const rows = [[white,white,dark,white,0xf5ae19,dark],
+    [0x28bcb1,0xf5ae19,dark,0xe12925,0xe12925,0xe12925]]
+  insert(.174,434,c=>{
+    c.fillText('İDARƏETMƏ',100,42); c.fillText('SİQNAL',315,42)
+    c.fillText('QAPILAR',80,125); c.fillText('ƏYLƏC',315,125)
+    c.fillText('EHTİYAT',51,222); c.fillText('İŞIQ',381,222)
+  })
+  rows.forEach((row,i)=>row.forEach((color,j)=>key(.225+j*.066,80+i*86,color,19)))
+  key(.225,260,dark,21); key(.555,260,white,21)
+  insert(.608,260,c=>{
+    c.fillText('RABİTƏ',130,38); c.fillText('SƏS',166,138)
+  })
+  for(const x of [.686,.782]) for(const y of [87,178,254]) key(x,y,y===254?dark:white,y===87?24:17)
+  const handset = new T.Group()
+  handset.position.set(.889,.041,.002)
+  handset.rotation.y=-.21
+  deckPlate.add(handset)
+  addBox(handset,blackGrip,0,.012,0,.051,.04,.26)
+  for(const z of [-.112,.112]) addBox(handset,rubber,0,0,z,.078,.077,.074)
+  cable(deckPlate,[[.865,.046,.134],[.869,.019,.223],[.81,.014,.253],[.735,.015,.212],[.647,.005,.158]],.008)
+
+  const phone = new T.Group()
+  phone.position.set(-.759,.031,.202)
+  phone.rotation.y=.52
+  deckPlate.add(phone)
+  addBox(phone,rubber,0,0,0,.416,.056,.19)
+  const keypad = makeFasciaPlate(386,160,c=>{
+    c.fillStyle='#22292f'; c.fillRect(0,0,386,160)
+    c.fillStyle='#a6d1df'; c.fillRect(26,31,154,76)
+    c.fillStyle='#224251'; c.font='bold 18px monospace'; c.fillText('01   RADİO',39,76)
+    for(let j=0;j<4;j++) for(let i=0;i<5;i++){
+      c.fillStyle=i===4?'#769794':'#d5dbde'
+      c.fillRect(211+i*33,17+j*34,24,22)
+      c.fillStyle='#121820'; c.font='bold 12px Arial'
+      c.fillText(String((i+j*5)%10),219+i*33,33+j*34)
+    }
+  })
+  const kp = new T.Mesh(new T.PlaneGeometry(.386,.16),keypad)
+  kp.rotation.x=-Math.PI/2; kp.position.y=.029; phone.add(kp)
+
+  // Windscreen wiper: parked neatly along bottom glass edge, sweeps cleanly across the view on [K].
   const modWiper = new T.Group()
-  modWiper.position.set(0.32, 1.32, -1.29)
+  modWiper.position.set(0.30, 1.48, -1.26)
   modG.add(modWiper)
-  addBox(modWiper, rubber, 0, 0.22, 0, 0.012, 0.44, 0.012)
+  addBox(modWiper, rubber, 0, 0.29, 0, 0.014, 0.58, 0.014)
+  addBox(modWiper, chrome, 0, 0.42, 0.008, 0.022, 0.34, 0.008)
 
   // ===================== 2. RETRO 81-717 CAB =====================
   const retG = new T.Group()
@@ -628,9 +819,10 @@ export function createCabRig(scene: T.Scene): CabRig {
   addCyl(retBrake, rBakelite, 0.014, 0.018, 0.13, 10, -0.07, 0.02, 0.02, 0, 0, Math.PI / 2)
 
   const retWiper = new T.Group()
-  retWiper.position.set(0.34, 1.32, -1.29)
+  retWiper.position.set(0.32, 1.48, -1.26)
   retG.add(retWiper)
-  addBox(retWiper, rubber, 0, 0.20, 0, 0.01, 0.40, 0.01)
+  addBox(retWiper, rubber, 0, 0.28, 0, 0.014, 0.56, 0.014)
+  addBox(retWiper, rSilver, 0, 0.40, 0.008, 0.022, 0.32, 0.008)
 
   return {
     root,

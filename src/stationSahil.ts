@@ -31,19 +31,30 @@ function marbleMat(hex: string, vein: string, seed: number) {
   const m = label(512, 512, c => {
     c.fillStyle = hex; c.fillRect(0, 0, 512, 512)
     const r = random(seed)
-    for (let v = 0; v < 28; v++) {
-      c.strokeStyle = v % 2 ? vein : 'rgba(255,248,242,0.34)'
-      c.lineWidth = 2 + r() * 7
-      const sx = r() * 512
-      c.beginPath(); c.moveTo(sx, 0); c.bezierCurveTo(sx + 40, 170, sx - 40, 340, sx + 20, 512); c.stroke()
-    }
-    c.strokeStyle = 'rgba(48,36,36,0.32)'; c.lineWidth = 2
-    for (let k = 0; k <= 512; k += 128) {
-      c.beginPath(); c.moveTo(0, k); c.lineTo(512, k); c.stroke()
-      c.beginPath(); c.moveTo(k, 0); c.lineTo(k, 512); c.stroke()
+    for (let row = 0; row < 4; row++) for (let col = 0; col < 2; col++) {
+      const off = (row % 2) * 128
+      const shade = (r() - .5) * .06
+      const drawSlab = (x0: number) => {
+        const y0 = row * 128
+        c.save(); c.beginPath(); c.rect(x0, y0, 256, 128); c.clip()
+        c.fillStyle = hex; c.fillRect(x0, y0, 256, 128)
+        c.fillStyle = shade > 0 ? `rgba(255,255,255,${shade})` : `rgba(0,0,0,${-shade})`
+        c.fillRect(x0, y0, 256, 128)
+        for (let v = 0; v < 5; v++) {
+          const sx = x0 + r() * 256, sy = y0 + r() * 128
+          const ang = -0.3 + (r() - .5) * .45, len = 65 + r() * 110
+          c.strokeStyle = v === 0 ? vein : 'rgba(255,248,242,0.18)'
+          c.lineWidth = 1.2 + r() * 2.6
+          c.beginPath(); c.moveTo(sx, sy); c.quadraticCurveTo(sx + Math.cos(ang) * len * .5, sy + Math.sin(ang) * len * .5 + (r() - .5) * 14, sx + Math.cos(ang) * len, sy + Math.sin(ang) * len); c.stroke()
+        }
+        c.strokeStyle = 'rgba(48,36,36,0.22)'; c.lineWidth = 2; c.strokeRect(x0, y0, 256, 128)
+        c.restore()
+      }
+      const base = (col * 256 + off) % 512
+      drawSlab(base); if (base + 256 > 512) drawSlab(base - 512)
     }
   })
-  m.roughness = .26; m.metalness = .05
+  m.roughness = .36; m.metalness = .04; m.envMapIntensity = .08
   return tileMat(m)
 }
 
@@ -62,7 +73,7 @@ function graniteMat(hex: string, seed: number) {
       c.beginPath(); c.moveTo(0, k); c.lineTo(512, k); c.stroke()
     }
   })
-  m.roughness = .36; m.metalness = .04; m.envMapIntensity = .04
+  m.roughness = .48; m.metalness = .03; m.envMapIntensity = .02
   return tileMat(m)
 }
 

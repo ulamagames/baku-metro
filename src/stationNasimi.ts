@@ -28,21 +28,38 @@ function tileMat(m: T.MeshStandardMaterial, rx = 1, ry = 1) {
 
 function whiteVeinedMarble() {
   const m = label(512, 512, c => {
-    c.fillStyle = '#eaedf0'; c.fillRect(0, 0, 512, 512)
+    c.fillStyle = '#e6e8eb'; c.fillRect(0, 0, 512, 512)
     const r = random(2008)
-    for (let v = 0; v < 26; v++) {
-      c.strokeStyle = v % 3 === 0 ? 'rgba(66,72,82,0.34)' : 'rgba(130,136,144,0.2)'
-      c.lineWidth = 1.5 + r() * 5.5
-      const sx = r() * 512
-      c.beginPath(); c.moveTo(sx, 0); c.bezierCurveTo(sx + 50, 170, sx - 50, 340, sx + 30, 512); c.stroke()
-    }
-    c.strokeStyle = 'rgba(72,76,82,0.32)'; c.lineWidth = 2
-    for (let k = 0; k <= 512; k += 128) {
-      c.beginPath(); c.moveTo(0, k); c.lineTo(512, k); c.stroke()
-      c.beginPath(); c.moveTo(k, 0); c.lineTo(k, 512); c.stroke()
+    for (let row = 0; row < 4; row++) for (let col = 0; col < 2; col++) {
+      const off = (row % 2) * 128
+      const d = Math.floor(r() * 10) - 5
+      const drawSlab = (x0: number) => {
+        const y0 = row * 128
+        c.save()
+        c.beginPath(); c.rect(x0, y0, 256, 128); c.clip()
+        c.fillStyle = `rgb(${232 + d},${234 + d},${237 + d})`
+        c.fillRect(x0, y0, 256, 128)
+        for (let v = 0; v < 5; v++) {
+          const sx = x0 + r() * 256, sy = y0 + r() * 128
+          const ang = -0.35 + (r() - 0.5) * 0.45
+          const len = 70 + r() * 120
+          c.strokeStyle = v === 0 ? 'rgba(95,102,114,0.14)' : 'rgba(140,146,156,0.09)'
+          c.lineWidth = 1 + r() * 2.8
+          c.beginPath()
+          c.moveTo(sx, sy)
+          c.quadraticCurveTo(sx + Math.cos(ang) * len * .5 + (r() - .5) * 18, sy + Math.sin(ang) * len * .5 + (r() - .5) * 14, sx + Math.cos(ang) * len, sy + Math.sin(ang) * len)
+          c.stroke()
+        }
+        c.strokeStyle = 'rgba(100,106,114,0.22)'; c.lineWidth = 2
+        c.strokeRect(x0, y0, 256, 128)
+        c.restore()
+      }
+      const base = (col * 256 + off) % 512
+      drawSlab(base)
+      if (base + 256 > 512) drawSlab(base - 512)
     }
   })
-  m.roughness = .24; m.metalness = .04
+  m.roughness = .36; m.metalness = .04; m.envMapIntensity = .08
   return tileMat(m)
 }
 
@@ -61,7 +78,7 @@ function redGraniteMat(hex: string) {
       c.beginPath(); c.moveTo(0, k); c.lineTo(512, k); c.stroke()
     }
   })
-  m.roughness = .36; m.metalness = .04; m.envMapIntensity = .04
+  m.roughness = .52; m.metalness = .03; m.envMapIntensity = .02
   return tileMat(m)
 }
 
@@ -143,8 +160,8 @@ export async function buildNasimi(root: T.Group) {
       const cx = s * COL_X
       box(g, blackMarble, cx, .1, z, .92, .2, .92)
       box(g, f.pylonMarble, cx, 2.38, z, .82, 4.36, .82)
-      for (const dx of [-.38, .38]) for (const dz of [-.38, .38]) {
-        box(g, blackMarble, cx + dx, 2.38, z + dz, .1, 4.36, .1)
+      for (const dx of [-.40, .40]) for (const dz of [-.40, .40]) {
+        box(g, blackMarble, cx + dx, 2.38, z + dz, .048, 4.36, .048)
       }
       box(g, blackMarble, cx, 4.62, z, .96, .18, .96)
       block(cx, z, .94, .94, 4)

@@ -33,16 +33,28 @@ function creamMarbleMat() {
   const m = label(512, 512, c => {
     c.fillStyle = '#e7dfd2'; c.fillRect(0, 0, 512, 512)
     const r = random(20)
-    for (let v = 0; v < 22; v++) {
-      c.strokeStyle = v % 2 ? 'rgba(170,152,130,0.22)' : 'rgba(255,250,242,0.38)'
-      c.lineWidth = 2 + r() * 7
-      const x = r() * 512
-      c.beginPath(); c.moveTo(x, 0); c.bezierCurveTo(x + 20, 170, x - 20, 340, x + 10, 512); c.stroke()
+    for (let row = 0; row < 4; row++) for (let col = 0; col < 2; col++) {
+      const off = (row % 2) * 128
+      const d = Math.floor(r() * 10) - 5
+      const drawSlab = (x0: number) => {
+        const y0 = row * 128
+        c.save(); c.beginPath(); c.rect(x0, y0, 256, 128); c.clip()
+        c.fillStyle = `rgb(${231 + d},${223 + d},${210 + d})`; c.fillRect(x0, y0, 256, 128)
+        for (let v = 0; v < 5; v++) {
+          const sx = x0 + r() * 256, sy = y0 + r() * 128
+          const ang = -0.3 + (r() - .5) * .4, len = 65 + r() * 110
+          c.strokeStyle = v === 0 ? 'rgba(155,136,114,0.14)' : 'rgba(255,250,242,0.22)'
+          c.lineWidth = 1.2 + r() * 2.8
+          c.beginPath(); c.moveTo(sx, sy); c.quadraticCurveTo(sx + Math.cos(ang) * len * .5, sy + Math.sin(ang) * len * .5 + (r() - .5) * 14, sx + Math.cos(ang) * len, sy + Math.sin(ang) * len); c.stroke()
+        }
+        c.strokeStyle = 'rgba(110,98,86,0.22)'; c.lineWidth = 2; c.strokeRect(x0, y0, 256, 128)
+        c.restore()
+      }
+      const base = (col * 256 + off) % 512
+      drawSlab(base); if (base + 256 > 512) drawSlab(base - 512)
     }
-    c.strokeStyle = 'rgba(110,98,86,0.28)'; c.lineWidth = 3
-    for (let y = 128; y < 512; y += 128) { c.beginPath(); c.moveTo(0, y); c.lineTo(512, y); c.stroke() }
   })
-  m.roughness = .28; m.metalness = .04
+  m.roughness = .36; m.metalness = .04; m.envMapIntensity = .08
   return tileMat(m)
 }
 
