@@ -27,7 +27,7 @@ const isRunKey=(code:string)=>code==='ShiftLeft'||code==='ShiftRight'
 const lane=(x:number)=>escalator.lanes.reduce((a,b)=>Math.abs(b-x)<Math.abs(a-x)?b:a)
 const decks=3.65
 function inShaft(p:T.Vector2){
-  if(stationState.current==='ganclik')return Math.abs(p.x)<3.2 && p.y>42.6
+  if(stationState.current==='ganclik')return Math.abs(p.x)<3.2 && p.y>42.6 && p.y<57.1
   // The landing and shaft between the end walls, then the vestibule upstairs.
   return Math.abs(p.x)<4.6 && p.y>42.6 && (Math.abs(p.x)<3 || p.y>43.3) || Math.abs(p.x)<8.1 && p.y>85.5
 }
@@ -36,12 +36,12 @@ function onSteps(p:T.Vector2,upstairs:boolean){
   return p.y>lower && p.y<upper+.25 && Math.abs(p.x)<decks && !(upstairs && p.y>upper)
 }
 function elevation(p:T.Vector2,upstairs:boolean){
+  if(ride.aboard>=0 || !inShaft(p))return 0
   if(stationState.current==='ganclik'){
     if(p.y<=44.5)return 0
     if(p.y>=52.5)return 3.6
     return 3.6*(p.y-44.5)/8
   }
-  if(!inShaft(p))return 0
   if(onSteps(p,upstairs))return heightAt(p.y)
   return p.y>escalator.top?escalator.rise:0
 }
@@ -137,6 +137,7 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
       document.body.classList.remove('journey')
       pos.set(start.x,start.z)
       last.copy(pos)
+      velocity.set(0,0)
       rise=0
     }
   })
