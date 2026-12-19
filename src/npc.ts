@@ -140,7 +140,7 @@ export async function waitingPassenger(root:T.Group, x:number, z:number, facing:
 // The passenger as a full 3D model (portret.glb, ~1.80 m, feet at y = 0,
 // facing +z), standing on the platform.
 export async function portraitPassenger(root:T.Group, x:number, z:number, facing:number) {
-  const gltf=await new GLTFLoader().loadAsync(import.meta.env.BASE_URL+'mosaics/portret.glb')
+  const gltf=await new GLTFLoader().loadAsync(import.meta.env.BASE_URL+'mosaics/Xaliq.glb')
   const g=gltf.scene
   g.position.set(x,0,z)
   g.rotation.y=facing
