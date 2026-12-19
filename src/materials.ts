@@ -70,6 +70,7 @@ function proceduralStationLightTSL(preset:AmbientPreset, p:any, n:any, needBack:
     :preset==='neftchilar'?vec3(.21,.21,.215)
     :preset==='xalqlar'?vec3(.22,.205,.175)
     :preset==='haziaslanov'?vec3(.225,.225,.225)
+    :preset==='inshaatchilar'?vec3(.22,.225,.235)
     :vec3(.22,.21,.195)
   const hi=preset==='28may'?vec3(.34,.35,.365)
     :preset==='elmler'?vec3(.34,.28,.205)
@@ -80,6 +81,7 @@ function proceduralStationLightTSL(preset:AmbientPreset, p:any, n:any, needBack:
     :preset==='neftchilar'?vec3(.34,.345,.355)
     :preset==='xalqlar'?vec3(.36,.335,.29)
     :preset==='haziaslanov'?vec3(.37,.365,.36)
+    :preset==='inshaatchilar'?vec3(.36,.37,.385)
     :vec3(.35,.34,.315)
   // Gentle vertical grounding AO near the floor and slight ceiling brightness so
   // white vaults and plaster ceilings don't turn dark grey.
@@ -282,7 +284,8 @@ export class StationNodeMaterial extends MeshStandardNodeMaterial {
     this.opts=opts
     this.cacheKey=[
       opts.moving,!!opts.weather,opts.organic,!!source.userData.sway,!!source.userData.swim,
-      opts.aged,opts.finish,opts.packedRoughness,opts.packedAO,opts.hasEmissive,!!source.userData.atlasEmissive,!!source.userData.paintEmissive,!!opts.clipFloor,!!opts.reflection
+      opts.aged,opts.finish,opts.packedRoughness,opts.packedAO,opts.hasEmissive,!!source.userData.atlasEmissive,!!source.userData.paintEmissive,!!opts.clipFloor,!!opts.reflection,
+      opts.ambientPreset??'nizami'
     ].join('-')
     this.color.copy(source.color)
     this.roughness=source.roughness
