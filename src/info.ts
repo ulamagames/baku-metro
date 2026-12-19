@@ -286,12 +286,95 @@ function spotsHaziAslanov():Spot[] {
     text:'Three grand glass-lattice chandeliers illuminate the eastern terminus of the line.'}]
 }
 
+const STATION_20YANVAR:Note = {
+  title:'20 Yanvar',
+  english:'Baku Metro · Green line · opened 31 December 1985',
+  text:'Originally opened as 11th Red Army Square and renamed in 1992 to honour the victims of Black January 1990. '+
+    'Cream marble columns carry crimson granite bands beneath tricolor memorial ceiling medallions.',
+}
+
+const STATION_MEMARECEMI:Note = {
+  title:'Memar Əcəmi',
+  english:'Baku Metro · Green line · opened 31 December 1985',
+  text:'Named after the renowned medieval architect Ajami Nakhchivani. Thirty-two yellow-ochre and grey marble '+
+    'columns stand beneath octagonal coffered chandeliers and white-inlaid granite floors; transfers to the Purple line.',
+}
+
+const STATION_NASIMI:Note = {
+  title:'Nəsimi',
+  english:'Baku Metro · Green line · opened 9 October 2008',
+  text:'Honours the great poet and thinker İmadəddin Nəsimi. Light veined marble walls and columns framed in '+
+    'crisp black marble contrast warmly with polished red granite flooring.',
+}
+
+const STATION_AZADLIQ:Note = {
+  title:'Azadlıq prospekti',
+  english:'Baku Metro · Green line · opened 30 December 2009',
+  text:'The first single-vault (column-free) station in Baku Metro history. A sweeping white concrete vault '+
+    'opens unobstructed beneath bold multi-tier modern chandeliers.',
+}
+
+const STATION_DARNAGUL:Note = {
+  title:'Dərnəgül',
+  english:'Baku Metro · Green line · opened 29 June 2011',
+  text:'The northern terminus of the Green line and Baku\'s second single-vault station. Linear ceiling lighting '+
+    'and turquoise-gold buta ornamental panels define the wide column-free hall.',
+}
+
+const STATION_SAHIL:Note = {
+  title:'Sahil',
+  english:'Baku Metro · Red line · opened 6 November 1967',
+  text:'Deep three-vault pylon station beside Baku Boulevard, reconstructed in 2017–2018. Its cerulean vault '+
+    'evokes the Caspian Sea above sandy marble pylons and Rosso Levanto crimson track walls.',
+}
+
+const STATION_ICHERISHEHER:Note = {
+  title:'İçərişəhər',
+  english:'Baku Metro · Red line · opened 6 November 1967',
+  text:'Western terminus of the Red line beside the historic Old City, completely renovated in 2008–2009. '+
+    'Warm Baku ağlay limestone pylons frame ceramic panels depicting the Maiden Tower and fortress walls.',
+}
+
+function spots20Yanvar():Spot[] {
+  return [{x:0,z:-hall.hallEnd+3,y:0,radius:4.5,title:'20 Yanvar · 1990',english:'Black January memorial',
+    text:'Red carnation and tricolor motifs commemorate the tragedy of 20 January 1990.'}]
+}
+function spotsMemarEcemi():Spot[] {
+  return [{x:0,z:29,y:0,radius:3.5,title:'Bənövşəyi xəttə keçid',english:'Transfer to Memar Əcəmi-2',
+    text:'Connects the Green line with the modern Purple line running toward Avtovağzal and 8 Noyabr.'}]
+}
+function spotsNasimi():Spot[] {
+  return [{x:0,z:-hall.hallEnd+3,y:0,radius:4.5,title:'İmadəddin Nəsimi',english:'1369–1417',
+    text:'Poet and philosopher whose verses shaped Azerbaijani literary tradition.'}]
+}
+function spotsAzadliq():Spot[] {
+  return [{x:0,z:0,y:0,radius:4.0,title:'İlk təktağlı stansiya',english:'First single-vault hall',
+    text:'Favourable limestone rock allowed engineers to build the wide column-free arch in 2009.'}]
+}
+function spotsDarnagul():Spot[] {
+  return [{x:0,z:0,y:0,radius:4.0,title:'Buta ornamentləri',english:'Green line northern terminus',
+    text:'Turquoise and gold buta motifs celebrate Azerbaijani national craftsmanship.'}]
+}
+function spotsSahil():Spot[] {
+  return [{x:0,z:0,y:0,radius:3.8,title:'Dəniz səması və mərmər',english:'Sunrise by the Sea',
+    text:'Cerulean vault, sandy pylons, carpet-pattern friezes, and Rosso Levanto red marble track walls.'}]
+}
+function spotsIcherisheher():Spot[] {
+  return [{x:0,z:-hall.hallEnd+3,y:0,radius:4.5,title:'Qız Qalası',english:'Old City (UNESCO)',
+    text:'Steps from the surface glass pyramid stand the medieval walls of İçərişəhər and the Maiden Tower.'}]
+}
+
 export function visitorNotes(captions:string[]) {
   const card=document.getElementById('note')!
   const title=card.querySelector('h2')!
   const english=card.querySelector('h3')!
   const text=card.querySelector('p')!
   const lists = {
+    darnagul: spotsDarnagul(),
+    azadliq: spotsAzadliq(),
+    nasimi: spotsNasimi(),
+    memarecemi: spotsMemarEcemi(),
+    '20yanvar': spots20Yanvar(),
     inshaatchilar: spotsInshaatchilar(),
     elmler: spotsElmler(),
     nizami: spots(captions),
@@ -305,8 +388,15 @@ export function visitorNotes(captions:string[]) {
     xalqlar: spotsXalqlar(),
     ahmadli: spotsAhmadli(),
     haziaslanov: spotsHaziAslanov(),
+    sahil: spotsSahil(),
+    icherisheher: spotsIcherisheher(),
   }
   const greetings = {
+    darnagul: STATION_DARNAGUL,
+    azadliq: STATION_AZADLIQ,
+    nasimi: STATION_NASIMI,
+    memarecemi: STATION_MEMARECEMI,
+    '20yanvar': STATION_20YANVAR,
     inshaatchilar: STATION_INSHAATCHILAR,
     elmler: STATION_ELMLER,
     nizami: STATION,
@@ -320,6 +410,8 @@ export function visitorNotes(captions:string[]) {
     xalqlar: STATION_XALQLAR,
     ahmadli: STATION_AHMADLI,
     haziaslanov: STATION_HAZIASLANOV,
+    sahil: STATION_SAHIL,
+    icherisheher: STATION_ICHERISHEHER,
   }
   let lastStation=stationState.current
   let list=lists[lastStation]

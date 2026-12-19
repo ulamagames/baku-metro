@@ -50,10 +50,12 @@ const matRef=(name:string,type:string):any=>materialReference(name,type)
 export type AmbientPreset =
   | '28may' | 'elmler' | 'ganclik' | 'narimanov' | 'ulduz' | 'inshaatchilar'
   | 'koroglu' | 'qaraqarayev' | 'neftchilar' | 'xalqlar' | 'ahmadli' | 'haziaslanov'
+  | '20yanvar' | 'memarecemi' | 'nasimi' | 'azadliq' | 'darnagul'
+  | 'sahil' | 'icherisheher'
 
 function proceduralStationLightTSL(preset:AmbientPreset, p:any, n:any, needBack:boolean){
   const ny=n.y.mul(.5).add(.5)
-  const shallow=preset!=='28may'&&preset!=='elmler'
+  const shallow=preset!=='28may'&&preset!=='elmler'&&preset!=='sahil'&&preset!=='icherisheher'
   const inShaft=shallow
     ? step(42.5,p.z).mul(step(p.z,58.5)).mul(step(abs(p.x),3.6)).mul(step(-.2,p.y))
     : step(42.5,p.z).mul(step(p.z,97)).mul(step(abs(p.x),8.2)).mul(step(-.2,p.y))
@@ -71,6 +73,13 @@ function proceduralStationLightTSL(preset:AmbientPreset, p:any, n:any, needBack:
     :preset==='xalqlar'?vec3(.22,.205,.175)
     :preset==='haziaslanov'?vec3(.225,.225,.225)
     :preset==='inshaatchilar'?vec3(.22,.225,.235)
+    :preset==='20yanvar'?vec3(.215,.20,.195)
+    :preset==='memarecemi'?vec3(.22,.21,.185)
+    :preset==='nasimi'?vec3(.22,.215,.22)
+    :preset==='azadliq'?vec3(.215,.22,.23)
+    :preset==='darnagul'?vec3(.21,.22,.225)
+    :preset==='sahil'?vec3(.205,.215,.225)
+    :preset==='icherisheher'?vec3(.225,.21,.185)
     :vec3(.22,.21,.195)
   const hi=preset==='28may'?vec3(.34,.35,.365)
     :preset==='elmler'?vec3(.34,.28,.205)
@@ -82,6 +91,13 @@ function proceduralStationLightTSL(preset:AmbientPreset, p:any, n:any, needBack:
     :preset==='xalqlar'?vec3(.36,.335,.29)
     :preset==='haziaslanov'?vec3(.37,.365,.36)
     :preset==='inshaatchilar'?vec3(.36,.37,.385)
+    :preset==='20yanvar'?vec3(.345,.325,.315)
+    :preset==='memarecemi'?vec3(.355,.34,.295)
+    :preset==='nasimi'?vec3(.36,.355,.365)
+    :preset==='azadliq'?vec3(.36,.365,.38)
+    :preset==='darnagul'?vec3(.35,.365,.37)
+    :preset==='sahil'?vec3(.33,.35,.375)
+    :preset==='icherisheher'?vec3(.36,.34,.30)
     :vec3(.35,.34,.315)
   // Gentle vertical grounding AO near the floor and slight ceiling brightness so
   // white vaults and plaster ceilings don't turn dark grey.

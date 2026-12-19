@@ -191,7 +191,14 @@ const GREEN=[
   'N. Nərimanov','Ulduz','Koroğlu','Qara Qarayev','Neftçilər',
   'Xalqlar dostluğu','Əhmədli','Həzi Aslanov',
 ]
-function lineFor(terminus:string, _here:string) {
+const RED=[
+  'İçərişəhər','Sahil','28 May','Gənclik','N. Nərimanov','Ulduz','Koroğlu',
+  'Qara Qarayev','Neftçilər','Xalqlar dostluğu','Əhmədli','Həzi Aslanov',
+]
+function lineFor(terminus:string, here:string) {
+  if(terminus==='İÇƏRİŞƏHƏR' || here==='Sahil' || here==='İçərişəhər') {
+    return {stops:RED,colour:'#d4202a',dir:terminus==='İÇƏRİŞƏHƏR'?-1:1}
+  }
   return {stops:GREEN,colour:'#1f9a48',dir:terminus==='DƏRNƏGÜL'?-1:1}
 }
 function drawRouteMap(s:ReturnType<typeof makeLiveScreen>, terminus:string, here:string, heading:number, lit:boolean){
@@ -671,6 +678,9 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
         narimanov:10.2, ulduz:7.2, inshaatchilar:9.1,
         koroglu:11.2, qaraqarayev:11.9, neftchilar:11.0,
         xalqlar:12.1, ahmadli:11.2, haziaslanov:23.0,
+        '20yanvar':7.6, memarecemi:16.0, nasimi:8.8,
+        azadliq:11.0, darnagul:23.0,
+        sahil:10.4, icherisheher:23.0,
       }
       const leadArrive=leads[dest]??10
       if(r.u>=r.arrived-leadArrive && r.u<r.arrived && toldHere!==r.cycle){

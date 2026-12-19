@@ -658,10 +658,12 @@ function buildVestibule(root:T.Group,f:Finishes,section:(z:number,floor:number,c
   const {y,z0,z1,half:hw,height}=vestibule
   const v=new T.Group()
   root.add(v)
-  // Solid ground under the vestibule floor.
-  box(v,soot,0,y-1.51,(z0+z1)/2,2*hw,3,z1-z0)
-  // Floor around the escalator heads, which rise through it.
+  // Solid ground under the vestibule floor, cut around the escalator heads so
+  // nothing blocks the top of the escalators.
   const comb=upper+.25
+  box(v,soot,0,y-1.51,(comb+z1)/2,2*hw,3,z1-comb)
+  for (const s of [-1,1]) box(v,soot,s*(3.85+hw)/2,y-1.51,(z0+comb)/2,hw-3.85,3,comb-z0)
+  // Floor around the escalator heads, which rise through it.
   floorPlane(v,f.sideFloor,-hw,hw,comb,z1,y,2.2)
   for (const s of [-1,1]) floorPlane(v,f.sideFloor,s>0?3.85:-hw,s>0?hw:-3.85,z0,comb,y,2.2)
   // Back wall cut to the section of the shaft.
@@ -1094,15 +1096,15 @@ function nameplate() {
 type Plate = { name:string, u:number, v:number, color:string, kind?:'plate'|'arrow'|'transfer' }
 const RED='#d4202a', GREEN='#1f9a48', HERE='#7a1640', BLUE='#1d3f9e'
 function networkPlates(here='Nizami'):Plate[] {
-  const top=['Həzi Aslanov','Əhmədli','Xalqlar dostluğu','Neftçilər','Qara Qarayev','Koroğlu','Ulduz','Nəriman Nərimanov','Gənclik','28 May','Nizami','Elmlər Akademiyası','İnşaatçılar']
-  const step=.45, u0=-((top.length-1)*step)/2
+  const top=['Həzi Aslanov','Əhmədli','Xalqlar dostluğu','Neftçilər','Qara Qarayev','Koroğlu','Ulduz','Nəriman Nərimanov','Gənclik','28 May','Nizami','Elmlər Akademiyası','İnşaatçılar','20 Yanvar','Memar Əcəmi','Nəsimi','Azadlıq prospekti','Dərnəgül']
+  const step=.36, u0=-((top.length-1)*step)/2
   const plates:Plate[]=top.map((name,i)=>({name,u:u0+i*step,v:0,color:name===here?HERE:(i>=10?GREEN:RED)}))
   for (let i=0;i<top.length-1;i++) plates.push({name:'',u:u0+i*step+step/2,v:0,color:BLUE,kind:'arrow'})
   const nar=u0+7*step, may=u0+9*step
   plates.push({name:'Keçid',u:nar,v:-.24,color:BLUE,kind:'transfer'},{name:'Bakmil',u:nar,v:-.48,color:RED})
   plates.push({name:'Keçid',u:may,v:-.24,color:BLUE,kind:'transfer'})
   plates.push({name:'Xətai',u:may-step,v:-.48,color:GREEN},{name:'Cəfər Cabbarlı',u:may,v:-.48,color:GREEN},
-              {name:'Sahil',u:may+step,v:-.48,color:RED},{name:'İçərişəhər',u:may+2*step,v:-.48,color:RED})
+              {name:'Sahil',u:may+step,v:-.48,color:'Sahil'===here?HERE:RED},{name:'İçərişəhər',u:may+2*step,v:-.48,color:'İçərişəhər'===here?HERE:RED})
   plates.push({name:'',u:may-step/2,v:-.48,color:BLUE,kind:'arrow'},{name:'',u:may+1.5*step,v:-.48,color:BLUE,kind:'arrow'})
   return plates
 }
@@ -1152,7 +1154,7 @@ function networkMap(root:T.Group, wallX:number, s:number, z:number, y:number, he
   const dir=s>0?1:-1
   for (const p of networkPlates(here)) {
     const arrow=p.kind==='arrow', transfer=p.kind==='transfer'
-    const w=arrow?.055:transfer?.3:.44, h=arrow?.13:transfer?.2:.2
+    const w=arrow?.045:transfer?.26:.35, h=arrow?.12:transfer?.19:.19
     const zz=z+dir*p.u
     box(root,paint(0x2a2a2a,.5,.3),wallX-s*.006,y+p.v,zz,.012,h,w)
     const face=new T.Mesh(new T.PlaneGeometry(w,h),plateFace(p))

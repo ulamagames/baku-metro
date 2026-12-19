@@ -1,4 +1,9 @@
 export type StationId =
+  | 'darnagul'
+  | 'azadliq'
+  | 'nasimi'
+  | 'memarecemi'
+  | '20yanvar'
   | 'inshaatchilar'
   | 'elmler'
   | 'nizami'
@@ -12,6 +17,8 @@ export type StationId =
   | 'xalqlar'
   | 'ahmadli'
   | 'haziaslanov'
+  | 'sahil'
+  | 'icherisheher'
 
 export type TrackRoute = {
   terminus: string
@@ -32,6 +39,71 @@ export type StationMeta = {
 }
 
 export const STATIONS: Record<StationId, StationMeta> = {
+  darnagul: {
+    id: 'darnagul',
+    name: 'Dərnəgül',
+    fullName: 'Dərnəgül',
+    english: 'Darnagul',
+    line: 'Green line',
+    opened: '29 June 2011',
+    shallow: true,
+    routes: [
+      { terminus: 'HƏZİ ASLANOV', nextStation: 'azadliq', nextName: 'Azadlıq prospekti' },
+      { terminus: 'DƏRNƏGÜL', nextStation: 'darnagul', nextName: 'Dərnəgül' },
+    ],
+  },
+  azadliq: {
+    id: 'azadliq',
+    name: 'Azadlıq pr.',
+    fullName: 'Azadlıq prospekti',
+    english: 'Azadlig Avenue',
+    line: 'Green line',
+    opened: '30 December 2009',
+    shallow: true,
+    routes: [
+      { terminus: 'HƏZİ ASLANOV', nextStation: 'nasimi', nextName: 'Nəsimi' },
+      { terminus: 'DƏRNƏGÜL', nextStation: 'darnagul', nextName: 'Dərnəgül' },
+    ],
+  },
+  nasimi: {
+    id: 'nasimi',
+    name: 'Nəsimi',
+    fullName: 'Nəsimi',
+    english: 'Nasimi',
+    line: 'Green line',
+    opened: '9 October 2008',
+    shallow: true,
+    routes: [
+      { terminus: 'HƏZİ ASLANOV', nextStation: 'memarecemi', nextName: 'Memar Əcəmi' },
+      { terminus: 'DƏRNƏGÜL', nextStation: 'azadliq', nextName: 'Azadlıq prospekti' },
+    ],
+  },
+  memarecemi: {
+    id: 'memarecemi',
+    name: 'Memar Əcəmi',
+    fullName: 'Memar Əcəmi',
+    english: 'Memar Ajami',
+    line: 'Green line',
+    opened: '31 December 1985',
+    shallow: true,
+    routes: [
+      { terminus: 'HƏZİ ASLANOV', nextStation: '20yanvar', nextName: '20 Yanvar' },
+      { terminus: 'DƏRNƏGÜL', nextStation: 'nasimi', nextName: 'Nəsimi' },
+    ],
+  },
+  '20yanvar': {
+    id: '20yanvar',
+    name: '20 Yanvar',
+    fullName: '20 Yanvar',
+    english: '20 January',
+    line: 'Green line',
+    opened: '31 December 1985',
+    shallow: true,
+    routes: [
+      { terminus: 'HƏZİ ASLANOV', nextStation: 'inshaatchilar', nextName: 'İnşaatçılar' },
+      { terminus: 'DƏRNƏGÜL', nextStation: 'memarecemi', nextName: 'Memar Əcəmi' },
+    ],
+  },
   inshaatchilar: {
     id: 'inshaatchilar',
     name: 'İnşaatçılar',
@@ -42,7 +114,7 @@ export const STATIONS: Record<StationId, StationMeta> = {
     shallow: true,
     routes: [
       { terminus: 'HƏZİ ASLANOV', nextStation: 'elmler', nextName: 'Elmlər Akademiyası' },
-      { terminus: 'DƏRNƏGÜL', nextStation: 'inshaatchilar', nextName: 'İnşaatçılar' },
+      { terminus: 'DƏRNƏGÜL', nextStation: '20yanvar', nextName: '20 Yanvar' },
     ],
   },
   elmler: {
@@ -196,6 +268,30 @@ export const STATIONS: Record<StationId, StationMeta> = {
     routes: [
       { terminus: 'HƏZİ ASLANOV', nextStation: 'haziaslanov', nextName: 'Həzi Aslanov' },
       { terminus: 'DƏRNƏGÜL', nextStation: 'ahmadli', nextName: 'Əhmədli' },
+    ],
+  },
+  sahil: {
+    id: 'sahil',
+    name: 'Sahil',
+    fullName: 'Sahil',
+    english: 'Sahil (Coast)',
+    line: 'Red line',
+    opened: '6 November 1967',
+    routes: [
+      { terminus: 'HƏZİ ASLANOV', nextStation: '28may', nextName: '28 May' },
+      { terminus: 'İÇƏRİŞƏHƏR', nextStation: 'icherisheher', nextName: 'İçərişəhər' },
+    ],
+  },
+  icherisheher: {
+    id: 'icherisheher',
+    name: 'İçərişəhər',
+    fullName: 'İçərişəhər',
+    english: 'Icherisheher (Old City)',
+    line: 'Red line',
+    opened: '6 November 1967',
+    routes: [
+      { terminus: 'HƏZİ ASLANOV', nextStation: 'sahil', nextName: 'Sahil' },
+      { terminus: 'İÇƏRİŞƏHƏR', nextStation: 'icherisheher', nextName: 'İçərişəhər' },
     ],
   },
 }

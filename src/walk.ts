@@ -167,7 +167,15 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
     pos.x=seatStandX
     last.copy(pos)
   }
+  const nearRedTransfer=()=>{
+    if(ride.aboard>=0 || stationState.current!=='28may')return false
+    return Math.hypot(pos.x-2.92,pos.y+42.9)<2.6
+  }
   const toggleSit=()=>{
+    if(nearRedTransfer()){
+      window.dispatchEvent(new CustomEvent('metro-switch',{detail:{id:'sahil',reset:true}}))
+      return
+    }
     if(seated){standUp();return}
     const target=findSeat()
     if(!target)return
@@ -516,14 +524,17 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
     rise=elevation(pos,upstairs)
     sitBlend=damp(sitBlend,seated?1:0,10,dt)
     if(sitHint){
-      const canSit=!seated && !streaming && !!findSeat()
-      const show=seated || canSit
+      const canTransfer=!seated && !streaming && nearRedTransfer()
+      const canSit=!seated && !streaming && !canTransfer && !!findSeat()
+      const show=seated || canSit || canTransfer
       sitHint.classList.toggle('on',show)
       if(show){
         const az=document.documentElement.lang==='az'
-        sitHint.innerHTML=seated
-          ? (az?'<kbd>E</kbd> Qalxmaq':'<kbd>E</kbd> Stand up')
-          : (az?'<kbd>E</kbd> Oturmaq':'<kbd>E</kbd> Sit')
+        sitHint.innerHTML=canTransfer
+          ? (az?'<kbd>E</kbd> Qırmızı xəttə keçid · Sahil':'<kbd>E</kbd> Transfer · Sahil (Red line)')
+          : seated
+            ? (az?'<kbd>E</kbd> Qalxmaq':'<kbd>E</kbd> Stand up')
+            : (az?'<kbd>E</kbd> Oturmaq':'<kbd>E</kbd> Sit')
       }
     }
     const traveled=pos.distanceTo(last)

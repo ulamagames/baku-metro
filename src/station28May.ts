@@ -327,6 +327,18 @@ function hallEnds28May(root:T.Group, f:Finishes) {
   root.add(banner)
   for (const dx of [-1.2,1.2]) rod(root,aluminium,dx,4.19,hall.hallEnd-6.5,dx,hall.crown-.2,hall.hallEnd-6.5,.02,6)
 
+  const redTransfer = label(768,180,c=>{
+    c.fillStyle='#191315'; c.fillRect(0,0,768,180)
+    c.fillStyle='#d4202a'; c.fillRect(0,0,28,180)
+    c.fillStyle='#fff4f4'; c.textAlign='left'; c.textBaseline='middle'
+    c.font='700 44px Arial, sans-serif'; c.fillText('KEÇİD · Qırmızı xətt',58,64)
+    c.fillStyle='#ff9ea4'; c.font='600 32px Arial, sans-serif'; c.fillText('Sahil · İçərişəhər  [E]',58,126)
+  }, 1.8)
+  const trFrame = new T.Mesh(new T.BoxGeometry(1.96,.56,.05),paint(0xd4202a,.32,.2))
+  trFrame.position.set(2.92,2.55,-hall.hallEnd+.04); root.add(trFrame)
+  const trFace = new T.Mesh(new T.PlaneGeometry(1.86,.46),redTransfer)
+  trFace.position.set(2.92,2.55,-hall.hallEnd+.082); root.add(trFace)
+
   escalators(root,f,w)
 }
 

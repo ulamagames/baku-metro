@@ -24,6 +24,7 @@ import { transit } from './transit'
 import { yieldPage } from './startup'
 import { intervalClocks } from './clock'
 import { visitorNotes } from './info'
+import { createPassport } from './passport'
 import { movingSteps } from './escalator'
 import { crowd } from './crowd'
 import { windAt } from './wind'
@@ -106,10 +107,12 @@ async function boot() {
   const pickerButtons=Array.from(picker.querySelectorAll<HTMLButtonElement>('.picker-item'))
   const badgeDot=document.querySelector<HTMLElement>('#stationBadge .dot')!
   const badgeName=document.getElementById('stationBadgeName')!
+  const passport=createPassport()
   const syncStationUI=()=>{
     const st=currentStation()
     badgeName.textContent=st.fullName
     badgeDot.classList.toggle('shared',st.line.includes('&'))
+    badgeDot.classList.toggle('red',st.line==='Red line')
     for(const b of pickerButtons)b.setAttribute('data-current',String(b.dataset.station===stationState.current))
   }
   syncStationUI()
@@ -117,6 +120,7 @@ async function boot() {
   const lockStationPicker=()=>{
     if(stationPicked)return
     stationPicked=true
+    passport.visit(stationState.current,true)
     document.body.classList.add('station-locked')
     picker.setAttribute('aria-hidden','true')
     for(const b of pickerButtons)b.disabled=true
@@ -167,6 +171,8 @@ async function boot() {
         if(fromPicker){
           pickerBusy.textContent=''
           lockStationPicker()
+        }else{
+          passport.visit(nextId,true)
         }
       }catch(err){
         console.error(err)

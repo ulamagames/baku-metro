@@ -71,32 +71,34 @@
       opacity:0;visibility:hidden;pointer-events:none;transition:opacity .35s ease,visibility 0s .35s}
     .ready:not(.station-locked) #stationPicker{opacity:1;visibility:visible;pointer-events:auto;transition-delay:0s}
     .ready:not(.station-locked) #note,.ready:not(.station-locked) #guide,.ready:not(.station-locked) #reflections{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
-    .picker-card{width:min(620px,100%);max-height:calc(100vh - 40px);display:flex;flex-direction:column;
+    .picker-card{width:min(820px,100%);max-height:calc(100vh - 36px);display:flex;flex-direction:column;
       border-radius:16px;background:rgba(17,21,24,.94);border:1px solid rgba(255,255,255,.14);
       box-shadow:0 24px 70px rgba(0,0,0,.55);overflow:hidden;color:#f6f3ed}
-    .picker-head{display:flex;align-items:center;gap:14px;padding:18px 22px 14px;
+    .picker-head{display:flex;align-items:center;gap:14px;padding:16px 22px 12px;
       border-bottom:1px solid rgba(255,255,255,.09)}
     .picker-head .badge{justify-self:auto;flex:none;width:42px;height:42px;align-items:center;justify-content:center;
       border:2.5px solid #1e9b4b;border-radius:8px;background:rgba(30,155,75,.12);color:#fff}
     .picker-title{min-width:0}
     .picker-title h2{margin:0;font:700 18px/1.25 system-ui,"Segoe UI",sans-serif;letter-spacing:.01em}
     .picker-title p{margin:3px 0 0;font:400 12.5px/1.35 system-ui,sans-serif;color:#aeb6b2}
-    .picker-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;
-      padding:14px 18px 16px;overflow-y:auto}
-    .picker-item{position:relative;display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;
-      border-radius:10px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.035);
-      color:#e8ebe9;text-align:left;font:600 13.5px/1.2 system-ui,sans-serif;cursor:pointer;
+    .picker-body{padding:12px 18px 14px;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
+    .picker-sec-title{margin:0 0 6px;font:700 11px/1 system-ui,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:#9aa4a0}
+    .picker-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 8px}
+    .picker-item{position:relative;display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;
+      border-radius:9px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.035);
+      color:#e8ebe9;text-align:left;font:600 12.5px/1.2 system-ui,sans-serif;cursor:pointer;
       transition:background .16s,border-color .16s,transform .12s,color .16s}
     .picker-item:hover:not(:disabled){background:rgba(30,155,75,.18);border-color:rgba(30,155,75,.65);color:#fff;transform:translateY(-1px)}
     .picker-item:focus-visible{outline:2px solid #5cff9a;outline-offset:1px}
     .picker-item[data-current=true]{border-color:rgba(30,155,75,.55);background:rgba(30,155,75,.11)}
     .picker-item:disabled{opacity:.55;cursor:default}
-    .picker-item .dot{flex:none;width:11px;height:11px;border-radius:50%;background:#1e9b4b;
+    .dot{flex:none;width:10px;height:10px;border-radius:50%;background:#1e9b4b;
       box-shadow:0 0 0 2px rgba(30,155,75,.28)}
-    .picker-item .dot.shared{background:linear-gradient(135deg,#1e9b4b 50%,#d4202a 50%);
+    .dot.shared{background:linear-gradient(135deg,#1e9b4b 50%,#d4202a 50%);
       box-shadow:0 0 0 2px rgba(255,255,255,.16)}
+    .dot.red{background:#d4202a;box-shadow:0 0 0 2px rgba(212,32,42,.3)}
     .picker-item .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .picker-item .yr{flex:none;font:500 11px/1 ui-monospace,SFMono-Regular,Consolas,monospace;color:#8e9893}
+    .picker-item .yr{flex:none;font:500 10.5px/1 ui-monospace,SFMono-Regular,Consolas,monospace;color:#8e9893}
     .picker-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;
       padding:10px 20px 12px;border-top:1px solid rgba(255,255,255,.08);background:rgba(0,0,0,.18);
       font:500 11.5px/1.3 system-ui,sans-serif;color:#9ea8a3}
@@ -104,19 +106,67 @@
     .picker-legend span{display:inline-flex;align-items:center;gap:5px}
     .picker-legend b{display:inline-block;width:8px;height:8px;border-radius:50%}
     #pickerBusy{color:#ffce91;font-weight:600}
-    /* Read-only current station chip shown after the one-time selection. */
-    #stationBadge{position:fixed;top:max(18px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:6;
-      display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;
-      background:rgba(17,20,23,.78);border:1px solid rgba(255,255,255,.16);color:#f2f4f3;
+    /* Read-only current station chip + Station Passport button shown after picking. */
+    #topHud{position:fixed;top:max(18px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:7;
+      display:flex;align-items:center;gap:8px;opacity:0;visibility:hidden;pointer-events:none;
+      transition:opacity .3s,visibility 0s .3s}
+    .ready.help.station-locked #topHud{opacity:1;visibility:visible;pointer-events:auto;transition-delay:0s}
+    #stationBadge{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;
+      background:rgba(17,20,23,.8);border:1px solid rgba(255,255,255,.16);color:#f2f4f3;
       backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);pointer-events:none;
-      font:600 12.5px/1 system-ui,sans-serif;letter-spacing:.02em;
-      opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
-    .ready.help.station-locked #stationBadge{opacity:1;visibility:visible;transition-delay:0s}
-    #stationBadge .dot{width:8px;height:8px;border-radius:50%;background:#1e9b4b}
-    #stationBadge .dot.shared{background:linear-gradient(135deg,#1e9b4b 50%,#d4202a 50%)}
-    @media (max-width:600px){
-      .picker-list{grid-template-columns:1fr;padding:12px 14px}
-      .picker-head{padding:14px 16px 12px}
+      font:600 12.5px/1 system-ui,sans-serif;letter-spacing:.02em;white-space:nowrap}
+    #stationBadge .dot{width:8px;height:8px}
+    #passportBtn{display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border-radius:999px;
+      background:rgba(17,20,23,.82);border:1px solid rgba(255,206,145,.38);color:#ffce91;
+      backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);cursor:pointer;
+      font:700 12px/1 system-ui,sans-serif;letter-spacing:.02em;white-space:nowrap;
+      transition:background .16s,border-color .16s,color .16s}
+    #passportBtn:hover{background:rgba(255,206,145,.18);border-color:#ffce91;color:#fff}
+    #passportBtn kbd{margin:0;padding:2px 5px;font-size:10px;border-radius:4px}
+    /* Station Passport modal. */
+    #passportModal{position:fixed;inset:0;z-index:14;display:grid;place-items:center;padding:20px;
+      background:rgba(8,11,14,.62);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+      opacity:0;visibility:hidden;pointer-events:none;transition:opacity .28s,visibility 0s .28s}
+    #passportModal.open{opacity:1;visibility:visible;pointer-events:auto;transition-delay:0s}
+    .pp-panel{width:min(860px,100%);max-height:calc(100vh - 40px);display:flex;flex-direction:column;
+      border-radius:16px;background:rgba(16,20,24,.96);border:1px solid rgba(255,255,255,.14);
+      box-shadow:0 24px 70px rgba(0,0,0,.6);overflow:hidden;color:#f6f3ed}
+    .pp-head{display:flex;align-items:center;justify-content:space-between;gap:12px;
+      padding:16px 22px 12px;border-bottom:1px solid rgba(255,255,255,.09)}
+    .pp-head h2{margin:0;font:700 19px/1.2 system-ui,sans-serif}
+    .pp-head small{display:block;margin-top:3px;font:500 12px/1.2 system-ui,sans-serif;color:#9ea8a3}
+    #passportClose{padding:7px 14px;border-radius:8px;border:1px solid rgba(255,255,255,.18);
+      color:#f2f4f3;font:600 12.5px/1 system-ui,sans-serif;background:rgba(255,255,255,.06)}
+    #passportClose:hover{background:rgba(255,255,255,.14);color:#fff}
+    .pp-bar{height:5px;background:rgba(255,255,255,.09)}
+    #passportFill{height:100%;width:0;background:linear-gradient(90deg,#1e9b4b,#5cff9a);transition:width .35s ease}
+    .pp-body{padding:14px 20px 18px;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
+    .pp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+    .pp-card{padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.07);
+      background:rgba(255,255,255,.025);opacity:.62;transition:opacity .2s,border-color .2s}
+    .pp-card.visited{opacity:1;border-color:rgba(30,155,75,.48);background:rgba(30,155,75,.09)}
+    .pp-top{display:flex;align-items:center;gap:7px;margin-bottom:5px}
+    .pp-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 13px/1.2 system-ui,sans-serif;color:#fff}
+    .pp-yr{font:600 11px/1 ui-monospace,monospace;color:#ffce91}
+    .pp-desc{margin:0;font:400 11.5px/1.4 system-ui,sans-serif;color:#c7cfcb}
+    /* Unlock toast when arriving at a new station by train. */
+    #passportToast{position:fixed;top:max(66px,env(safe-area-inset-top));left:50%;transform:translate(-50%,-10px);z-index:11;
+      display:flex;align-items:center;gap:10px;padding:10px 16px;border-radius:10px;
+      background:rgba(16,22,20,.94);border:1px solid rgba(92,255,154,.45);color:#f6f3ed;
+      box-shadow:0 12px 32px rgba(0,0,0,.45);pointer-events:none;
+      opacity:0;visibility:hidden;transition:opacity .3s,transform .3s,visibility 0s .3s}
+    #passportToast.on{opacity:1;visibility:visible;transform:translate(-50%,0);transition-delay:0s}
+    #passportToast strong{display:block;font:700 13px/1.25 system-ui,sans-serif;color:#fff}
+    #passportToast small{display:block;font:500 11.5px/1.2 system-ui,sans-serif;color:#9de2b8}
+    .pt-dot{width:10px;height:10px;border-radius:50%;background:#1e9b4b;flex:none}
+    .pt-dot.shared{background:linear-gradient(135deg,#1e9b4b 50%,#d4202a 50%)}
+    .pt-dot.red{background:#d4202a}
+    @media (max-width:740px){
+      .picker-list,.pp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    }
+    @media (max-width:520px){
+      .picker-list,.pp-grid{grid-template-columns:1fr}
+      .picker-head{padding:14px 16px 10px}
       .picker-foot{flex-direction:column;align-items:flex-start}
       .ready.help.station-locked #stationBadge{display:none}
     }
@@ -256,34 +306,78 @@
         <span class="badge">M<b>2</b></span>
         <div class="picker-title">
           <h2 id="pickerHeading"><span lang="az">Başlanğıc stansiyanı seçin</span><span lang="en">Choose starting station</span></h2>
-          <p><span lang="az">Bir dəfə seçilir — sonra qatarla digər stansiyalara keçə bilərsiniz</span><span lang="en">Selected once — ride the train to visit other stations</span></p>
+          <p><span lang="az">Bir dəfə seçilir — sonra qatarla digər stansiyalara keçib pasportda aça bilərsiniz (20 stansiya)</span><span lang="en">Selected once — ride the train to unlock all 20 stations in your passport</span></p>
         </div>
       </div>
-      <div class="picker-list" role="group" aria-label="Stansiyalar">
-        <button class="picker-item" data-station="inshaatchilar"><span class="dot"></span><span class="name">İnşaatçılar</span><span class="yr">1985</span></button>
-        <button class="picker-item" data-station="elmler"><span class="dot"></span><span class="name">Elmlər Akademiyası</span><span class="yr">1985</span></button>
-        <button class="picker-item" data-station="nizami"><span class="dot"></span><span class="name">Nizami</span><span class="yr">1976</span></button>
-        <button class="picker-item" data-station="28may"><span class="dot shared"></span><span class="name">28 May</span><span class="yr">1967</span></button>
-        <button class="picker-item" data-station="ganclik"><span class="dot shared"></span><span class="name">Gənclik</span><span class="yr">1967</span></button>
-        <button class="picker-item" data-station="narimanov"><span class="dot shared"></span><span class="name">N. Nərimanov</span><span class="yr">1967</span></button>
-        <button class="picker-item" data-station="ulduz"><span class="dot shared"></span><span class="name">Ulduz</span><span class="yr">1970</span></button>
-        <button class="picker-item" data-station="koroglu"><span class="dot shared"></span><span class="name">Koroğlu</span><span class="yr">1972</span></button>
-        <button class="picker-item" data-station="qaraqarayev"><span class="dot shared"></span><span class="name">Qara Qarayev</span><span class="yr">1972</span></button>
-        <button class="picker-item" data-station="neftchilar"><span class="dot shared"></span><span class="name">Neftçilər</span><span class="yr">1972</span></button>
-        <button class="picker-item" data-station="xalqlar"><span class="dot shared"></span><span class="name">Xalqlar dostluğu</span><span class="yr">1989</span></button>
-        <button class="picker-item" data-station="ahmadli"><span class="dot shared"></span><span class="name">Əhmədli</span><span class="yr">1989</span></button>
-        <button class="picker-item" data-station="haziaslanov"><span class="dot shared"></span><span class="name">Həzi Aslanov</span><span class="yr">2002</span></button>
+      <div class="picker-body">
+        <div>
+          <h3 class="picker-sec-title"><span lang="az">Yaşıl / Ortaq xətt (18 stansiya)</span><span lang="en">Green / Shared line (18)</span></h3>
+          <div class="picker-list" role="group" aria-label="Yaşıl və ortaq xətt">
+            <button class="picker-item" data-station="darnagul"><span class="dot"></span><span class="name">Dərnəgül</span><span class="yr">2011</span></button>
+            <button class="picker-item" data-station="azadliq"><span class="dot"></span><span class="name">Azadlıq pr.</span><span class="yr">2009</span></button>
+            <button class="picker-item" data-station="nasimi"><span class="dot"></span><span class="name">Nəsimi</span><span class="yr">2008</span></button>
+            <button class="picker-item" data-station="memarecemi"><span class="dot"></span><span class="name">Memar Əcəmi</span><span class="yr">1985</span></button>
+            <button class="picker-item" data-station="20yanvar"><span class="dot"></span><span class="name">20 Yanvar</span><span class="yr">1985</span></button>
+            <button class="picker-item" data-station="inshaatchilar"><span class="dot"></span><span class="name">İnşaatçılar</span><span class="yr">1985</span></button>
+            <button class="picker-item" data-station="elmler"><span class="dot"></span><span class="name">Elmlər Akademiyası</span><span class="yr">1985</span></button>
+            <button class="picker-item" data-station="nizami"><span class="dot"></span><span class="name">Nizami</span><span class="yr">1976</span></button>
+            <button class="picker-item" data-station="28may"><span class="dot shared"></span><span class="name">28 May</span><span class="yr">1967</span></button>
+            <button class="picker-item" data-station="ganclik"><span class="dot shared"></span><span class="name">Gənclik</span><span class="yr">1967</span></button>
+            <button class="picker-item" data-station="narimanov"><span class="dot shared"></span><span class="name">N. Nərimanov</span><span class="yr">1967</span></button>
+            <button class="picker-item" data-station="ulduz"><span class="dot shared"></span><span class="name">Ulduz</span><span class="yr">1970</span></button>
+            <button class="picker-item" data-station="koroglu"><span class="dot shared"></span><span class="name">Koroğlu</span><span class="yr">1972</span></button>
+            <button class="picker-item" data-station="qaraqarayev"><span class="dot shared"></span><span class="name">Qara Qarayev</span><span class="yr">1972</span></button>
+            <button class="picker-item" data-station="neftchilar"><span class="dot shared"></span><span class="name">Neftçilər</span><span class="yr">1972</span></button>
+            <button class="picker-item" data-station="xalqlar"><span class="dot shared"></span><span class="name">Xalqlar dostluğu</span><span class="yr">1989</span></button>
+            <button class="picker-item" data-station="ahmadli"><span class="dot shared"></span><span class="name">Əhmədli</span><span class="yr">1989</span></button>
+            <button class="picker-item" data-station="haziaslanov"><span class="dot shared"></span><span class="name">Həzi Aslanov</span><span class="yr">2002</span></button>
+          </div>
+        </div>
+        <div>
+          <h3 class="picker-sec-title"><span lang="az">Qırmızı xətt qolu (28 May-dan keçid)</span><span lang="en">Red line branch (transfer at 28 May)</span></h3>
+          <div class="picker-list" role="group" aria-label="Qırmızı xətt qolu">
+            <button class="picker-item" data-station="sahil"><span class="dot red"></span><span class="name">Sahil</span><span class="yr">1967</span></button>
+            <button class="picker-item" data-station="icherisheher"><span class="dot red"></span><span class="name">İçərişəhər</span><span class="yr">1967</span></button>
+          </div>
+        </div>
       </div>
       <div class="picker-foot">
         <div class="picker-legend">
-          <span><b style="background:#1e9b4b"></b><span lang="az">Yaşıl xətt</span><span lang="en">Green line</span></span>
-          <span><b style="background:linear-gradient(135deg,#1e9b4b 50%,#d4202a 50%)"></b><span lang="az">Ortaq xətt</span><span lang="en">Shared</span></span>
+          <span><b style="background:#1e9b4b"></b><span lang="az">Yaşıl xətt</span><span lang="en">Green</span></span>
+          <span><b style="background:linear-gradient(135deg,#1e9b4b 50%,#d4202a 50%)"></b><span lang="az">Ortaq</span><span lang="en">Shared</span></span>
+          <span><b style="background:#d4202a"></b><span lang="az">Qırmızı</span><span lang="en">Red</span></span>
         </div>
         <span id="pickerBusy"></span>
       </div>
     </div>
   </div>
-  <div id="stationBadge" aria-live="polite"><span class="dot"></span><span id="stationBadgeName"></span></div>
+  <div id="topHud">
+    <div id="stationBadge" aria-live="polite"><span class="dot"></span><span id="stationBadgeName"></span></div>
+    <button id="passportBtn" type="button" aria-keyshortcuts="L"><kbd>L</kbd><span lang="az">Pasport</span><span lang="en">Passport</span> · <span id="passportCount">0 / 20</span></button>
+  </div>
+  <div id="passportModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="passportTitle">
+    <div class="pp-panel">
+      <div class="pp-head">
+        <div>
+          <h2 id="passportTitle"><span lang="az">Stansiya pasportu</span><span lang="en">Station Passport</span></h2>
+          <small id="passportProgressLabel">0 / 20 stansiya kəşf edildi</small>
+        </div>
+        <button id="passportClose" type="button"><span lang="az">Bağla</span><span lang="en">Close</span> · Esc</button>
+      </div>
+      <div class="pp-bar"><div id="passportFill"></div></div>
+      <div class="pp-body">
+        <div>
+          <h3 class="picker-sec-title"><span lang="az">Yaşıl / Ortaq xətt</span><span lang="en">Green / Shared line</span></h3>
+          <div id="passportGreen" class="pp-grid"></div>
+        </div>
+        <div>
+          <h3 class="picker-sec-title"><span lang="az">Qırmızı xətt qolu</span><span lang="en">Red line branch</span></h3>
+          <div id="passportRed" class="pp-grid"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="passportToast" role="status" aria-live="polite"></div>
   <div id="sitHint" role="status" aria-live="polite"></div>
   <div id="date"><span id="year"></span><span id="era"></span></div>
   <div id="reflections" role="group" aria-labelledby="reflectionTitle" aria-keyshortcuts="F" hidden>
