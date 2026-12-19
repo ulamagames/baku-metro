@@ -2,7 +2,7 @@ import * as T from 'three'
 import { PMREMGenerator, WebGPURenderer } from 'three/webgpu'
 import { buildStationModel } from './model'
 import { batchScene, setMaxAtlasSize } from './batch'
-import { stationState, type StationId } from './stations'
+import { currentStation, stationState, type StationId } from './stations'
 import { ride } from './train'
 import { obstacles, restoreStationObstacles, snapshotStationObstacles } from './parts'
 import { isMobile } from './device'
@@ -101,21 +101,46 @@ async function boot() {
   const stationCache=new Map<StationId,{model:T.Group,obstacles:typeof obstacles}>([
     [stationState.current,{model,obstacles:snapshotStationObstacles()}],
   ])
-  const stationButtons=Array.from(document.querySelectorAll<HTMLButtonElement>('#stationBar button'))
-  const syncStationBar=()=>{
-    for(const b of stationButtons)b.setAttribute('aria-pressed',String(b.dataset.station===stationState.current))
+  const picker=document.getElementById('stationPicker')!
+  const pickerBusy=document.getElementById('pickerBusy')!
+  const pickerButtons=Array.from(picker.querySelectorAll<HTMLButtonElement>('.picker-item'))
+  const badgeDot=document.querySelector<HTMLElement>('#stationBadge .dot')!
+  const badgeName=document.getElementById('stationBadgeName')!
+  const syncStationUI=()=>{
+    const st=currentStation()
+    badgeName.textContent=st.fullName
+    badgeDot.classList.toggle('shared',st.line.includes('&'))
+    for(const b of pickerButtons)b.setAttribute('data-current',String(b.dataset.station===stationState.current))
   }
-  syncStationBar()
-  for(const b of stationButtons){
+  syncStationUI()
+  let stationPicked=false
+  const lockStationPicker=()=>{
+    if(stationPicked)return
+    stationPicked=true
+    document.body.classList.add('station-locked')
+    picker.setAttribute('aria-hidden','true')
+    for(const b of pickerButtons)b.disabled=true
+  }
+  picker.onclick=e=>e.stopPropagation()
+  for(const b of pickerButtons){
     b.onclick=e=>{
       e.stopPropagation()
+      if(stationPicked)return
       const id=b.dataset.station as StationId|undefined
-      if(id && id!==stationState.current)window.dispatchEvent(new CustomEvent('metro-switch',{detail:{id,reset:true}}))
+      if(!id)return
+      if(id===stationState.current){
+        lockStationPicker()
+        return
+      }
+      for(const btn of pickerButtons)btn.disabled=true
+      pickerBusy.textContent=document.documentElement.lang==='az'?'Yüklənir…':'Loading…'
+      window.dispatchEvent(new CustomEvent('metro-switch',{detail:{id,reset:true,lockPicker:true}}))
     }
   }
   window.addEventListener('metro-switch',e=>{
-    const detail=(e as CustomEvent<StationId|{id:StationId,reset?:boolean}>).detail
+    const detail=(e as CustomEvent<StationId|{id:StationId,reset?:boolean,lockPicker?:boolean}>).detail
     const nextId=typeof detail==='string'?detail:detail?.id
+    const fromPicker=typeof detail==='object' && !!detail?.lockPicker
     if(!nextId || nextId===stationState.current || ride.switching)return
     ride.switching=true
     void (async()=>{
@@ -135,10 +160,20 @@ async function boot() {
         scene.add(entry.model)
         model=entry.model
         stationState.current=nextId
-        syncStationBar()
+        syncStationUI()
         const u=new URL(location.href)
         u.searchParams.set('station',nextId)
         history.replaceState(null,'',u)
+        if(fromPicker){
+          pickerBusy.textContent=''
+          lockStationPicker()
+        }
+      }catch(err){
+        console.error(err)
+        if(fromPicker && !stationPicked){
+          pickerBusy.textContent=document.documentElement.lang==='az'?'Yükləmə xətası':'Load failed'
+          for(const btn of pickerButtons)btn.disabled=false
+        }
       }finally{
         ride.switching=false
       }
@@ -221,7 +256,7 @@ async function boot() {
     steps(elapsed)
     particles(dustTime)
     const speed=walk.update(dt,elapsed)
-    notes(dt,walk.x,walk.z,walk.rise,camera)
+    if(stationPicked)notes(dt,walk.x,walk.z,walk.rise,camera)
     people(dt,elapsed,{x:walk.x,z:walk.z,y:walk.rise})
     // Feel the wind: the view sways a little as gusts push past.
     // No wind sway while riding inside a train.
