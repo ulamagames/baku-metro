@@ -26,10 +26,6 @@ import {
 const CEIL = 5.40
 const COL_X = 4.65
 const darkGranite = paint(0x242629,.3,.06)
-const charcoalFloor = concrete('granite_tile_03',0x383b3f,.26,.35)
-charcoalFloor.envMapIntensity = .12
-const redGranite = concrete('granite_tile_03',0x7a3832,.26,.35)
-redGranite.envMapIntensity = .12
 const trumpetGlowMat = new T.MeshStandardMaterial({
   color: 0xfefcf8,
   emissive: 0xfff5e2,
@@ -45,21 +41,26 @@ const uplightRing = new T.MeshStandardMaterial({
   roughness: .3,
 })
 
-function materialsGanclik(): Finishes {
+function materialsGanclik() {
   const base = baseMaterials()
   const marble = concrete('marble_01',0xede4d3,.24,.5)
   const pylonMarble = concrete('marble_01',0xcac6bf,.22,.48)
   const trackMarble = concrete('marble_01',0xe2cfa8,.28,.52)
   const floor = concrete('granite_tile_03',0x7a3832,.28,.35)
   floor.envMapIntensity = .12
+  const charcoalFloor = concrete('granite_tile_03',0x383b3f,.26,.35)
+  charcoalFloor.envMapIntensity = .12
+  const redGranite = concrete('granite_tile_03',0x7a3832,.26,.35)
+  redGranite.envMapIntensity = .12
   const sideFloor = concrete('granite_tile_03',0xc8bfb0,.3,.36)
   const passageFloor = concrete('granite_tile_03',0xc2b6a0,.32,.38)
   const edgeStone = concrete('marble_01',0xdcd4c6,.34,.3)
   const plinthStone = concrete('granite_tile_03',0x3b1f1c,.3,.35)
   const vault = paint(0xfbfaf7,.78,0)
   const ribs = paint(0xe0dcd4,.45,.04)
-  return { ...base, marble, pylonMarble, trackMarble, floor, sideFloor, passageFloor, edgeStone, plinthStone, vault, ribs }
+  return { ...base, marble, pylonMarble, trackMarble, floor, charcoalFloor, redGranite, sideFloor, passageFloor, edgeStone, plinthStone, vault, ribs }
 }
+type GanclikFinishes = ReturnType<typeof materialsGanclik>
 
 // Carved oriental pointed blind-arch texture wrapped around the 8-sided flared capital.
 function capitalReliefMat() {
@@ -141,24 +142,23 @@ function buildTrumpetGeometry() {
 }
 
 // Renovated Gənclik granite floor pattern matching uploaded_media_1.
-function floorGanclik(root:T.Group, f:Finishes) {
+function floorGanclik(root:T.Group, f:GanclikFinishes) {
   const L=hall.platformEnd
   // Central dark charcoal slabs between the red bands (x = -3.45..+3.45).
-  floorPlane(root,charcoalFloor,-3.45,3.45,-L,L,0,2.4)
+  floorPlane(root,f.charcoalFloor,-3.45,3.45,-L,L,0,2.4)
   for (const s of [-1,1]) {
     // Wide red-burgundy granite band flanking the centre nave (3.45..4.15).
-    floorPlane(root,redGranite,s>0?3.45:-4.15,s>0?4.15:-3.45,-L,L,0,2.2)
+    floorPlane(root,f.redGranite,s>0?3.45:-4.15,s>0?4.15:-3.45,-L,L,0,2.2)
     // Black granite longitudinal column band (4.15..5.15).
     floorPlane(root,darkGranite,s>0?4.15:-5.15,s>0?5.15:-4.15,-L,L,0,2.0)
     // Outer red-burgundy granite band meeting sideFloor at |x| = 6.3 (5.15..6.3).
-    floorPlane(root,redGranite,s>0?5.15:-6.3,s>0?6.3:-5.15,-L,L,0,2.2)
+    floorPlane(root,f.redGranite,s>0?5.15:-6.3,s>0?6.3:-5.15,-L,L,0,2.2)
   }
   // Transverse black granite tie-bars linking each pair of columns across the hall.
   const step=6.2
   for (let z=-37.2; z<=37.2; z+=step) {
     box(root,darkGranite,0,.0015,z,2*COL_X-.5,.003,.65)
   }
-  void f
 }
 
 function columnsAndVaultsGanclik(root:T.Group, f:Finishes) {
