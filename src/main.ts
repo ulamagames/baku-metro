@@ -360,7 +360,7 @@ async function boot() {
       ? T.MathUtils.clamp(68+(1-camera.aspect)*28,67,84)
       : T.MathUtils.clamp(68-(camera.aspect-1)*9,52,67)
     camera.updateProjectionMatrix()
-    const auto=Math.min(isMobile?1.35:1.6,devicePixelRatio,Math.sqrt((isMobile?1250000:3500000)/(vw*vh)))
+    const auto=Math.min(isMobile?1.0:1.6,devicePixelRatio,Math.sqrt((isMobile?520000:3500000)/(vw*vh)))
     const scale=(!isMobile && perf.pixelRatio) || auto
     film.resize(vw,vh,Math.min(scale,maxTexDim/Math.max(vw,vh)))
   }

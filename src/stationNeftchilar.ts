@@ -40,39 +40,11 @@ function silverCorrugatedMat() {
   return m
 }
 
-function oilMosaicMat(variant: number) {
-  return label(1024, 384, c => {
-    // Rich Caspian smalt mosaic palette (cobalt, teal, gold, terracotta, oil black).
-    const skies = [['#16446b', '#1c7c96', '#f2b84b'], ['#123859', '#2b6f8c', '#e88b3a'], ['#1a4f78', '#2394a2', '#f4c763']]
-    const [s0, s1, sun] = skies[variant % 3]
-    const g = c.createLinearGradient(0, 0, 0, 384)
-    g.addColorStop(0, s0); g.addColorStop(.62, s1); g.addColorStop(.63, '#0e3554'); g.addColorStop(1, '#0b2238')
-    c.fillStyle = g; c.fillRect(0, 0, 1024, 384)
-    // Radiant rising sun over the Caspian.
-    c.fillStyle = sun
-    c.beginPath(); c.arc(512 + (variant - 1) * 140, 210, 88, 0, Math.PI * 2); c.fill()
-    // Sea wave bands.
-    c.fillStyle = '#38a6b8'
-    for (let y = 260; y < 370; y += 28) {
-      for (let x = 0; x < 1024; x += 64) c.fillRect(x + ((y / 28) % 2) * 20, y, 42, 8)
-    }
-    // Offshore oil derricks (iconic Neft Daşları silhouette).
-    c.strokeStyle = '#15191f'; c.lineWidth = 7
-    const towers = [190, 380, 680, 850]
-    for (const tx of towers) {
-      c.beginPath()
-      c.moveTo(tx - 34, 285); c.lineTo(tx - 6, 95); c.lineTo(tx + 6, 95); c.lineTo(tx + 34, 285)
-      c.moveTo(tx - 24, 220); c.lineTo(tx + 24, 220)
-      c.moveTo(tx - 16, 160); c.lineTo(tx + 16, 160)
-      c.stroke()
-    }
-    // Smalt tile grid overlay so it reads cleanly as real mosaic.
-    c.strokeStyle = 'rgba(255,255,255,0.12)'; c.lineWidth = 2
-    for (let x = 0; x < 1024; x += 24) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, 384); c.stroke() }
-    for (let y = 0; y < 384; y += 24) { c.beginPath(); c.moveTo(0, y); c.lineTo(1024, y); c.stroke() }
-    // Thin warm gold border.
-    c.strokeStyle = '#c89b48'; c.lineWidth = 10; c.strokeRect(5, 5, 1014, 374)
-  })
+async function photoMat(name: string, roughness = .38) {
+  const map = await new T.TextureLoader().loadAsync(import.meta.env.BASE_URL + 'mosaics/' + name + '.jpg')
+  map.colorSpace = T.SRGBColorSpace
+  map.anisotropy = 8
+  return new T.MeshStandardMaterial({ map, roughness, metalness: .04 })
 }
 
 function materialsNeftchilar() {
@@ -91,24 +63,14 @@ function materialsNeftchilar() {
   return { ...base, marble, pylonMarble, trackMarble, floor, sideFloor, passageFloor, edgeStone, plinthStone, vault, ribs }
 }
 
-function neftchilarMural() {
-  return label(1024, 1024, c => {
-    const g = c.createLinearGradient(0, 0, 0, 1024)
-    g.addColorStop(0, '#0f2f4b'); g.addColorStop(0.55, '#196480'); g.addColorStop(1, '#0c1f33')
-    c.fillStyle = g; c.fillRect(0, 0, 1024, 1024)
-    c.fillStyle = '#e8a83a'
-    c.beginPath(); c.arc(512, 340, 120, 0, Math.PI * 2); c.fill()
-    c.strokeStyle = '#12161c'; c.lineWidth = 14
-    c.beginPath(); c.moveTo(410, 560); c.lineTo(486, 210); c.lineTo(538, 210); c.lineTo(614, 560); c.stroke()
-    c.strokeStyle = '#c8a658'; c.lineWidth = 14; c.strokeRect(36, 36, 952, 952)
-    c.fillStyle = '#f2f5f8'; c.textAlign = 'center'; c.textBaseline = 'middle'
-    c.font = '700 100px Georgia, serif'; c.fillText('NEFTÇİLƏR', 512, 740)
-    c.fillStyle = '#e0b868'; c.font = '600 44px Arial, sans-serif'; c.fillText('1972', 512, 845)
-  })
-}
-
 export async function buildNeftchilar(root: T.Group) {
   const f = materialsNeftchilar()
+  const [m0, m1, m2, muralMat] = await Promise.all([
+    photoMat('neftchilar-1', .36),
+    photoMat('neftchilar-2', .36),
+    photoMat('neftchilar-3', .36),
+    photoMat('neftchilar-mural', .36),
+  ])
   const g = new T.Group()
   g.name = 'Neftçilər'
   root.add(g)
@@ -171,13 +133,14 @@ export async function buildNeftchilar(root: T.Group) {
     }
   }
 
-  // Colorful Caspian oil-worker mosaic panels in the clear bays between posters & nameplates.
-  const mosaics = [oilMosaicMat(0), oilMosaicMat(1), oilMosaicMat(2)]
-  const bays: [number, number][] = [[-30.9, 6.2], [-14.0, 5.4], [0, 8.2], [14.0, 5.4], [30.9, 6.2]]
+  // Real framed Caspian Oil Rocks (Neft Daşları) panoramic photos in the clear track-wall bays.
+  const mosaics = [m0, m1, m2]
+  const brass = paint(0xb48a3e, .38, .72)
+  const bays: [number, number][] = [[-30.9, 5.4], [-14.0, 5.4], [0, 5.4], [14.0, 5.4], [30.9, 5.4]]
   for (const s of [-1, 1]) {
     bays.forEach(([bz, bw], idx) => {
       const frameX = s * (hall.wall - .02)
-      box(g, paint(0xb48a3e, .38, .72), frameX, 1.85, bz, .04, 2.15, bw + .14)
+      box(g, brass, frameX, 1.85, bz, .04, 2.16, bw + .14)
       const art = new T.Mesh(new T.PlaneGeometry(bw, 2.02), mosaics[(idx + (s > 0 ? 1 : 0)) % 3])
       art.position.set(s * (hall.wall - .046), 1.85, bz)
       art.rotation.y = -s * Math.PI / 2
@@ -185,7 +148,7 @@ export async function buildNeftchilar(root: T.Group) {
     })
   }
 
-  shallowEndBlocksAndStairs(g, f, CEIL, darkPlinth, neftchilarMural(), 'Qara Qarayev pr.', '8-ci kilometr')
+  shallowEndBlocksAndStairs(g, f, CEIL, darkPlinth, muralMat, 'Qara Qarayev pr.', '8-ci kilometr')
   sideHalls(g, f, stationNameplate('NEFTÇİLƏR'), [poster(0), poster(1), poster(2)], { vault: 'flat', lamp: false, wallTop: CEIL, here: 'Neftçilər' })
   track(g, f)
   tunnels(g, f, CEIL)

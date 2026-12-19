@@ -17,6 +17,7 @@ import type { AgeMaps } from './patina'
 import type { createAvatar } from './avatar'
 import { avatarShadowPass } from './avatarShadow'
 import { avatarFade } from './avatarFade'
+import { isMobile } from './device'
 
 function makeTarget(useRG11B10:boolean, depthBuffer=false, alpha=false) {
   const rg11=!alpha && useRG11B10
@@ -41,6 +42,7 @@ const HALTON:readonly [number,number][]=[
 
 type World={scene:T.Scene,sun:T.DirectionalLight}
 export function optics(renderer:WebGPURenderer, camera:T.PerspectiveCamera, current:World, future:World|undefined, weather:AgeMaps,avatar?:ReturnType<typeof createAvatar>) {
+  const lite=isMobile
   const useRG11B10=renderer.hasFeature('rg11b10ufloat-renderable')
   const frame=makeTarget(useRG11B10,true,true)
   frame.depthTexture=new T.DepthTexture(1,1,T.FloatType)
@@ -519,21 +521,31 @@ export function optics(renderer:WebGPURenderer, camera:T.PerspectiveCamera, curr
       ca.addAssign(radial.mul(shell).mul(.008).add(lens.mul(pulse).mul(.003)))
     })
     const uvRT=rtUV(u)
-    const centerSample=sceneHDR.sample(uvRT).level(lod0)
-    const pixel=vec3(
-      sceneHDR.sample(rtUV(u.add(ca))).level(lod0).r,
-      centerSample.g,
-      sceneHDR.sample(rtUV(u.sub(ca))).level(lod0).b
+    const pixel=(lite
+      ? sceneHDR.sample(uvRT).level(lod0).rgb
+      : (() => {
+        const centerSample=sceneHDR.sample(uvRT).level(lod0)
+        return vec3(
+          sceneHDR.sample(rtUV(u.add(ca))).level(lod0).r,
+          centerSample.g,
+          sceneHDR.sample(rtUV(u.sub(ca))).level(lod0).b
+        )
+      })()
     ).toVar()
-    const p=point(u).toVar()
-    If(hasMotionU.greaterThan(.5),()=>{pixel.assign(expose(u,p,pixel))})
-    If(abandoned.lessThan(.5),()=>{pixel.assign(contact(pixel,u,p))})
-    const flare=blurTex[0].sample(uvRT).level(lod0).rgb.mul(.25)
-      .add(blurTex[1].sample(uvRT).level(lod0).rgb.mul(.23))
-      .add(blurTex[2].sample(uvRT).level(lod0).rgb.mul(.22))
-      .add(blurTex[3].sample(uvRT).level(lod0).rgb.mul(.3))
-      .add(blurTex[4].sample(uvRT).level(lod0).rgb.mul(.35))
-    const beam=sampleBilateralVolume(u,p.z.negate())
+    const p=(lite?vec3(0,0,-10):point(u)).toVar()
+    if(!lite){
+      If(hasMotionU.greaterThan(.5),()=>{pixel.assign(expose(u,p,pixel))})
+      If(abandoned.lessThan(.5),()=>{pixel.assign(contact(pixel,u,p))})
+    }
+    const flare=lite
+      ? blurTex[0].sample(uvRT).level(lod0).rgb.mul(.38)
+        .add(blurTex[1].sample(uvRT).level(lod0).rgb.mul(.32))
+      : blurTex[0].sample(uvRT).level(lod0).rgb.mul(.25)
+        .add(blurTex[1].sample(uvRT).level(lod0).rgb.mul(.23))
+        .add(blurTex[2].sample(uvRT).level(lod0).rgb.mul(.22))
+        .add(blurTex[3].sample(uvRT).level(lod0).rgb.mul(.3))
+        .add(blurTex[4].sample(uvRT).level(lod0).rgb.mul(.35))
+    const beam=lite?vec3(0):sampleBilateralVolume(u,p.z.negate())
     const voidMask=float(0).toVar()
     If(night.greaterThan(0),()=>{
       const view=normalize(vec3(mat3(cameraWorld).mul(p)))
@@ -543,7 +555,7 @@ export function optics(renderer:WebGPURenderer, camera:T.PerspectiveCamera, curr
     const bloomGain=float(.105).add(night.mul(.046)).sub(abandoned.mul(.042))
     const beamTint=mix(vec3(float(1).sub(abandoned.mul(.18))),vec3(.42,.17,.074).mul(transitU.z),night)
     pixel.addAssign(float(1).sub(voidMask.mul(.94)).mul(flare.mul(bloomGain).add(beam.mul(beamTint))))
-    pixel.addAssign(night.oneMinus().mul(sunlight(u)).mul(mix(vec3(1),vec3(.71,1.26,2.1),abandoned)).add(vec3(.19,.154,.102).mul(pulse)))
+    if(!lite)pixel.addAssign(night.oneMinus().mul(sunlight(u)).mul(mix(vec3(1),vec3(.71,1.26,2.1),abandoned)).add(vec3(.19,.154,.102).mul(pulse)))
     pixel.mulAssign(float(1).sub(float(.204).sub(abandoned.mul(.095)).mul(r2)))
     const tone=shoulder(pixel.mul(exposureU)).toVar()
     const luma=dot(tone,vec3(.23,.69,.08))
@@ -604,7 +616,7 @@ export function optics(renderer:WebGPURenderer, camera:T.PerspectiveCamera, curr
     hasMotionU.value=moved||(!after&&(trainMotion.speedA.value!==0||trainMotion.speedB.value!==0))?1:0
 
     let jx=0, jy=0
-    if(singleEra){
+    if(singleEra && !lite){
       const [hx,hy]=HALTON[taaFrame&7]
       jx=hx*2*px.value.x
       jy=hy*2*px.value.y
@@ -631,6 +643,22 @@ export function optics(renderer:WebGPURenderer, camera:T.PerspectiveCamera, curr
   }
 
   function finish(after:boolean,output:T.RenderTarget|null,resetTAA=false){
+    if(lite && !after){
+      const radiance=frame
+      sceneHDR.value=radiance.texture
+      let src=radiance
+      for(let i=0;i<2;i++){
+        const rt=blur[i]
+        downTexel.value.set(1/src.width,1/src.height)
+        downFrame.value=src.texture
+        renderer.setRenderTarget(rt)
+        ;(i===0?blurFirst:blurNext).render(renderer)
+        src=rt
+      }
+      renderer.setRenderTarget(output)
+      film.render(renderer)
+      return
+    }
     renderer.setRenderTarget(linearZ)
     resolveZ.render(renderer)
     renderer.setRenderTarget(aoRT)
@@ -673,6 +701,12 @@ export function optics(renderer:WebGPURenderer, camera:T.PerspectiveCamera, curr
       px.value.set(1/width,1/height)
       res.value.set(width,height)
       maxCoord.value.set(width-1,height-1)
+      if(lite){
+        for(const rt of [frame,present])rt.setSize(width,height)
+        fade?.background.setSize(width,height)
+        for(let i=0;i<2;i++)blur[i].setSize(Math.max(1,width>>(i+1)),Math.max(1,height>>(i+1)))
+        return
+      }
       const aoW=Math.ceil(width/2), aoH=Math.ceil(height/2)
       aoRes.value.set(aoW,aoH)
       aoMaxCoord.value.set(aoW-1,aoH-1)

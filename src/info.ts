@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { hall, passageCentres, pylonCentres, vestibule } from './baku'
 import { stationState } from './stations'
+import { isMobile } from './device'
 
 // Short English notes for visitors, shown as a card when you walk up to
 // something worth explaining. Titles keep their Azerbaijani names.
@@ -366,9 +367,27 @@ function spotsIcherisheher():Spot[] {
 
 export function visitorNotes(captions:string[]) {
   const card=document.getElementById('note')!
+  const chip=document.getElementById('noteChip')!
+  const closeBtn=document.getElementById('noteClose')!
   const title=card.querySelector('h2')!
   const english=card.querySelector('h3')!
   const text=card.querySelector('p')!
+  let collapsed=isMobile
+  const syncVisibility=(hasNote:boolean)=>{
+    card.classList.toggle('on',hasNote && !collapsed)
+    chip.classList.toggle('show',hasNote && collapsed)
+    chip.setAttribute('aria-expanded',String(hasNote && !collapsed))
+  }
+  chip.addEventListener('click',e=>{
+    e.stopPropagation()
+    collapsed=false
+    syncVisibility(!!current)
+  })
+  closeBtn.addEventListener('click',e=>{
+    e.stopPropagation()
+    collapsed=true
+    syncVisibility(!!current)
+  })
   const lists = {
     darnagul: spotsDarnagul(),
     azadliq: spotsAzadliq(),
@@ -421,7 +440,7 @@ export function visitorNotes(captions:string[]) {
   function show(note:Note|null){
     if(note===current)return
     current=note
-    card.classList.toggle('on',!!note)
+    syncVisibility(!!note)
     if(!note)return
     title.textContent=note.title
     english.textContent=note.english
@@ -432,7 +451,9 @@ export function visitorNotes(captions:string[]) {
       lastStation=stationState.current
       list=lists[lastStation]
       welcome=0
+      collapsed=isMobile
       current=null
+      syncVisibility(false)
     }
     // The station card greets you for the first seconds of the walk.
     welcome+=dt

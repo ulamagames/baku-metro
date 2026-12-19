@@ -33,19 +33,42 @@
     /* Baku: no time travel, so hide the year switch and its prompts. */
     #cross,#returnHint,#mobileCross,#date{display:none!important}
     /* Visitor notes: a quiet card in the corner when you walk up to something. */
-    #note{position:fixed;left:max(18px,env(safe-area-inset-left));top:max(18px,env(safe-area-inset-top));z-index:6;
-      width:min(420px,calc(100vw - 36px));padding:16px 18px 18px;border-radius:10px;color:#f6f3ed;
+    #note{position:fixed;left:max(18px,env(safe-area-inset-left));top:max(58px,calc(48px + env(safe-area-inset-top)));z-index:10;
+      width:min(380px,calc(100vw - 36px));padding:15px 18px 17px;border-radius:10px;color:#f6f3ed;
       background:#14171bcc;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid #ffffff1f;
-      border-left:4px solid #1e9b4b;opacity:0;transform:translateY(-6px);transition:opacity .45s,transform .45s;pointer-events:none}
-    #note.on{opacity:1;transform:none}
+      border-left:4px solid #1e9b4b;opacity:0;transform:translateY(-6px);transition:opacity .35s,transform .35s;pointer-events:none}
+    #note.on{opacity:1;transform:none;pointer-events:auto}
+    #noteClose{position:absolute;top:8px;right:8px;width:26px;height:26px;padding:0;border-radius:50%;
+      justify-content:center;background:rgba(255,255,255,.1);color:#d8dfdb;font:600 17px/1 system-ui,sans-serif;
+      touch-action:manipulation}
+    #noteClose:hover,#noteClose:active{background:rgba(255,255,255,.22);color:#fff}
+    #noteChip{position:fixed;left:max(10px,env(safe-area-inset-left));top:max(50px,calc(44px + env(safe-area-inset-top)));z-index:6;
+      width:34px;height:34px;padding:0;border-radius:50%;justify-content:center;
+      background:rgba(17,21,25,.88);border:1px solid rgba(255,255,255,.22);border-left:3px solid #1e9b4b;
+      color:#f6f3ed;font:700 15px/1 Georgia,"Times New Roman",serif;box-shadow:0 4px 16px rgba(0,0,0,.35);
+      opacity:0;visibility:hidden;pointer-events:none;transition:opacity .22s,visibility 0s .22s;touch-action:manipulation}
+    .ready.station-locked:not(.driving) #noteChip.show{opacity:1;visibility:visible;pointer-events:auto;transition-delay:0s}
+    body:not(.station-locked) #noteChip,body.driving #noteChip{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
     /* Riding through the tunnel: fade to black with a quiet caption. */
     body::after{content:'Qatar tuneldədir · In the tunnel…';position:fixed;inset:0;z-index:5;display:grid;place-items:center;
       background:#000;color:#cfd3d6;font:500 16px/1 system-ui,sans-serif;letter-spacing:.08em;opacity:0;pointer-events:none;transition:opacity 1.2s}
     body.journey::after{opacity:1}
-    #note h2{margin:0;font:700 22px/1.2 Georgia,"Times New Roman",serif;letter-spacing:.01em}
+    #note h2{margin:0;padding-right:28px;font:700 22px/1.2 Georgia,"Times New Roman",serif;letter-spacing:.01em}
     #note h3{margin:4px 0 10px;font:italic 15px/1.3 Georgia,serif;color:#c9d6cf}
     #note p{margin:0;font:400 14.5px/1.55 system-ui,"Segoe UI",Arial,sans-serif;color:#e4e1da}
-    @media (max-width:640px){#note{padding:12px 14px}#note h2{font-size:18px}#note p{font-size:13px}}
+    @media (max-width:640px),(max-height:500px){
+      #note{left:max(10px,env(safe-area-inset-left));top:max(48px,calc(44px + env(safe-area-inset-top)));
+        width:min(296px,calc(100vw - 24px));max-height:44vh;overflow-y:auto;padding:10px 12px 11px;border-radius:9px}
+      #noteClose{top:6px;right:6px;width:24px;height:24px;font-size:15px}
+      #note h2{font-size:14.5px;line-height:1.2;padding-right:26px}
+      #note h3{margin:2px 0 6px;font-size:11.5px}
+      #note p{font-size:11.5px;line-height:1.4}
+    }
+    /* Mobile GPU perf: skip expensive backdrop blurs over the live WebGPU canvas. */
+    body.mobile :is(#note,#guide,#reflections,#stationPicker,#stationBadge,#passportBtn,#driverBtn,#trainModelBtn,#fsBtn,.cab-deck,#passportModal,#cameraPanel,#perf,#stick,#mobileCross,.touch-btn){backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+    body.mobile :is(#note,#stationBadge,#passportBtn,#driverBtn,#trainModelBtn,#fsBtn,.cab-deck,#perf,#stick,#mobileCross,.touch-btn){background:rgba(14,18,22,.90)}
+    body.mobile #note{background:rgba(14,18,22,.96)}
+    body.mobile #stationPicker,body.mobile #passportModal{background:rgba(8,11,14,.80)}
     .sign strong:lang(en){letter-spacing:.035em}
     .sign small{font:600 12px Arial;letter-spacing:.12em;text-align:left;color:#d0d1cf}
     .line{grid-column:1/-1;height:3px;background:#424443;overflow:hidden}
@@ -233,7 +256,7 @@
     .pp-yr{font:600 11px/1 ui-monospace,monospace;color:#ffce91}
     .pp-desc{margin:0;font:400 11.5px/1.4 system-ui,sans-serif;color:#c7cfcb}
     /* Unlock toast when arriving at a new station by train. */
-    #passportToast{position:fixed;top:max(66px,env(safe-area-inset-top));left:50%;transform:translate(-50%,-10px);z-index:11;
+    #passportToast{position:fixed;top:max(66px,env(safe-area-inset-top));left:50%;transform:translate(-50%,-10px);z-index:9;
       display:flex;align-items:center;gap:10px;padding:10px 16px;border-radius:10px;
       background:rgba(16,22,20,.94);border:1px solid rgba(92,255,154,.45);color:#f6f3ed;
       box-shadow:0 12px 32px rgba(0,0,0,.45);pointer-events:none;
@@ -555,7 +578,8 @@
     <button id="toggleStats" aria-controls="perf" aria-keyshortcuts="P"><kbd>P</kbd><span lang="az">Göstəricilər</span><span lang="en">Stats &amp; quality</span></button>
     <span><kbd>H</kbd><span lang="az">İdarəetmə</span><span lang="en">Controls</span></span>
   </div>
-  <aside id="note" aria-live="polite"><h2></h2><h3></h3><p></p></aside>
+  <button id="noteChip" type="button" aria-label="Stansiya haqqında" aria-controls="note" aria-expanded="false">i</button>
+  <aside id="note" aria-live="polite"><button id="noteClose" type="button" aria-label="Bağla">×</button><h2></h2><h3></h3><p></p></aside>
   <div id="dropHint"><span lang="az">Avatarı dəyişmək üçün VRM faylını atın</span><span lang="en">Drop a VRM to change avatar</span></div>
   <div id="avatarStatus" role="status"></div>
   <button id="returnHint" aria-keyshortcuts="T">

@@ -7,6 +7,9 @@
   - [Icheri Sheher, Baku (P1090263).jpg](https://commons.wikimedia.org/wiki/File:Icheri_Sheher,_Baku_(P1090263).jpg) by Matti Blume, CC BY-SA 4.0
   - [Fortress of Baku, 2010.jpg](https://commons.wikimedia.org/wiki/File:Fortress_of_Baku,_2010.jpg) by Gulustan, CC BY-SA 3.0
   - [2008 in Azerbaijan triptobaku 03 03 08 0118 (2308842254).jpg](https://commons.wikimedia.org/wiki/File:2008_in_Azerbaijan_triptobaku_03_03_08_0118_(2308842254).jpg) by Andreas Kontokanis, CC BY 2.0
+- Neftçilər station real Oil Rocks (Neft Daşları) heritage photos (`public/mosaics/neftchilar-*.jpg`), cropped/resized from Wikimedia Commons:
+  - [Возле Нефтяные Камни Закат.jpg](https://commons.wikimedia.org/wiki/File:%D0%92%D0%BE%D0%B7%D0%BB%D0%B5_%D0%9D%D0%B5%D1%84%D1%82%D1%8F%D0%BD%D1%8B%D0%B5_%D0%9A%D0%B0%D0%BC%D0%BD%D0%B8_%D0%97%D0%B0%D0%BA%D0%B0%D1%82.jpg) by Mushfiq1124, CC BY-SA 4.0
+  - [Oil Rocks estacades.jpg](https://commons.wikimedia.org/wiki/File:Oil_Rocks_estacades.jpg) and [Oil Rocks docks.jpg](https://commons.wikimedia.org/wiki/File:Oil_Rocks_docks.jpg) by Interfase, Public Domain
 - [Poly Haven](https://polyhaven.com/license), CC0: [Marble 01](https://polyhaven.com/a/marble_01), [Terrazzo Tiles](https://polyhaven.com/a/terrazzo_tiles), [Granite Tile 03](https://polyhaven.com/a/granite_tile_03), [White Plaster 02](https://polyhaven.com/a/white_plaster_02).
 - Original project: [norio/tokyo-platform](https://github.com/norio/tokyo-platform), MIT.
 
