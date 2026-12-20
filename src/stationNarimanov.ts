@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { box, paint, label, block } from './parts'
+import { box, paint, label, block, paleMarble } from './parts'
 import { concrete } from './surface'
 import {
   hall, materials as baseMaterials,
@@ -21,20 +21,20 @@ const creamStrip = paint(0xe8e0d0,.3,.04)
 const sageBase = paint(0x7c8e7a,.32,.15)
 const flutedOlive = () => {
   const m = label(512,512,c=>{
-    c.fillStyle='#8c8738'; c.fillRect(0,0,512,512)
+    c.fillStyle='#e8c21c'; c.fillRect(0,0,512,512)
     const flutes=20, fw=512/flutes
     for (let i=0;i<flutes;i++) {
       const g=c.createLinearGradient(i*fw,0,(i+1)*fw,0)
-      g.addColorStop(0,'#696422')
-      g.addColorStop(.5,'#aea84a')
-      g.addColorStop(1,'#5e5a1d')
+      g.addColorStop(0,'#b8920c')
+      g.addColorStop(.5,'#f7dc3c')
+      g.addColorStop(1,'#a8840a')
       c.fillStyle=g; c.fillRect(i*fw,0,fw,512)
     }
     // Horizontal stone joint lines.
     c.fillStyle='rgba(40,38,14,0.35)'
     for (let y=128;y<512;y+=128) c.fillRect(0,y,512,4)
   })
-  m.roughness=.32; m.metalness=.18
+  m.roughness=.3; m.metalness=0
   return m
 }
 const downlightMat = new T.MeshStandardMaterial({
@@ -43,16 +43,16 @@ const downlightMat = new T.MeshStandardMaterial({
 
 function materialsNarimanov() {
   const base = baseMaterials()
-  const marble = concrete('marble_01',0xebe8e0,.26,.5)
+  const marble = paleMarble(332, '#ece3cf')
   const pylonMarble = concrete('marble_01',0xdedad0,.26,.5)
-  const trackMarble = concrete('marble_01',0xeae6dc,.28,.5)
+  const trackMarble = paleMarble(331, '#ece3cf')
   const floor = concrete('granite_tile_03',0x8d7268,.28,.35)
   floor.envMapIntensity = .12
   const sideFloor = concrete('granite_tile_03',0x826c64,.3,.38)
   const passageFloor = concrete('granite_tile_03',0x8f7970,.32,.38)
   const edgeStone = concrete('marble_01',0xdcd6cc,.34,.3)
   const plinthStone = concrete('granite_tile_03',0x1d1f22,.28,.35)
-  const vault = paint(0xc4c9ce,.72,0)
+  const vault = paint(0xf2f0ea,.75,0)
   const ribs = paint(0xe8e5dd,.4,.04)
   return { ...base, marble, pylonMarble, trackMarble, floor, sideFloor, passageFloor, edgeStone, plinthStone, vault, ribs }
 }
@@ -93,7 +93,7 @@ export async function buildNarimanov(root:T.Group) {
     sideCeil.position.set(s*((hall.wall+COL_X)/2),CEIL-.01,0)
     g.add(sideCeil)
     // Golden-olive cornice frieze above each white marble track wall.
-    box(g,paint(0x9a8f34,.38,.4),s*(hall.wall-.04),3.38,0,.08,.18,2*L)
+    box(g,paint(0xc9a634,.38,.4),s*(hall.wall-.04),3.38,0,.08,.18,2*L)
   }
   for (let z=-40; z<=40; z+=2.5) {
     for (const x of [-.9,.9]) {
