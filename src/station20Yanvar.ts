@@ -132,8 +132,8 @@ function medallionMat(circular: boolean) {
 function materials20Yanvar() {
   const base = baseMaterials()
   const marble = travertineMat('#ddd0be', 'rgba(138,112,88,0.2)', 20)
-  const pylonMarble = travertineMat('#d6c6b0', 'rgba(128,100,72,0.24)', 27)
-  const trackMarble = travertineMat('#d7c2ad', 'rgba(138,94,72,0.25)', 34)
+  const pylonMarble = travertineMat('#d9a984', 'rgba(150,88,60,0.34)', 27)
+  const trackMarble = travertineMat('#d8b08e', 'rgba(150,92,64,0.3)', 34)
   const floor = graniteGreyMat('#6d7074')
   const sideFloor = graniteGreyMat('#626569')
   const passageFloor = graniteGreyMat('#74777b')
@@ -144,6 +144,12 @@ function materials20Yanvar() {
   const ribs = paint(0xcfc8bc, .48, .04)
   return { ...base, marble, pylonMarble, trackMarble, floor, sideFloor, passageFloor, edgeStone, plinthStone, plaster, vault, ribs }
 }
+
+// The photos show two long fluorescent lines down the nave and, between
+// them, a run of memorial panels; the first-pass lamps and medallions stay
+// in the code but off.
+const PHOTO_CEILING = true
+const sawTooth = new T.ConeGeometry(.09, .18, 4)
 
 export async function build20Yanvar(root: T.Group) {
   const muralMat = await photo('20yanvar-mural', .38)
@@ -188,7 +194,7 @@ export async function build20Yanvar(root: T.Group) {
     for (const s of [-1, 1]) {
       box(g, f.ribs, s * 7.8, CEIL - .18, z, 6.2, .36, .42)
     }
-    if (z + step <= 38) {
+    if (z + step <= 38 && !PHOTO_CEILING) {
       const mz = z + step / 2
       // Twin rows of real 3D recessed rectangular ceiling lamps inside the central deck.
       for (const s of [-1, 1]) {
@@ -217,6 +223,8 @@ export async function build20Yanvar(root: T.Group) {
     }
   }
 
+  if (PHOTO_CEILING) memorialCeiling(g, L)
+
   // Tall cream-travertine octagonal marble columns with stepped flared lotus capitals (no red bands).
   for (const s of [-1, 1]) {
     for (let z = -37.2; z <= 37.2; z += step) {
@@ -236,6 +244,12 @@ export async function build20Yanvar(root: T.Group) {
       cap2.rotation.y = Math.PI / 8; cap2.position.set(cx, 4.62, z); g.add(cap2)
       const abacus = new T.Mesh(new T.CylinderGeometry(.70, .70, .10, 8), capBronze)
       abacus.rotation.y = Math.PI / 8; abacus.position.set(cx, 4.81, z); g.add(abacus)
+      // Saw-tooth crown under the abacus, as on the real capitals.
+      for (let k = 0; k < 16; k++) {
+        const a = k / 16 * Math.PI * 2
+        const t = new T.Mesh(sawTooth, warmStone)
+        t.position.set(cx + Math.cos(a) * .64, 4.68, z + Math.sin(a) * .64); t.rotation.set(Math.PI, -a, 0); g.add(t)
+      }
       block(cx, z, .94, .94, 4)
     }
   }
@@ -245,4 +259,50 @@ export async function build20Yanvar(root: T.Group) {
   track(g, f)
   tunnels(g, f, CEIL)
   platformEndGates(g)
+}
+
+// Fluorescent lines and the memorial panels framed in carved brown borders:
+// a flag oval, the "Azərbaycan xalqı 20 Yanvar" carpet with carnations,
+// and "Şəhidlərini heç vaxt unutmayacaq".
+function memorialCeiling(g: T.Group, L: number) {
+  const tube = new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0xf2f6ff, emissiveIntensity: 3.2 })
+  for (const s of [-1, 1]) for (const x of [s * 2.55, s * 2.95]) box(g, tube, x, DECK_Y - .04, 0, .1, .05, 2 * L - 6)
+  const carpet = label(512, 1024, c => {
+    c.fillStyle = '#6a3a22'; c.fillRect(0, 0, 512, 1024)
+    for (let i = 0; i < 64; i++) { c.fillStyle = i % 2 ? '#8a5530' : '#4c2816'; c.fillRect(0, i * 16, 26, 16); c.fillRect(486, i * 16, 26, 16) }
+    c.fillStyle = '#0f6f5c'; c.fillRect(40, 30, 432, 300)
+    c.fillStyle = '#c8202b'; c.fillRect(40, 330, 432, 260)
+    c.fillStyle = '#0f6f5c'; c.fillRect(40, 590, 432, 400)
+    c.fillStyle = '#f4f1ea'; c.textAlign = 'center'; c.textBaseline = 'middle'
+    c.font = '700 64px Arial'; c.fillText('AZƏRBAYCAN', 256, 90); c.fillText('XALQI', 256, 180); c.fillText('20 YANVAR', 256, 270)
+    c.fillStyle = '#f4f1ea'; c.beginPath(); c.ellipse(256, 460, 160, 90, 0, 0, Math.PI * 2); c.fill()
+    for (let k = 0; k < 7; k++) { c.fillStyle = '#d41c2a'; c.beginPath(); c.arc(170 + k * 28, 440 + (k % 2) * 20, 26, 0, Math.PI * 2); c.fill() }
+    c.strokeStyle = '#2d7a2a'; c.lineWidth = 6; for (let k = 0; k < 5; k++) { c.beginPath(); c.moveTo(200 + k * 25, 470); c.lineTo(230 + k * 10, 530); c.stroke() }
+    c.fillStyle = '#f4f1ea'; c.font = '700 50px Arial'
+    c.fillText('ŞƏHİDLƏRİNİ', 256, 690); c.fillText('HEÇ VAXT', 256, 790); c.fillText('UNUTMAYACAQ', 256, 890)
+  }, .35)
+  const flag = label(512, 256, c => {
+    c.fillStyle = '#e8e2d6'; c.fillRect(0, 0, 512, 256)
+    c.save(); c.beginPath(); c.ellipse(256, 128, 240, 112, 0, 0, Math.PI * 2); c.clip()
+    c.fillStyle = '#0092bc'; c.fillRect(0, 0, 512, 86); c.fillStyle = '#e4002b'; c.fillRect(0, 86, 512, 86); c.fillStyle = '#00af66'; c.fillRect(0, 172, 512, 84)
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(240, 128, 32, 0, Math.PI * 2); c.fill()
+    c.fillStyle = '#e4002b'; c.beginPath(); c.arc(250, 128, 26, 0, Math.PI * 2); c.fill()
+    c.fillStyle = '#fff'; c.beginPath()
+    for (let k = 0; k < 16; k++) { const r = k % 2 ? 7 : 16, a = k / 16 * Math.PI * 2; c.lineTo(282 + Math.cos(a) * r, 128 + Math.sin(a) * r) }
+    c.fill(); c.restore()
+  }, .3)
+  const zs: number[] = []
+  for (let z = -34; z <= 34; z += 12.4) zs.push(z)
+  zs.forEach((z, i) => {
+    box(g, paint(0x4a2a18, .5, .1), 0, DECK_Y - .05, z, 2.3, .1, 4.6)
+    const p = new T.Mesh(new T.PlaneGeometry(2.1, 4.2), carpet)
+    // Facing down, reading for someone walking towards +z.
+    p.rotation.set(Math.PI / 2, 0, Math.PI); p.position.set(0, DECK_Y - .105, z); g.add(p)
+    void i
+    const fz = z + 6.2
+    if (fz < 38) {
+      const f = new T.Mesh(new T.CircleGeometry(1, 48), flag)
+      f.scale.set(1.3, .6, 1); f.rotation.set(Math.PI / 2, 0, Math.PI); f.position.set(0, DECK_Y - .03, fz); g.add(f)
+    }
+  })
 }
