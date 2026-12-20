@@ -707,8 +707,11 @@ export async function buildDarnagul(root: T.Group) {
       ribbon(.11, .0, swagGold)
       ribbon(.075, .004, swagBronze)
     }
+    // Large swags between the station-name boards (z = ±22), never over
+    // them: there only the two small swags hang, high above the name.
     for (let z = -42; z <= 42; z += 21) {
-      swag(z, 13, 2.05)
+      if (Math.abs(Math.abs(z) - 21) > 1) swag(z, 13, 2.05)
+      else for (const dz of [-5.2, 5.2]) swag(z + dz, 5.5, .3)
       swag(z + 10.5 - 3.1, 6, .85)
       swag(z + 10.5 + 3.1, 6, .85)
     }
