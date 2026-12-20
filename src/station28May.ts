@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { box, rod, paint, label, block } from './parts'
+import { box, rod, paint, label, block, paleMarble } from './parts'
 import { concrete } from './surface'
 import {
   hall, arcade, arcadeStart, passageCentres, pylonCentres,
@@ -29,9 +29,9 @@ const ledEdge = paint(0xf4f8ff,.2,0,6)
 
 function materials28May(): Finishes {
   const base = baseMaterials()
-  const marble = concrete('marble_01',0xf0eee8,.24,.55)
-  const pylonMarble = concrete('marble_01',0xebe9e2,.24,.55)
-  const trackMarble = concrete('marble_01',0xe6e4dd,.28,.5)
+  const marble = paleMarble(281, '#ebe1cc')
+  const pylonMarble = paleMarble(282, '#e8dcc3')
+  const trackMarble = paleMarble(283, '#e6dbc5')
   const floor = concrete('granite_tile_03',0x3d4145,.24,.35)
   floor.envMapIntensity = .12
   const sideFloor = concrete('granite_tile_03',0x464a4e,.26,.4)

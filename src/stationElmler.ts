@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { box, ball, rod, paint, label, block, random } from './parts'
+import { box, ball, rod, paint, label, block, paleMarble } from './parts'
 import { concrete } from './surface'
 import {
   hall, arcade, arcadeStart, passageCentres, pylonCentres,
@@ -19,29 +19,6 @@ import {
 const darkPlinth = paint(0x3a322d,.4,.06)
 const goldRib = paint(0xb5893e,.36,.88)
 const crystal = paint(0xfff9ee,.18,.1,7.5)
-
-// Pale grey-white veined marble in large slabs, as on the station walls.
-function paleMarble(seed: number) {
-  const m = label(512, 512, c => {
-    c.fillStyle = '#ebe9e4'; c.fillRect(0, 0, 512, 512)
-    const r = random(seed)
-    for (let i = 0; i < 90; i++) {
-      c.strokeStyle = `rgba(${120 + r() * 40},${118 + r() * 40},${115 + r() * 40},${.12 + r() * .22})`
-      c.lineWidth = .6 + r() * 2.2
-      let x = r() * 512, y = r() * 512
-      c.beginPath(); c.moveTo(x, y)
-      for (let k = 0; k < 4; k++) { x += 30 + r() * 60; y += (r() - .5) * 60; c.lineTo(x, y) }
-      c.stroke()
-    }
-    c.strokeStyle = 'rgba(90,86,80,0.35)'; c.lineWidth = 2
-    for (let y = 0; y <= 512; y += 256) { c.beginPath(); c.moveTo(0, y); c.lineTo(512, y); c.stroke() }
-    for (let x = 0; x <= 512; x += 256) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, 512); c.stroke() }
-  })
-  m.roughness = .22; m.metalness = .03
-  m.map!.wrapS = m.map!.wrapT = T.RepeatWrapping
-  m.userData.finish = 'marble'
-  return m
-}
 
 function materialsElmler(): Finishes {
   const base = baseMaterials()

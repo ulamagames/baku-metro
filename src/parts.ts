@@ -120,3 +120,30 @@ export function restoreStationObstacles(saved:ReturnType<typeof snapshotStationO
 export function random(seed: number) {
   return () => ((seed = (Math.imul(seed,1664525)+1013904223) >>> 0) / 4294967296)
 }
+
+// Pale grey-white veined marble in large slabs, as on the station walls.
+export function paleMarble(seed: number, base = '#ebe9e4') {
+  const warm = parseInt(base.slice(1, 3), 16) - parseInt(base.slice(5, 7), 16) > 15
+  const m = label(512, 512, c => {
+    c.fillStyle = base; c.fillRect(0, 0, 512, 512)
+    const r = random(seed)
+    for (let i = 0; i < 90; i++) {
+      c.strokeStyle = warm
+        ? `rgba(${150 + r() * 40},${115 + r() * 30},${70 + r() * 30},${.14 + r() * .24})`
+        : `rgba(${120 + r() * 40},${118 + r() * 40},${115 + r() * 40},${.12 + r() * .22})`
+      c.lineWidth = .6 + r() * 2.2
+      let x = r() * 512, y = r() * 512
+      c.beginPath(); c.moveTo(x, y)
+      for (let k = 0; k < 4; k++) { x += 30 + r() * 60; y += (r() - .5) * 60; c.lineTo(x, y) }
+      c.stroke()
+    }
+    c.strokeStyle = 'rgba(90,86,80,0.35)'; c.lineWidth = 2
+    for (let y = 0; y <= 512; y += 256) { c.beginPath(); c.moveTo(0, y); c.lineTo(512, y); c.stroke() }
+    for (let x = 0; x <= 512; x += 256) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, 512); c.stroke() }
+  })
+  m.roughness = .22; m.metalness = .03
+  m.map!.wrapS = m.map!.wrapT = T.RepeatWrapping
+  m.userData.finish = 'marble'
+  return m
+}
+
