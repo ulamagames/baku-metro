@@ -2,6 +2,7 @@ import * as T from 'three'
 import './hud.css'
 import { pickerPreview } from './pickerPreview'
 import { titleScreen } from './title'
+import { multiplayer } from './multiplayer'
 import { PMREMGenerator, WebGPURenderer } from 'three/webgpu'
 import { buildStationModel } from './stationModel'
 import { preloadStation } from './preload'
@@ -421,6 +422,8 @@ async function boot() {
   document.getElementById('toggleStats')!.onclick=()=>ui.togglePerf()
   ui.syncPerf(showPerf)
   const walk=walker(canvas,camera,ui,avatar)
+  // Other players in the same station (preset phrases only, no free chat).
+  const mp=await multiplayer(scene,probes,camera,()=>({x:walk.x,z:walk.z,y:walk.rise,aboard:walk.aboard,playing:stationPicked}))
   if(startInFuture){
     transit.travel()
     transit.age.value=1
@@ -558,6 +561,7 @@ async function boot() {
     if(stationPicked)notes(dt,walk.x,walk.z,walk.rise,camera)
     people(dt,elapsed,{x:walk.x,z:walk.z,y:walk.rise})
     heroNpc(dt)
+    mp(dt)
     // Feel the wind: the view sways a little as gusts push past.
     // No wind sway while riding inside a train.
     const gust=walk.aboard||params.has("nowind")?0:windAt(walk.x,walk.z)

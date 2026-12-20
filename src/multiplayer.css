@@ -1,0 +1,29 @@
+/* Other players: tags and speech bubbles over their heads, the phrase bar. */
+.mp-layer { position: fixed; inset: 0; pointer-events: none; z-index: 8; overflow: hidden }
+.mp-tag, .mp-bubble { position: absolute; left: 0; top: 0; white-space: nowrap; will-change: transform }
+.mp-tag {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px;
+  background: rgba(12, 14, 16, .62); color: #f4f1ea; font: 600 12px/1.2 system-ui, sans-serif;
+}
+.mp-tag i { width: 8px; height: 8px; border-radius: 50% }
+.mp-bubble {
+  padding: 7px 12px; border-radius: 14px; background: #fdf8ee; color: #1b1712;
+  font: 600 14px/1.25 system-ui, sans-serif; box-shadow: 0 6px 20px rgba(0, 0, 0, .35);
+}
+.mp-bubble.mine { left: 50%; top: 58%; transform: translate(-50%, -50%) }
+.mp-bar {
+  position: fixed; left: 50%; bottom: max(86px, calc(env(safe-area-inset-bottom) + 86px)); transform: translateX(-50%);
+  display: none; align-items: center; gap: 6px; padding: 6px; border-radius: 14px; z-index: 9;
+  background: rgba(12, 14, 16, .6); border: 1px solid rgba(255, 255, 255, .12);
+}
+body.mp-on.ready.station-locked:not(.driving) .mp-bar { display: flex }
+.mp-bar button {
+  position: relative; width: 40px; height: 40px; border-radius: 10px; border: 0; cursor: pointer;
+  background: rgba(255, 255, 255, .08); font-size: 20px; line-height: 1; display: grid; place-items: center; touch-action: manipulation;
+}
+.mp-bar button:hover { background: rgba(255, 255, 255, .18) }
+.mp-bar kbd { position: absolute; right: 3px; bottom: 2px; font: 600 9px/1 system-ui, sans-serif; color: rgba(255, 255, 255, .55); box-shadow: none; padding: 0; margin: 0; min-width: 0; height: auto; background: none }
+.mp-count { padding: 0 8px 0 6px; font: 600 12px/1 system-ui, sans-serif; color: #9ee6b4 }
+.mp-count[hidden] { display: none }
+body.mobile .mp-bar { bottom: auto; top: max(64px, env(safe-area-inset-top)); left: auto; right: max(10px, env(safe-area-inset-right)); transform: none; flex-direction: column }
+body.mobile .mp-bar kbd { display: none }

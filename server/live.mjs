@@ -6,6 +6,7 @@
 //   POST /api/idea  {text, contact?}  a suggestion for the game (saved, one line of JSON each)
 //   POST /api/star        star the game once per visitor (toggle with {on:false})
 import { createServer } from 'node:http'
+import { attachRooms } from './rooms.mjs'
 import { createHash, randomBytes } from 'node:crypto'
 import { readFileSync, writeFileSync, renameSync, existsSync, appendFileSync } from 'node:fs'
 
@@ -39,7 +40,7 @@ const ideaCount = new Map()
 const limited = v => { const w = Math.floor(Date.now() / 60_000); const h = hits.get(v); if (!h || h.w !== w) { hits.set(v, { w, n: 1 }); return false } return ++h.n > 600 }
 setInterval(() => { const w = Math.floor(Date.now() / 60_000); for (const [k, h] of hits) if (h.w !== w) hits.delete(k); const hr = Math.floor(Date.now() / 3_600_000); for (const k of ideaCount.keys()) if (!k.endsWith(':' + hr)) ideaCount.delete(k) }, 60_000).unref()
 
-createServer(async (req, res) => {
+const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x'), v = visitor(req)
   if (limited(req.headers['x-real-ip'] || req.socket.remoteAddress || '')) return json(res, 429, { error: 'slow down' })
   // Cap how many tabs are tracked, so a flood of fake ids cannot grow memory.
@@ -79,4 +80,6 @@ createServer(async (req, res) => {
     return json(res, 200, { online: online(), players: players.size, stars: stars.size, starred: stars.has(v) })
   }
   json(res, 404, { error: 'not found' })
-}).listen(PORT, '127.0.0.1', () => console.log('metro-live on', PORT))
+})
+attachRooms(server)
+server.listen(PORT, '127.0.0.1', () => console.log('metro-live on', PORT))

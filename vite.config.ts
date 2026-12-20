@@ -7,7 +7,7 @@ export default defineConfig({
   plugins:[seoFiles()],
   worker:{format:'es'},
   // The live API (players online, stars) runs on the production server.
-  server:{proxy:{'/api':{target:'https://metro.ulamagames.org',changeOrigin:true}}},
+  server:{proxy:{'/api':{target:'https://metro.ulamagames.org',changeOrigin:true},'/ws':{target:'ws://127.0.0.1:8977',ws:true}}},
   build:{
     rolldownOptions:{
       output:{

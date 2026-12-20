@@ -1,0 +1,169 @@
+import * as T from 'three'
+import './multiplayer.css'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js'
+import { lightMaterials } from './materials'
+import { stationState } from './stations'
+
+// Other players in the same station, live: each one a passenger model that
+// walks where they walk, with a coloured tag and speech bubbles for preset
+// phrases (keys 1–6 or the phrase bar). There is no free text chat.
+//
+// Off with ?solo. The socket is /ws on the same host.
+
+export const EMOTES = [
+  { icon: '👋', text: 'Salam!' },
+  { icon: '🚇', text: 'Where does this train go?' },
+  { icon: '🙂', text: 'Let’s ride together!' },
+  { icon: '📸', text: 'Beautiful station!' },
+  { icon: '👍', text: 'Thanks!' },
+  { icon: '😂', text: 'Haha' },
+]
+const COLORS = ['#f2a04a', '#5ad17f', '#5aa8ff', '#e56bd6', '#ffd94a', '#4fd6c9', '#ff6b6b', '#b38cff']
+
+type Remote = {
+  id: number, root: T.Object3D, mixer: T.AnimationMixer,
+  idle: T.AnimationAction, walk: T.AnimationAction,
+  tag: HTMLDivElement, bubble: HTMLDivElement, bubbleUntil: number,
+  from: T.Vector4, to: T.Vector4, at: number, moving: boolean, seen: number,
+}
+
+export async function multiplayer(scene: T.Scene, probes: T.Data3DTexture, camera: T.PerspectiveCamera,
+  me: () => { x: number, z: number, y: number, aboard: boolean, playing: boolean }) {
+  if (new URLSearchParams(location.search).has('solo')) return () => {}
+  const gltf = await new GLTFLoader().loadAsync(import.meta.env.BASE_URL + 'mosaics/Xaliq.glb').catch(() => null)
+  if (!gltf) return () => {}
+  const idleClip = gltf.animations.find(a => a.name === 'Idle') ?? gltf.animations[0]
+  const walkClip = gltf.animations.find(a => a.name === 'Walk') ?? idleClip
+
+  const layer = document.createElement('div')
+  layer.className = 'mp-layer'
+  document.body.append(layer)
+  const bar = document.createElement('div')
+  bar.className = 'mp-bar'
+  bar.setAttribute('aria-label', 'Say something')
+  const count = document.createElement('span')
+  count.className = 'mp-count'
+  bar.append(count)
+  EMOTES.forEach((e, i) => {
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.title = `${i + 1} · ${e.text}`
+    b.innerHTML = `<span>${e.icon}</span><kbd>${i + 1}</kbd>`
+    b.onclick = ev => { ev.stopPropagation(); emote(i) }
+    b.addEventListener('pointerdown', ev => ev.stopPropagation())
+    bar.append(b)
+  })
+  document.body.append(bar)
+
+  const remotes = new Map<number, Remote>()
+  let ws: WebSocket | null = null, open = false, retry = 1000
+  let myBubble: HTMLDivElement | null = null, myBubbleUntil = 0
+
+  function make(id: number): Remote {
+    const root = cloneSkinned(gltf!.scene)
+    root.traverse(o => { if (o instanceof T.Mesh) { o.frustumCulled = false; o.castShadow = false } })
+    scene.add(root)
+    lightMaterials(root as T.Group, probes, true)
+    const mixer = new T.AnimationMixer(root)
+    const idle = mixer.clipAction(idleClip).play()
+    const walk = mixer.clipAction(walkClip).play(); walk.setEffectiveWeight(0)
+    const color = COLORS[id % COLORS.length]
+    const tag = document.createElement('div')
+    tag.className = 'mp-tag'
+    tag.innerHTML = `<i style="background:${color}"></i>Player ${id}`
+    const bubble = document.createElement('div')
+    bubble.className = 'mp-bubble'
+    layer.append(tag, bubble)
+    return { id, root, mixer, idle, walk, tag, bubble, bubbleUntil: 0, from: new T.Vector4(), to: new T.Vector4(), at: 0, moving: false, seen: 0 }
+  }
+  function remove(r: Remote) {
+    scene.remove(r.root); r.tag.remove(); r.bubble.remove(); remotes.delete(r.id)
+  }
+
+  function connect() {
+    const url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'
+    try { ws = new WebSocket(url) } catch { return }
+    ws.onopen = () => { open = true; retry = 1000; ws!.send(JSON.stringify({ t: 'hi', s: stationState.current })) }
+    ws.onclose = () => {
+      open = false
+      for (const r of [...remotes.values()]) remove(r)
+      count.textContent = ''
+      setTimeout(connect, retry); retry = Math.min(retry * 2, 30000)
+    }
+    ws.onmessage = ev => {
+      let m: any; try { m = JSON.parse(ev.data) } catch { return }
+      if (m.t === 's') {
+        const now = performance.now(), here = new Set<number>()
+        for (const [id, x, y, z, h, mv] of m.p as number[][]) {
+          here.add(id)
+          const r = remotes.get(id) ?? (remotes.set(id, make(id)), remotes.get(id)!)
+          if (!r.seen) r.from.set(x, y, z, h)
+          else r.from.set(r.root.position.x, r.root.position.y, r.root.position.z, r.root.rotation.y)
+          r.to.set(x, y, z, h); r.at = now; r.moving = !!mv; r.seen = now
+        }
+        for (const r of [...remotes.values()]) if (!here.has(r.id)) remove(r)
+        count.textContent = remotes.size ? `${remotes.size + 1} here` : ''
+        count.hidden = !remotes.size
+      } else if (m.t === 'e') {
+        const r = remotes.get(m.id), e = EMOTES[m.e]
+        if (r && e) { r.bubble.textContent = `${e.icon} ${e.text}`; r.bubbleUntil = performance.now() + 4000 }
+      }
+    }
+  }
+  connect()
+
+  function emote(i: number) {
+    if (!open || !EMOTES[i]) return
+    ws!.send(JSON.stringify({ t: 'e', e: i }))
+    // Show my own phrase too, above the centre of the view.
+    if (!myBubble) { myBubble = document.createElement('div'); myBubble.className = 'mp-bubble mine'; layer.append(myBubble) }
+    myBubble.textContent = `${EMOTES[i].icon} ${EMOTES[i].text}`
+    myBubbleUntil = performance.now() + 3000
+  }
+  addEventListener('keydown', e => {
+    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || !document.body.classList.contains('station-locked')) return
+    if ((e.target as HTMLElement)?.closest?.('input,textarea')) return
+    const n = Number(e.code.replace('Digit', '')) - 1
+    if (e.code.startsWith('Digit') && n >= 0 && n < EMOTES.length && !document.body.classList.contains('driving')) emote(n)
+  })
+
+  let lastSend = 0, lastPos = new T.Vector3(), lastStation = ''
+  const dir = new T.Vector3(), v = new T.Vector3()
+  return (dt: number) => {
+    const now = performance.now(), p = me()
+    document.body.classList.toggle('mp-on', open && p.playing)
+    // Send my position ten times a second while playing.
+    if (open && p.playing && now - lastSend > 100) {
+      camera.getWorldDirection(dir)
+      const h = Math.atan2(dir.x, dir.z)
+      const moving = Math.hypot(p.x - lastPos.x, p.z - lastPos.z) > .04
+      if (stationState.current !== lastStation) { lastStation = stationState.current; for (const r of [...remotes.values()]) remove(r) }
+      ws!.send(JSON.stringify({ t: 'p', s: stationState.current, x: p.x, y: p.y, z: p.z, h, m: moving ? 1 : 0, a: p.aboard ? 1 : 0 }))
+      lastPos.set(p.x, 0, p.z); lastSend = now
+    }
+    for (const r of remotes.values()) {
+      // Ease from the last shown pose to the newest over one update.
+      const k = Math.min(1, (now - r.at) / 110)
+      r.root.position.set(r.from.x + (r.to.x - r.from.x) * k, r.from.y + (r.to.y - r.from.y) * k, r.from.z + (r.to.z - r.from.z) * k)
+      let dh = r.to.w - r.from.w; dh = Math.atan2(Math.sin(dh), Math.cos(dh))
+      r.root.rotation.y = r.from.w + dh * k
+      const w = r.walk.getEffectiveWeight(), target = r.moving ? 1 : 0
+      const nw = w + (target - w) * Math.min(1, dt * 8)
+      r.walk.setEffectiveWeight(nw); r.idle.setEffectiveWeight(1 - nw)
+      r.mixer.update(dt)
+      // Tag and bubble follow the head on screen; hidden behind the camera or far away.
+      v.copy(r.root.position); v.y += 2.05
+      const dist = v.distanceTo(camera.position)
+      v.project(camera)
+      const show = v.z < 1 && dist < 40
+      const sx = (v.x * .5 + .5) * innerWidth, sy = (-v.y * .5 + .5) * innerHeight
+      r.tag.style.display = show ? '' : 'none'
+      r.tag.style.transform = `translate(${sx}px,${sy}px) translate(-50%,-100%) scale(${Math.max(.6, Math.min(1, 8 / dist))})`
+      const talking = show && now < r.bubbleUntil
+      r.bubble.style.display = talking ? '' : 'none'
+      if (talking) r.bubble.style.transform = `translate(${sx}px,${sy - 26}px) translate(-50%,-100%)`
+    }
+    if (myBubble) myBubble.style.display = now < myBubbleUntil ? '' : 'none'
+  }
+}
