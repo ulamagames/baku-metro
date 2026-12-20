@@ -333,7 +333,8 @@ function buildInshaatchilarExit(root: T.Group, f: ReturnType<typeof materialsIns
 
   // Upper landing and bright stainless-framed glass exit doors closing the shaft.
   floorPlane(root, f.passageFloor, -hw, hw, z2, z3, rise, 2)
-  box(root, darkWall, 0, rise + 1.6, z3, 2 * hw + .6, 3.2, .3)
+  // Back wall up to the ceiling: no gap over the doors.
+  box(root, darkWall, 0, (rise + shaftCeil + .2) / 2, z3, 2 * hw + .6, shaftCeil + .2 - rise, .3)
   for (const dx of [-1.8, -.6, .6, 1.8]) {
     box(root, steel, dx, rise + 1.12, z3 - .16, 1.08, 2.22, .04)
     box(root, glassDoor, dx, rise + 1.16, z3 - .185, .86, 1.92, .02)
