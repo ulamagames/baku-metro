@@ -241,9 +241,11 @@ function addButaBench(root: T.Group, z: number) {
     }
     // Openwork inside: black ribs fanning from the disc, a ring round it.
     const inPts = innerP.getPoints(28)
-    for (let k = 0; k < inPts.length; k += 3) {
+    for (let k = 1; k < inPts.length - 1; k += 3) {
       const p = inPts[k]
-      rod(end, benchBlack, disc.x, disc.y, 0, p.x, p.y, 0, .011, 6)
+      // Ribs stop just short of the opening's edge, inside the gold line.
+      const q = new T.Vector2(p.x, p.y).lerp(new T.Vector2(disc.x, disc.y), .04)
+      rod(end, benchBlack, disc.x, disc.y, 0, q.x, q.y, 0, .013, 6)
     }
     const ring = new T.Mesh(new T.TorusGeometry(.17, .018, 8, 32), benchBlack)
     ring.position.set(disc.x, disc.y, 0); end.add(ring)
@@ -256,10 +258,13 @@ function addButaBench(root: T.Group, z: number) {
   // rising tail of the paisley.
   for (let k = 0; k < 5; k++) box(grp, benchBlack, .3 - k * .11, .46, 0, .09, .04, 2 * half - .08)
   box(grp, benchBlack, .08, .40, 0, .5, .06, 2 * half - .1)
+  // Back slats carried by the frame band of each end (not across its opening).
   for (let k = 0; k < 4; k++) {
     const t = k / 3
-    box(grp, benchBlack, -.26 - t * .12, .58 + t * .34, 0, .05, .09, 2 * half - .08)
+    box(grp, benchBlack, -.40 - t * .06, .60 + t * .36, 0, .05, .09, 2 * half + .02)
   }
+  // Seat rails tying the seat into both frames.
+  for (const sx of [.3, -.16]) box(grp, benchBlack, sx, .42, 0, .05, .05, 2 * half + .02)
   // Monitor on two brass poles rising behind the middle of the seat.
   const mx = -.5
   for (const pz of [-.32, .32]) rod(grp, benchGold, mx, 0, pz, mx, 2.05, pz, .03, 10)
@@ -603,10 +608,17 @@ export async function buildDarnagul(root: T.Group) {
     // chasing round it, a dark rim.
     flat(new T.CircleGeometry(2.3, 72), granite, 0, z, .009)
     flat(new T.RingGeometry(2.12, 2.3, 72), darkRim, 0, z, .011)
+    // Cream scrolls: a curling comma (a ring segment ending in a round head)
+    // chasing round the disc, as in the floor of the photos.
     for (let k = 0; k < 6; k++) {
-      const sw = paisley(.55, 0, 0)
-      const m = flat(new T.ShapeGeometry(sw, 12), cream, Math.cos(k * Math.PI / 3) * 1.25, z + Math.sin(k * Math.PI / 3) * 1.25, .013, k * Math.PI / 3 + Math.PI * .9)
-      m.scale.setScalar(.9)
+      const a = k * Math.PI / 3
+      const scroll = new T.Shape()
+      scroll.absarc(0, 0, .62, 0, Math.PI * 1.15, false)
+      scroll.absarc(-.08, -.06, .44, Math.PI * 1.15, 0, true)
+      scroll.closePath()
+      const head = new T.Shape(); head.absarc(.53, 0, .19, 0, Math.PI * 2, false)
+      const geo = new T.ShapeGeometry([scroll, head], 16)
+      flat(geo, cream, Math.cos(a) * 1.3, z + Math.sin(a) * 1.3, .013, a + Math.PI / 2)
     }
   }
   // Dark brown bands: a pointed oval round each medallion, the tips meeting
