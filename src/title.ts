@@ -59,6 +59,16 @@ export function heartbeat(onStats?: (s: Stats) => void) {
   void beat()
   const timer = setInterval(beat, 25_000)
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void beat() })
+  // Closing or leaving the page takes this tab out of the count right away
+  // (a tab that just disappears still drops out within a minute).
+  const leave = () => {
+    const data = JSON.stringify({ id })
+    if (!navigator.sendBeacon?.(API + 'leave', new Blob([data], { type: 'application/json' })))
+      void fetch(API + 'leave', { method: 'POST', headers: { 'content-type': 'application/json' }, body: data, keepalive: true }).catch(() => {})
+  }
+  addEventListener('pagehide', leave)
+  // Back from the browser's back/forward cache: count this tab again.
+  addEventListener('pageshow', e => { if (e.persisted) void beat() })
   return () => clearInterval(timer)
 }
 

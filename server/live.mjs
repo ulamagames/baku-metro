@@ -2,6 +2,7 @@
 // No dependencies. Listens on 127.0.0.1:PORT behind nginx (/api/).
 //   POST /api/ping  {id}  heartbeat from an open game tab (every ~25 s)
 //   GET  /api/stats       {online, stars, starred}
+//   POST /api/leave {id}  the tab is closing
 //   POST /api/star        star the game once per visitor (toggle with {on:false})
 import { createServer } from 'node:http'
 import { createHash, randomBytes } from 'node:crypto'
@@ -41,6 +42,12 @@ createServer(async (req, res) => {
     const { id } = await body(req)
     if (typeof id === 'string' && /^[a-z0-9]{8,40}$/i.test(id) && (seen.size < 50_000 || seen.has(id))) seen.set(id, Date.now())
     return json(res, 200, { online: online(), stars: stars.size })
+  }
+  // Sent by the page as it closes, so the player leaves the count at once.
+  if (url.pathname === '/api/leave' && req.method === 'POST') {
+    const { id } = await body(req)
+    if (typeof id === 'string') seen.delete(id)
+    return json(res, 200, { online: online() })
   }
   if (url.pathname === '/api/star' && req.method === 'POST') {
     const { on } = await body(req)
