@@ -12,6 +12,8 @@ rm -rf "$WT"; git worktree add -q --detach "$WT" HEAD
 trap 'git worktree remove --force "$WT" 2>/dev/null || true' EXIT
 ln -s "$PWD/node_modules" "$WT/node_modules"
 cp public/*.bin "$WT/public/" 2>/dev/null || true
+# Passenger models live only in the local checkout.
+cp public/mosaics/Xaliq*.glb public/mosaics/npc-* "$WT/public/mosaics/" 2>/dev/null || true
 (cd "$WT" && npx vite build --outDir .build --emptyOutDir >/dev/null && node scripts/obfuscate.mjs .build >/dev/null)
 ssh -i $KEY $HOST "mkdir -p $DIR/releases/$REL && cp -al $DIR/current/. $DIR/releases/$REL/ 2>/dev/null || true"
 rsync -az --delete -e "ssh -i $KEY" "$WT/.build/" "$HOST:$DIR/releases/$REL/"

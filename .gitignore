@@ -5,3 +5,7 @@ dist/
 *.log
 .deploy/
 .build/
+
+# Passenger models are kept locally, not in the repository.
+public/mosaics/Xaliq*.glb
+public/mosaics/npc-*
