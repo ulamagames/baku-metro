@@ -192,3 +192,5 @@ body.titled #loading { opacity: 0 }
   .title-card { display: none }
   .title-stop img { height: clamp(36px, calc((100vh - 480px) / 5), 112px) }
 }
+
+.title-total { margin-left: 2px; font-weight: 500; color: rgba(253, 240, 216, .7) }

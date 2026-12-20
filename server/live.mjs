@@ -1,7 +1,7 @@
 // Baku Metro live API: players online now and the star count.
 // No dependencies. Listens on 127.0.0.1:PORT behind nginx (/api/).
 //   POST /api/ping  {id}  heartbeat from an open game tab (every ~25 s)
-//   GET  /api/stats       {online, stars, starred}
+//   GET  /api/stats       {online, players, stars, starred}  (players: everyone who has played so far)
 //   POST /api/leave {id}  the tab is closing
 //   POST /api/idea  {text, contact?}  a suggestion for the game (saved, one line of JSON each)
 //   POST /api/star        star the game once per visitor (toggle with {on:false})
@@ -19,8 +19,12 @@ const SALT = readFileSync(SALT_FILE, 'utf8')
 
 const seen = new Map()            // session id -> last ping time
 let stars = new Set()             // salted hashes of visitors who starred
-try { stars = new Set(JSON.parse(readFileSync(DATA, 'utf8')).stars) } catch {}
-const save = () => { writeFileSync(DATA + '.tmp', JSON.stringify({ stars: [...stars] })); renameSync(DATA + '.tmp', DATA) }
+let players = new Set()           // salted hashes of everyone who has played
+try { const d = JSON.parse(readFileSync(DATA, 'utf8')); stars = new Set(d.stars); players = new Set(d.players || []) } catch {}
+const save = () => { writeFileSync(DATA + '.tmp', JSON.stringify({ stars: [...stars], players: [...players] })); renameSync(DATA + '.tmp', DATA) }
+// New players are written out at most every 30 s.
+let dirty = false
+setInterval(() => { if (dirty) { dirty = false; save() } }, 30_000).unref()
 
 const visitor = req => createHash('sha256').update(SALT + (req.headers['x-real-ip'] || req.socket.remoteAddress || '') + (req.headers['user-agent'] || '')).digest('hex').slice(0, 32)
 const online = () => { const now = Date.now(); for (const [k, t] of seen) if (now - t > WINDOW) seen.delete(k); return seen.size }
@@ -40,11 +44,14 @@ createServer(async (req, res) => {
   if (limited(req.headers['x-real-ip'] || req.socket.remoteAddress || '')) return json(res, 429, { error: 'slow down' })
   // Cap how many tabs are tracked, so a flood of fake ids cannot grow memory.
   if (seen.size > 50_000) online()
-  if (url.pathname === '/api/stats' && req.method === 'GET') return json(res, 200, { online: online(), stars: stars.size, starred: stars.has(v) })
+  if (url.pathname === '/api/stats' && req.method === 'GET') return json(res, 200, { online: online(), players: players.size, stars: stars.size, starred: stars.has(v) })
   if (url.pathname === '/api/ping' && req.method === 'POST') {
     const { id } = await body(req)
-    if (typeof id === 'string' && /^[a-z0-9]{8,40}$/i.test(id) && (seen.size < 50_000 || seen.has(id))) seen.set(id, Date.now())
-    return json(res, 200, { online: online(), stars: stars.size })
+    if (typeof id === 'string' && /^[a-z0-9]{8,40}$/i.test(id) && (seen.size < 50_000 || seen.has(id))) {
+      seen.set(id, Date.now())
+      if (!players.has(v)) { players.add(v); dirty = true }
+    }
+    return json(res, 200, { online: online(), players: players.size, stars: stars.size })
   }
   // Sent by the page as it closes, so the player leaves the count at once.
   if (url.pathname === '/api/leave' && req.method === 'POST') {
@@ -67,7 +74,7 @@ createServer(async (req, res) => {
     const { on } = await body(req)
     if (on === false) stars.delete(v); else stars.add(v)
     save()
-    return json(res, 200, { online: online(), stars: stars.size, starred: stars.has(v) })
+    return json(res, 200, { online: online(), players: players.size, stars: stars.size, starred: stars.has(v) })
   }
   json(res, 404, { error: 'not found' })
 }).listen(PORT, '127.0.0.1', () => console.log('metro-live on', PORT))

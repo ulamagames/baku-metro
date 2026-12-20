@@ -14,7 +14,7 @@ const API = '/api/'
 const LAST = 'metro.lastStation'
 const base = import.meta.env.BASE_URL
 
-type Stats = { online: number, stars: number, starred?: boolean }
+type Stats = { online: number, players?: number, stars: number, starred?: boolean }
 
 function lineOf(id: StationId) {
   const l = STATIONS[id].line
@@ -122,7 +122,7 @@ export function titleScreen(): Promise<void> {
 
   const live = el('div', 'title-live')
   const online = el('span', 'title-online')
-  online.innerHTML = '<i></i><b>–</b> playing now'
+  online.innerHTML = '<i></i><b>–</b> playing now<span class="title-total"></span>'
   const star = el('button', 'title-star')
   star.type = 'button'
   star.setAttribute('aria-pressed', 'false')
@@ -198,6 +198,7 @@ export function titleScreen(): Promise<void> {
     if (!s) return
     // Each reply may carry only some of the numbers; update what came.
     if (Number.isFinite(s.online)) online.querySelector('b')!.textContent = String(Math.max(1, s.online))
+    if (Number.isFinite(s.players) && s.players! > 0) online.querySelector('.title-total')!.textContent = ` · ${s.players!.toLocaleString('en')} players so far`
     if (Number.isFinite(s.stars)) star.querySelector('b')!.textContent = String(s.stars)
     if (s.starred !== undefined) star.setAttribute('aria-pressed', String(s.starred))
   }
