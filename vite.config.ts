@@ -1,8 +1,10 @@
 import { defineConfig } from 'vite'
+import { seoFiles } from './seo.config'
 
 // Keep the renderer cacheable independently from the station model.
 export default defineConfig({
   base: './',
+  plugins:[seoFiles()],
   worker:{format:'es'},
   // The live API (players online, stars) runs on the production server.
   server:{proxy:{'/api':{target:'https://metro.ulamagames.org',changeOrigin:true}}},
