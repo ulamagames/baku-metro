@@ -510,8 +510,9 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
       const leanTarget=clamp((down('KeyA')||down('ArrowLeft'))-(down('KeyD')||down('ArrowRight'))+driver.touchLean,-1,1)
       driver.lean=damp(driver.lean,leanTarget,7.5,dt)
       // The driver sits right of the centre line (cab x +0.35).
-      const camX=trackX-dir*(.35-.56*turn)+dir*driver.lean*.14+Math.sin(t*7.2)*.008*sway
-      const camY=1.75+Math.sin(t*14.5)*.006*sway
+      // A faint, slow ride motion rather than a shake.
+      const camX=trackX-dir*(.35-.56*turn)+dir*driver.lean*.14+Math.sin(t*1.7)*.0025*sway
+      const camY=1.75+Math.sin(t*3.1)*.0015*sway
       const yawNow=modern?driver.lookYaw+driver.lean*.22:clamp(driver.lookYaw+driver.lean*.22,-.46,.46)
       camera.position.set(camX,camY,cabZ)
       camera.rotation.order='YXZ'

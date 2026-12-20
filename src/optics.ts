@@ -19,6 +19,7 @@ import { avatarShadowPass } from './avatarShadow'
 import { avatarFade } from './avatarFade'
 import { isMobile } from './device'
 import { gfx } from './graphics'
+import { driver } from './driver'
 
 function makeTarget(useRG11B10:boolean, depthBuffer=false, alpha=false) {
   const rg11=!alpha && useRG11B10
@@ -106,6 +107,8 @@ export function optics(renderer:WebGPURenderer, camera:T.PerspectiveCamera, curr
   const previous=new T.Matrix4(), screenSun=new T.Vector3()
   const timeU=uniform(0)
   const motionU=uniform(0)
+  // Motion blur off while driving: the cab moves with the camera.
+  const blurU=uniform(1)
   const exposureU=uniform(1.08)
   const sunUV=uniform(screenSun)
   const previousView=uniform(previous)
@@ -456,7 +459,7 @@ export function optics(renderer:WebGPURenderer, camera:T.PerspectiveCamera, curr
   const expose=Fn(([u,pos,center]:[any,any,any])=>{
     const before=previousClip(cameraWorld.mul(vec4(pos,1)).xyz)
     const velocity=u.sub(before.xy.div(before.w).mul(.5).add(.5))
-    const smear=velocity.mul(min(.72,float(.006).div(max(.001,deltaU)))).toVar()
+    const smear=velocity.mul(min(.72,float(.006).div(max(.001,deltaU)))).mul(blurU).toVar()
     const extent=length(smear.div(px))
     const out=center.toVar()
     If(extent.greaterThanEqual(1).and(before.w.greaterThanEqual(.01)),()=>{
@@ -799,6 +802,7 @@ export function optics(renderer:WebGPURenderer, camera:T.PerspectiveCamera, curr
       deltaU.value=t-timeU.value
       timeU.value=t
       motionU.value=motion
+      blurU.value=driver.active?0:1
       const age=transit.age.value
       // Baku: no future world, always draw the present station.
       if(!future||age===0||age===1) renderWorld(!future||age===0?current:future,null)
