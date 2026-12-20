@@ -21,7 +21,7 @@ import { stationUI, StartupError } from './ui'
 import { illuminate } from './illumination'
 import { trainSpeed } from './daylight'
 import { checkTextureSupport, readTexture } from './ktx'
-import { loadSurfaces, scuffMap, setScuffMap } from './surface'
+import { loadSurfaces, scuffMap, setScuffMap, sharedSurfaceSources } from './surface'
 import { compressCanvases, prewarmCompression, releaseCompression, releaseUploadedCpuMemory } from './compress'
 import { perfMonitor } from './perf'
 import { lightMaterials, loadProbes } from './materials'
@@ -241,13 +241,50 @@ async function boot() {
       window.dispatchEvent(new CustomEvent('metro-switch',{detail:{id,reset:true,lockPicker:true}}))
     }
   }
-  const MAX_CACHED_STATIONS=4
+  // The current station and the one you came from (or the next one being
+  // preloaded); anything older is freed completely: geometry, materials and
+  // the textures no other kept station still uses.
+  const MAX_CACHED_STATIONS=2
+  const resourcesOf=(root:T.Object3D)=>{
+    const geos=new Set<T.BufferGeometry>(), mats=new Set<T.Material>(), texs=new Set<T.Texture>()
+    root.traverse(o=>{
+      if(!(o instanceof T.Mesh))return
+      if(o.geometry)geos.add(o.geometry)
+      for(const m of Array.isArray(o.material)?o.material:[o.material]){
+        if(!m)continue
+        mats.add(m)
+        for(const v of Object.values(m))if(v && (v as T.Texture).isTexture)texs.add(v as T.Texture)
+        const opts=(m as unknown as {opts?:Record<string,unknown>}).opts
+        if(opts)for(const v of Object.values(opts))if(v && (v as T.Texture).isTexture)texs.add(v as T.Texture)
+      }
+    })
+    return {geos,mats,texs}
+  }
+  const freeStation=(gone:T.Object3D)=>{
+    const keep={geos:new Set<T.BufferGeometry>(),mats:new Set<T.Material>(),texs:new Set<T.Texture>()}
+    // Everything still in the scene or in another kept station stays.
+    for(const root of [scene,...[...stationCache.values()].map(e=>e.model)]){
+      const r=resourcesOf(root)
+      r.geos.forEach(g=>keep.geos.add(g)); r.mats.forEach(m=>keep.mats.add(m)); r.texs.forEach(t=>keep.texs.add(t))
+    }
+    const r=resourcesOf(gone)
+    r.geos.forEach(g=>{if(!keep.geos.has(g))g.dispose()})
+    r.mats.forEach(m=>{if(!keep.mats.has(m))m.dispose()})
+    // Probe volumes and the station-agnostic surface textures are shared.
+    // Textures are kept by image: shared surfaces, anything another kept
+    // station draws with, and data already released from the CPU (it could
+    // not be uploaded again) all stay.
+    const keepSrc=sharedSurfaceSources()
+    keep.texs.forEach(t=>keepSrc.add(t.source))
+    const released=(t:T.Texture)=>t instanceof T.CompressedTexture && Array.isArray(t.mipmaps) && t.mipmaps.some(m=>(m as {data?:ArrayBufferView}).data?.byteLength===0)
+    r.texs.forEach(t=>{if(!keepSrc.has(t.source) && t!==probes && !(t as T.Data3DTexture).isData3DTexture && !released(t))t.dispose()})
+  }
   const evictOldStations=()=>{
     for(const [k,entry] of stationCache){
       if(stationCache.size<=MAX_CACHED_STATIONS)break
       if(k===stationState.current)continue
       stationCache.delete(k)
-      entry.model.traverse(o=>{if(o instanceof T.Mesh)o.geometry?.dispose()})
+      freeStation(entry.model)
     }
   }
   const preloadPromises=new Map<StationId,Promise<{model:T.Group,obstacles:ReturnType<typeof snapshotStationObstacles>}>>()
@@ -422,6 +459,7 @@ async function boot() {
   window.addEventListener('resize',layout)
   window.visualViewport?.addEventListener('resize',layout)
   let prev=performance.now(),elapsed=0,dustTime=0
+  let tunnelSince=0
   function frame(now:number) {
     const dt=Math.max(0,Math.min((now-prev)*.001,.072))
     prev=now
@@ -444,7 +482,7 @@ async function boot() {
     particles(dustTime)
     const speed=walk.update(dt,elapsed)
     // ?debug exposes the scene for picking in headless checks.
-    if(params.has('debug'))Object.assign(window,{__scene:scene,__camera:camera,__T:T})
+    if(params.has('debug'))Object.assign(window,{__scene:scene,__camera:camera,__T:T,__renderer:renderer,__stations:stationCache})
     if(stationPicked)notes(dt,walk.x,walk.z,walk.rise,camera)
     people(dt,elapsed,{x:walk.x,z:walk.z,y:walk.rise})
     heroNpc(dt)
@@ -458,7 +496,11 @@ async function boot() {
     }
     perf.setFuture(transit.age.value>=.5)
     perf.begin(now)
-    film.draw(elapsed,speed)
+    // In the tunnel the screen is covered in black: keep simulating, but do
+    // not render a station nobody can see (after the 1.2 s fade-in).
+    const inTunnel=document.body.classList.contains('journey')
+    if(inTunnel){ if(!tunnelSince)tunnelSince=now }else tunnelSince=0
+    if(!(inTunnel && now-tunnelSince>1300))film.draw(elapsed,speed)
     perf.end(now)
     gfxPanel.tick(now)
     requestAnimationFrame(frame)

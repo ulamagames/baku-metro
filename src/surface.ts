@@ -11,6 +11,11 @@ export async function loadSurfaces(load:(name:string)=>Promise<T.Texture>) {
   await Promise.all(names.map(async name=>sources.set(name,await load(name))))
 }
 
+// The images every station shares; never freed with a station.
+export function sharedSurfaceSources() {
+  return new Set([...sources.values()].map(t=>t.source))
+}
+
 export function surface(name:string) {
   const texture=sources.get(name)
   if(!texture)throw Error('未読込のテクスチャ '+name)
