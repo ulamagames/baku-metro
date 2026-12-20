@@ -80,12 +80,14 @@ function materialsDarnagul() {
   return { ...base, marble, pylonMarble, trackMarble, floor, sideFloor, passageFloor, edgeStone, plinthStone, plaster, vault, ribs }
 }
 
-function singleVaultGeometry(length: number, segs = 48) {
+// Barrel vault between z0 and z1 over the arc angles a0..a1 (0 = +x wall,
+// PI = -x wall); by default the whole vault centred on z = 0.
+function singleVaultGeometry(length: number, segs = 48, z0 = -length / 2, z1 = length / 2, a0 = 0, a1 = Math.PI) {
   const pos: number[] = [], uv: number[] = [], idx: number[] = []
   for (let zi = 0; zi <= 1; zi++) {
-    const z = zi === 0 ? -length / 2 : length / 2
+    const z = zi === 0 ? z0 : z1
     for (let i = 0; i <= segs; i++) {
-      const a = Math.PI * (i / segs)
+      const a = a0 + (a1 - a0) * (i / segs)
       const x = Math.cos(a) * hall.wall
       const y = SPRING_Y + Math.sin(a) * (CROWN_Y - SPRING_Y)
       pos.push(x, y, z)
@@ -313,12 +315,13 @@ function buildDarnagulEnds(root: T.Group, f: ReturnType<typeof materialsDarnagul
   const w = 7.8, hw = w / 2, z0 = hall.hallEnd
   const flankW = hall.pylon - hw
   for (const s of [-1, 1]) {
-    const cx = s * (hw + flankW / 2)
-    box(root, f.marble, cx, endH / 2, exitZ, flankW, endH, depth)
-    box(root, darkEspresso, cx, .14, exitZ, flankW + .04, .28, depth + .04)
-    box(root, goldTrim, cx, 3.38, z0 - .04, flankW, .08, .08)
-    box(root, f.vault, cx, (endH + CROWN_Y) / 2, exitZ, flankW, CROWN_Y - endH, depth)
-    block(cx, exitZ, flankW, depth, endH)
+    // Flank blocks start behind the stairwell wall (no coplanar faces).
+    const cx = s * (hw + .3 + (flankW - .3) / 2)
+    box(root, f.marble, cx, endH / 2, exitZ, flankW - .3, endH, depth)
+    box(root, darkEspresso, s * (hw + flankW / 2), .14, z0 + .1, flankW + .04, .28, .24)
+    box(root, goldTrim, s * (hw + flankW / 2), 3.38, z0 - .04, flankW, .08, .08)
+    box(root, f.vault, cx, (endH + CROWN_Y) / 2, exitZ, flankW - .3, CROWN_Y - endH, depth)
+    block(cx, exitZ, flankW - .3, depth, endH)
   }
   // Wall over the opening, with a dark header carrying the train monitor.
   box(root, f.marble, 0, (4.3 + endH) / 2, z0 + .15, w, endH - 4.3, .3)
@@ -646,7 +649,12 @@ export async function buildDarnagul(root: T.Group) {
   }
 
   // Pure white column-free barrel vault + real 3D curved suspended canopy light bays.
-  g.add(new T.Mesh(singleVaultGeometry(2 * L), f.vault))
+  // The vault stops at the exit end wall over the stairwell, so it does not
+  // cut through the stepped ceiling of the flight; beside the well it runs on.
+  g.add(new T.Mesh(singleVaultGeometry(2 * L, 48, -L, hall.hallEnd), f.vault))
+  const wellCut = Math.acos((3.9 + .15) / hall.wall)
+  g.add(new T.Mesh(singleVaultGeometry(0, 20, hall.hallEnd, L, 0, wellCut), f.vault))
+  g.add(new T.Mesh(singleVaultGeometry(0, 20, hall.hallEnd, L, Math.PI - wellCut, Math.PI), f.vault))
   addVaultEndLunette(g, f.vault, -L, 1)
   addVaultEndLunette(g, f.vault, L, -1, 3.9)
   for (let z = -31; z <= 31; z += 12.4) {
