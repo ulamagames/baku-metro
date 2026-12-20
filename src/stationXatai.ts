@@ -289,11 +289,12 @@ export async function buildXatai(root: T.Group) {
   } else khataiComposition(g, -hall.hallEnd + .02)
   for (const x of [-2.75, 2.75]) {
     const d = new T.Shape(archOutline(1.1, 1.75, 2.3, 12))
-    const m = new T.Mesh(new T.ShapeGeometry(d, 6), doorDark); m.position.set(x, 0, -hall.hallEnd + .05); g.add(m)
-    const fr = new T.Mesh(archFrame(1.1, 1.75, 2.3, .08, .05), darkGranite); fr.position.set(x, 0, -hall.hallEnd + .055); g.add(fr)
-    box(g, steel, x + .38, 1.05, -hall.hallEnd + .07, .03, .18, .03)
+    // In front of the granite band (its face is at +.05): no shared plane.
+    const m = new T.Mesh(new T.ShapeGeometry(d, 6), doorDark); m.position.set(x, 0, -hall.hallEnd + .075); g.add(m)
+    const fr = new T.Mesh(archFrame(1.1, 1.75, 2.3, .08, .05), darkGranite); fr.position.set(x, 0, -hall.hallEnd + .08); g.add(fr)
+    box(g, steel, x + .38, 1.05, -hall.hallEnd + .1, .03, .18, .03)
     const sp = new T.Mesh(new T.PlaneGeometry(.5, .18), servicePlate())
-    sp.position.set(x, 1.95, -hall.hallEnd + .06); g.add(sp)
+    sp.position.set(x, 1.95, -hall.hallEnd + .09); g.add(sp)
   }
   block(0, -hall.hallEnd, 2 * hall.half, .4, 2)
 
