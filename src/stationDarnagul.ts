@@ -343,24 +343,42 @@ function buildDarnagulEnds(root: T.Group, f: ReturnType<typeof materialsDarnagul
   // Side walls: marble, dark plinth following the flight, brown arcs, rails.
   const wallH = yUp + 4
   const arcMat = paint(0x6d4a34, .35, .1)
+  arcMat.side = T.DoubleSide
+  const plinthBrown = paint(0x4a3222, .3, .1)
+  // Flat granite band inlaid in the wall plane, following a curve in (z, y).
+  const band = (x: number, pts: T.Vector2[], width = .1) => {
+    const pos: number[] = [], idx: number[] = []
+    pts.forEach((p, i) => {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)]
+      const t = new T.Vector2(b.x - a.x, b.y - a.y).normalize(), n = new T.Vector2(-t.y, t.x).multiplyScalar(width / 2)
+      pos.push(x, p.y + n.y, p.x + n.x, x, p.y - n.y, p.x - n.x)
+      if (i) idx.push(2 * i - 2, 2 * i - 1, 2 * i, 2 * i - 1, 2 * i + 1, 2 * i)
+    })
+    const g = new T.BufferGeometry()
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals()
+    root.add(new T.Mesh(g, arcMat))
+  }
+  // One arch per wall panel, springing from the top of the plinth: over the
+  // flight (its feet on the sloping plinth) and over the landing.
+  const plinthTop = (z: number) => Math.max(0, Math.min(yTop, (z - zs) * Math.tan(slope))) + .4
   for (const s of [-1, 1]) {
     const x = s * (hw + .15)
     box(root, f.marble, x, wallH / 2, (z0 + zEnd) / 2, .3, wallH, zEnd - z0)
-    sloped(darkEspresso, s * (hw - .02), yTop / 2 + .2, (zs + zTop) / 2, .06, .4, Math.hypot(yTop, zTop - zs) + .2)
-    box(root, darkEspresso, s * (hw - .02), yTop + .2, (zTop + escZ0) / 2, .06, .4, escZ0 - zTop)
-    const pts: T.Vector3[] = []
-    for (let k = 0; k <= 40; k++) {
-      const t = Math.PI * k / 40, zz = (zs + zTop) / 2 - Math.cos(t) * 3.6
-      const base = Math.max(0, Math.min(yTop, (zz - zs) * Math.tan(slope)))
-      pts.push(new T.Vector3(s * (hw - .01), base + .45 + Math.sin(t) * 2.9, zz))
+    sloped(plinthBrown, s * (hw - .02), yTop / 2 + .2, (zs + zTop) / 2, .06, .4, Math.hypot(yTop, zTop - zs) + .2)
+    box(root, plinthBrown, s * (hw - .02), .2, (z0 + zs) / 2, .06, .4, zs - z0 + .1)
+    box(root, plinthBrown, s * (hw - .02), yTop + .2, (zTop + escZ0) / 2, .06, .4, escZ0 - zTop)
+    const wx = s * (hw - .003)
+    const arch = (za: number, zb: number, h: number) => {
+      const pts: T.Vector2[] = []
+      for (let k = 0; k <= 48; k++) {
+        const t = k / 48, z = za + (zb - za) * t
+        const foot = plinthTop(za) + (plinthTop(zb) - plinthTop(za)) * t
+        pts.push(new T.Vector2(z, foot + Math.sin(Math.PI * t) * h))
+      }
+      band(wx, pts)
     }
-    root.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 60, .045, 6, false), arcMat))
-    const lp: T.Vector3[] = []
-    for (let k = 0; k <= 30; k++) {
-      const t = Math.PI * k / 30
-      lp.push(new T.Vector3(s * (hw - .01), yTop + .45 + Math.sin(t) * 2.6, rz - Math.cos(t) * 3.2))
-    }
-    root.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(lp), 40, .045, 6, false), arcMat))
+    arch(zs + .4, zTop - .2, 2.5)
+    arch(zTop + .3, escZ0 - NIZAMI_ESCALATOR.flat - .4, 2.7)
     // Steel handrail on short posts along the flight.
     const rx = s * (hw - .32)
     rod(root, steel, rx, .9, zs - .3, rx, yTop + .9, zTop, .028, 10)
@@ -447,7 +465,7 @@ function buildDarnagulEnds(root: T.Group, f: ReturnType<typeof materialsDarnagul
   walk(-hw + .3, hw - .3, zs, zTop, 0, yTop)
   // The escalators are for show: the walk ends at the comb plates (true
   // lets you ride them up to the vestibule).
-  const rideEscalators = false
+  const rideEscalators = true
   walk(-hw, hw, zTop, rideEscalators ? lowerZ - 1 : lowerZ - .4, yTop)
   if (rideEscalators) esc.lanes.forEach((x, i) => {
     const v = x === esc.down ? -1 : 1, g: [number, number] = [x - .3, x + .3]
