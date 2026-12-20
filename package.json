@@ -3,7 +3,6 @@
   "license": "SEE LICENSE IN LICENSE",
   "private": true,
   "version": "1.0.0",
-  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite --port 5326 --strictPort",
