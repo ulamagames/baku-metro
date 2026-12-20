@@ -54,6 +54,7 @@ body.titled #loading { opacity: 0 }
   font: 600 15px/1 Oswald, 'Arial Narrow', sans-serif; letter-spacing: .14em;
 }
 .title-brand img { width: 40px; height: 40px }
+.title-emblem { width: clamp(72px, 7vw, 104px); height: auto; margin-top: 6px; border-radius: 22%; box-shadow: 0 10px 40px rgba(114, 70, 204, .35) }
 .title-name {
   margin: 4px 0 0;
   font: 700 clamp(64px, 9vw, 132px)/.88 Oswald, 'Arial Narrow', Impact, sans-serif;
@@ -194,3 +195,5 @@ body.titled #loading { opacity: 0 }
 }
 
 .title-total { margin-left: 2px; font-weight: 500; color: rgba(253, 240, 216, .7) }
+
+@media (max-width: 880px), (max-height: 520px) and (max-width: 1100px) { .title-emblem { width: 64px } }

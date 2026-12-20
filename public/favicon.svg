@@ -1,1 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#5b37aa"/><path d="M14 48V18l18 18 18-18v30" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<title>Baku Metro</title>
+<defs>
+<radialGradient id="night" cx=".5" cy=".35" r=".68"><stop stop-color="#392346"/><stop offset="1" stop-color="#100c1a"/></radialGradient>
+<linearGradient id="brass" x2="0" y2="1"><stop stop-color="#fff1c5"/><stop offset=".5" stop-color="#ffbe63"/><stop offset="1" stop-color="#d17730"/></linearGradient>
+<linearGradient id="train" x2="0" y2="1"><stop stop-color="#e1adff"/><stop offset=".25" stop-color="#ab65ee"/><stop offset=".78" stop-color="#7636bf"/><stop offset="1" stop-color="#492374"/></linearGradient>
+<linearGradient id="glass" x2=".45" y2="1"><stop stop-color="#33264b"/><stop offset="1" stop-color="#110e1d"/></linearGradient>
+<g id="side">
+<path fill="url(#brass)" d="M54 321V239a202 202 0 0 1 202-202v25A177 177 0 0 0 79 239v58Z"/>
+<path fill="url(#brass)" d="M95 225A161 161 0 0 1 256 79v10q-107 0-147 99Z"/>
+<path fill="url(#brass)" d="M182 383h41l-74 72H85Z"/>
+<path fill="#fff5da" d="M130 290l45 16 12 30-40-11q-12-4-14-16Z"/>
+<path fill="#ffbd68" d="M169 417h87v13H153Z M213 395H256V404H194Z"/>
+</g>
+</defs>
+<rect width="512" height="512" rx="100" fill="url(#night)"/>
+<path d="M104 251Q109 110 256 110T408 251L400 333Q397 360 367 372Q256 392 145 372Q115 360 112 333Z" fill="url(#train)"/>
+<path d="M124 253Q129 126 256 126T388 253L386 276 328 298 305 351H207L184 298 126 276Z" fill="url(#glass)"/>
+<path d="M174 269V181H204L256 239 308 181H338V269L305 282V231L256 286 207 231V282Z" fill="#fff1d6"/>
+<rect x="220" y="145" width="72" height="10" rx="5" fill="#ffb760"/>
+<path d="M232 319h48" stroke="#ffb760" stroke-linecap="round" stroke-width="11"/>
+<use href="#side"/><use href="#side" transform="translate(512 0) scale(-1 1)"/>
+</svg>

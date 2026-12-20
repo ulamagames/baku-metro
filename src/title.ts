@@ -110,6 +110,8 @@ export function titleScreen(): Promise<void> {
   brand.href = 'https://ulamagames.org'; brand.target = '_blank'; brand.rel = 'noopener'
   const mark = el('img'); mark.src = base + 'ulama-mark.png'; mark.alt = ''; mark.width = 40; mark.height = 40
   brand.append(mark, el('span', '', 'ULAMA GAMES'))
+  // The game's emblem: the 81-765 under a golden arch, on the rails.
+  const emblem = el('img', 'title-emblem'); emblem.src = base + 'baku-metro-emblem.png'; emblem.alt = 'Baku Metro'; emblem.width = 96; emblem.height = 96
   const h1 = el('h1', 'title-name')
   h1.append(el('span', '', 'BAKU'), el('span', 'gold', 'METRO'))
   const tag = el('p', 'title-tag', 'Walk, ride and drive through 21 stations of the Baku Metro.')
@@ -137,7 +139,7 @@ export function titleScreen(): Promise<void> {
 
   const foot = el('p', 'title-foot')
   foot.innerHTML = 'Best in Chrome or Edge on a computer · <kbd>Enter</kbd> to play'
-  side.append(brand, h1, tag, play, warn, live, foot)
+  side.append(brand, emblem, h1, tag, play, warn, live, foot)
 
   // Right: the station select, by line, and the chosen station's card.
   const pick = el('section', 'title-pick')
