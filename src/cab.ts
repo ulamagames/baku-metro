@@ -15,6 +15,8 @@ import { currentStation } from './stations'
 export type CabRig = {
   root: T.Group
   update: (trackX: number, dir: number, baseYaw: number, t: number) => void
+  // The CCTV monitor's material, for a live camera picture.
+  cctv: T.MeshBasicMaterial
 }
 
 function makeCanvas(w: number, h: number) {
@@ -826,6 +828,7 @@ export function createCabRig(scene: T.Scene): CabRig {
 
   return {
     root,
+    cctv: mCctv.mat,
     update(trackX: number, dir: number, baseYaw: number, _t: number) {
       const show = driver.active && driver.cameraMode === 0
       root.visible = show

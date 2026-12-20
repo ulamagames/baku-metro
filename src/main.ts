@@ -334,6 +334,32 @@ async function boot() {
   await yieldPage()
   const train=await passingTrain(scene,probes)
   const cab=createCabRig(scene)
+  // Live CCTV on the cab monitor: a camera on the platform side of the
+  // leading car looks back along the train, rendered small and ten times a
+  // second while you drive from the cab.
+  const cctvTarget=new T.RenderTarget(320,200,{type:T.HalfFloatType})
+  cctvTarget.texture.colorSpace=T.SRGBColorSpace
+  const cctvCam=new T.PerspectiveCamera(72,320/200,.1,160)
+  let cctvAt=-1
+  const cctvFrame=(t:number)=>{
+    if(!driver.active||driver.cameraMode!==0||t-cctvAt<.1)return
+    cctvAt=t
+    const dir=driver.track===0?1:-1, trackX=driver.track===0?-10.75:10.75
+    const side=-Math.sign(trackX)
+    const z=dir*driver.front
+    cctvCam.position.set(trackX+side*1.75,2.75,z-dir*.5)
+    cctvCam.lookAt(trackX+side*.15,1.3,z-dir*45)
+    cctvCam.updateMatrixWorld()
+    const prev=renderer.getRenderTarget()
+    renderer.setRenderTarget(cctvTarget)
+    renderer.render(scene,cctvCam)
+    renderer.setRenderTarget(prev)
+    if(cab.cctv.map!==cctvTarget.texture){
+      // Render targets come out upside down on the monitor's UVs.
+      cctvTarget.texture.repeat.set(1,-1); cctvTarget.texture.offset.set(0,1)
+      cab.cctv.map=cctvTarget.texture;cab.cctv.color.setScalar(1.6);cab.cctv.needsUpdate=true
+    }
+  }
   const people=enableCrowd?await crowd(scene,probes,camera):()=>{}
   let heroNpc:((dt:number)=>void)=()=>{}
   const clocks=intervalClocks(scene)
@@ -406,6 +432,7 @@ async function boot() {
     renderDriverHud()
     train(transit.railSeconds)
     cab.update(driver.track===0?-10.75:10.75,driver.track===0?1:-1,driver.track===0?Math.PI:0,elapsed)
+    cctvFrame(elapsed)
     clocks()
     steps(elapsed)
     particles(dustTime)

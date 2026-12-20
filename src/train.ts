@@ -617,7 +617,7 @@ const doorOffsets=Array.from({length:count},(_,i)=>doorsAt.map(d=>-10-20*i+d)).f
 // cab at the far end of the platform, dwell, then pull out into the tunnel.
 const dwell=25, announce=9.0
 function phase(t:number) {
-  const v=16, brake=1.1, accel=1, stop=49.5, enter=-420, leave=stop+640
+  const v=13, brake=.85, accel=.9, stop=49.5, enter=-420, leave=stop+640
   const dBrake=v*v/(2*brake), tCruise=(stop-dBrake-enter)/v, tBrake=v/brake
   const tAcc=v/accel, tOut=(leave-stop-v*v/(2*accel))/v, gap=12
   const period=tCruise+tBrake+dwell+tAcc+tOut+gap
@@ -627,7 +627,7 @@ function phase(t:number) {
   return {cycle,u,arrived,departs,startOfCycle:t-u,period}
 }
 function timetable(t:number) {
-  const v=16, brake=1.1, accel=1, stop=49.5, enter=-420, leave=stop+640
+  const v=13, brake=.85, accel=.9, stop=49.5, enter=-420, leave=stop+640
   const dBrake=v*v/(2*brake), tCruise=(stop-dBrake-enter)/v, tBrake=v/brake
   const dwell=25, tAcc=v/accel, dAcc=v*v/(2*accel), tOut=(leave-stop-dAcc)/v, gap=12
   const period=tCruise+tBrake+dwell+tAcc+tOut+gap
@@ -734,7 +734,8 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
   return (t:number)=>{
     // Fast-forward the tunnel part of a ride (never while the player drives).
     if(driver.active){ride.aboard=-1;ride.hurry=false}
-    if(ride.hurry && !driver.active && Number.isFinite(lastRaw))skip+=(t-lastRaw)*5
+    // The tunnel part of a ride runs a little faster, not so fast it feels skipped.
+    if(ride.hurry && !driver.active && Number.isFinite(lastRaw))skip+=(t-lastRaw)*1.5
     lastRaw=t
     const now=t+offset+skip
     const st=currentStation()
