@@ -3,7 +3,7 @@ import { MeshBVH } from 'three-mesh-bvh'
 import { buildModel } from '../src/model'
 import { batchScene } from '../src/batch'
 import { loadSurfaces } from '../src/surface'
-import { walkways, walkHeight } from '../src/parts'
+import { walkways, walkHeight, obstacles } from '../src/parts'
 
 // Gap audit for any station: sample a grid at eye height, keep only points
 // that stand on a floor and sit under a ceiling (inside the station), then
@@ -28,7 +28,11 @@ async function audit() {
   const hit=(o:T.Vector3,d:T.Vector3,max:number)=>{ray.set(o,d);const h=bvh.raycastFirst(ray,side);return !!h&&h.distance<max}
   const down=new T.Vector3(0,-1,0), up=new T.Vector3(0,1,0)
   const points:T.Vector3[]=[]
-  for(let x=-13;x<=13;x+=1)for(let z=-58;z<=58;z+=1.5){
+  for(let x=-12.85;x<=13;x+=1)for(let z=-57.85;z<=58;z+=1.5){
+    // Not inside solid blocks (pylons, end blocks, benches) the player cannot enter.
+    if(obstacles.some(o=>Math.abs(x-o.x)<o.w+.2&&Math.abs(z-o.z)<o.d+.2))continue
+    // Only where the player can stand: the platform and hall.
+    if(Math.abs(x)>9.1)continue
     const p=new T.Vector3(x,1.6,z)
     // Beyond the platform end the exit is checked from its walkways instead
     // (the ground grid there lies inside stair and floor masses).

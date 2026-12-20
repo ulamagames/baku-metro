@@ -111,6 +111,20 @@ export function floorPlane(parent:T.Object3D, mat:T.Material, x0:number, x1:numb
 // Two-centred arch outline, from the left foot up and over to the right foot.
 export function archOutline(w:number, spring:number, apex:number, steps=14, foot=0) {
   const rise = apex-spring
+  // Lower than a half circle: one segmental arc through both springings and
+  // the apex (the two-centred formula below would dip at the crown).
+  if (rise < w/2) {
+    const R = (w*w/4+rise*rise)/(2*rise), cy = apex-R
+    const a0 = Math.atan2(spring-cy, -w/2)
+    const pts:T.Vector2[] = [new T.Vector2(-w/2,foot),new T.Vector2(-w/2,spring)]
+    for (let i=1;i<2*steps;i++) {
+      const t = i/(2*steps)
+      const phi = a0 + ((Math.PI-a0)-a0)*t
+      pts.push(new T.Vector2(R*Math.cos(phi), cy+R*Math.sin(phi)))
+    }
+    pts.push(new T.Vector2(w/2,spring),new T.Vector2(w/2,foot))
+    return pts
+  }
   const c = (rise*rise-w*w/4)/w
   const R = w/2+c
   const top = Math.atan2(rise,-c)
