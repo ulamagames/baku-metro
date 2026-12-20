@@ -1,0 +1,244 @@
+import './title.css'
+import { STATIONS, stationState, type StationId } from './stations'
+import { HISTORY } from './passport'
+
+// The title screen shown before anything heavy loads, as in real games:
+// the game's name, Play, a station select along the lines, how many people
+// are playing right now and a star for the game. It resolves with the
+// chosen station; the renderer boots only then.
+//
+// Skipped when the URL already names a station or a camera (links shared
+// from inside the game, screenshots and tools), or with ?notitle.
+
+const API = '/api/'
+const LAST = 'metro.lastStation'
+const base = import.meta.env.BASE_URL
+
+type Stats = { online: number, stars: number, starred?: boolean }
+
+function lineOf(id: StationId) {
+  const l = STATIONS[id].line
+  return l.includes('&') ? 'shared' : l.startsWith('Red') ? 'red' : 'green'
+}
+const year = (id: StationId) => STATIONS[id].opened.match(/\d{4}/)?.[0] ?? ''
+
+function storage(key: string, value?: string) {
+  try {
+    if (value === undefined) return localStorage.getItem(key)
+    localStorage.setItem(key, value)
+  } catch { /* private mode */ }
+  return null
+}
+
+// One id per open tab; the server counts tabs that pinged in the last minute.
+function sessionId() {
+  try {
+    let id = sessionStorage.getItem('metro.session')
+    if (!id) { id = Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem('metro.session', id) }
+    return id
+  } catch { return Math.random().toString(36).slice(2, 14) }
+}
+
+async function api(path: string, body?: unknown): Promise<Stats | null> {
+  try {
+    const r = await fetch(API + path, body === undefined ? { cache: 'no-store' } : {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), keepalive: true,
+    })
+    return r.ok ? await r.json() : null
+  } catch { return null }
+}
+
+// Keep this tab counted while it is open (title and game alike).
+export function heartbeat(onStats?: (s: Stats) => void) {
+  const id = sessionId()
+  const beat = async () => {
+    if (document.visibilityState !== 'visible') return
+    const s = await api('ping', { id })
+    if (s && onStats) onStats(s)
+  }
+  void beat()
+  const timer = setInterval(beat, 25_000)
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void beat() })
+  return () => clearInterval(timer)
+}
+
+async function webgpuOk() {
+  try {
+    const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<unknown> } }).gpu
+    if (!gpu) return false
+    return !!(await gpu.requestAdapter())
+  } catch { return false }
+}
+
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => {
+  const e = document.createElement(tag)
+  if (cls) e.className = cls
+  if (text !== undefined) e.textContent = text
+  return e
+}
+
+export function titleScreen(): Promise<void> {
+  const q = new URLSearchParams(location.search)
+  if (q.has('station') || q.has('at') || q.has('tour') || q.has('notitle')) {
+    heartbeat()
+    return Promise.resolve()
+  }
+
+  const ids = Object.keys(STATIONS) as StationId[]
+  const last = storage(LAST) as StationId | null
+  let chosen: StationId = last && last in STATIONS ? last : 'nizami'
+
+  const root = el('div', 'title')
+  root.setAttribute('role', 'dialog')
+  root.setAttribute('aria-label', 'Baku Metro')
+  const bgA = el('div', 'title-bg'), bgB = el('div', 'title-bg')
+  root.append(bgA, bgB, el('div', 'title-shade'))
+
+  // Left: brand, name, tagline, play, live numbers.
+  const side = el('section', 'title-side')
+  const brand = el('a', 'title-brand')
+  brand.href = 'https://ulamagames.org'; brand.target = '_blank'; brand.rel = 'noopener'
+  const mark = el('img'); mark.src = base + 'ulama-mark.png'; mark.alt = ''; mark.width = 40; mark.height = 40
+  brand.append(mark, el('span', '', 'ULAMA GAMES'))
+  const h1 = el('h1', 'title-name')
+  h1.append(el('span', '', 'BAKU'), el('span', 'gold', 'METRO'))
+  const tag = el('p', 'title-tag', 'Walk, ride and drive through 20 stations of the Baku Metro.')
+
+  const play = el('button', 'title-play')
+  play.type = 'button'
+  const playLabel = el('span', 'title-play-label', 'Play')
+  const playAt = el('span', 'title-play-at')
+  play.append(playLabel, playAt)
+
+  const live = el('div', 'title-live')
+  const online = el('span', 'title-online')
+  online.innerHTML = '<i></i><b>–</b> playing now'
+  const star = el('button', 'title-star')
+  star.type = 'button'
+  star.setAttribute('aria-pressed', 'false')
+  star.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/></svg><span>Star</span><b>–</b>'
+  live.append(online, star)
+
+  const warn = el('p', 'title-warn')
+  warn.hidden = true
+
+  const foot = el('p', 'title-foot')
+  foot.innerHTML = 'Best in Chrome or Edge on a computer · <kbd>Enter</kbd> to play'
+  side.append(brand, h1, tag, play, warn, live, foot)
+
+  // Right: the station select, by line, and the chosen station's card.
+  const pick = el('section', 'title-pick')
+  pick.append(el('h2', 'title-pick-head', 'Choose your station'))
+  const groups: [string, string, StationId[]][] = [
+    ['green', 'Green line', ids.filter(i => lineOf(i) === 'green')],
+    ['shared', 'Red & Green lines', ids.filter(i => lineOf(i) === 'shared')],
+    ['red', 'Red line', ids.filter(i => lineOf(i) === 'red')],
+  ]
+  const buttons = new Map<StationId, HTMLButtonElement>()
+  const list = el('div', 'title-lines')
+  for (const [key, label, group] of groups) {
+    const g = el('div', 'title-line')
+    g.dataset.line = key
+    g.append(el('h3', '', label))
+    const row = el('div', 'title-stops')
+    for (const id of group) {
+      const b = el('button', 'title-stop')
+      b.type = 'button'
+      b.dataset.station = id
+      const img = el('img'); img.src = base + 'previews/' + id + '.jpg'; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'
+      b.append(img, el('span', 'n', STATIONS[id].fullName), el('span', 'y', year(id)))
+      b.onclick = () => select(id, true)
+      b.ondblclick = () => { select(id, true); start() }
+      row.append(b)
+      buttons.set(id, b)
+    }
+    g.append(row)
+    list.append(g)
+  }
+  const card = el('div', 'title-card')
+  const cardName = el('strong'), cardMeta = el('span'), cardText = el('p')
+  card.append(cardName, cardMeta, cardText)
+  pick.append(list, card)
+  root.append(side, pick)
+  document.body.append(root)
+  document.body.classList.add('titled')
+
+  let front = bgA, back = bgB
+  function select(id: StationId, user = false) {
+    chosen = id
+    for (const [k, b] of buttons) b.setAttribute('aria-current', String(k === id))
+    const st = STATIONS[id]
+    playAt.textContent = st.fullName
+    cardName.textContent = st.fullName
+    cardMeta.textContent = `${st.line} · opened ${st.opened}`
+    cardText.textContent = HISTORY[id] ?? ''
+    root.dataset.line = lineOf(id)
+    // Cross-fade the background to the chosen station.
+    back.style.backgroundImage = `url("${base}previews/${id}.jpg")`
+    back.classList.add('on'); front.classList.remove('on')
+    ;[front, back] = [back, front]
+    if (user) buttons.get(id)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }
+  select(chosen)
+
+  const show = (s: Stats | null) => {
+    if (!s) return
+    online.querySelector('b')!.textContent = String(Math.max(1, s.online))
+    star.querySelector('b')!.textContent = String(s.stars)
+    if (s.starred !== undefined) star.setAttribute('aria-pressed', String(s.starred))
+  }
+  void api('stats').then(show)
+  heartbeat(show)
+  star.onclick = async () => {
+    const on = star.getAttribute('aria-pressed') !== 'true'
+    star.setAttribute('aria-pressed', String(on))
+    const s = await api('star', { on })
+    show(s)
+  }
+
+  // Keyboard: arrows move along the stops, Enter plays.
+  root.addEventListener('keydown', e => {
+    const i = ids.indexOf(chosen)
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); select(ids[(i + 1) % ids.length], true); buttons.get(chosen)?.focus() }
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); select(ids[(i - 1 + ids.length) % ids.length], true); buttons.get(chosen)?.focus() }
+    else if (e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); start() }
+  })
+
+  let resolveStart!: () => void
+  const done = new Promise<void>(r => { resolveStart = r })
+  let started = false
+  function start() {
+    if (started || play.disabled) return
+    started = true
+    storage(LAST, chosen)
+    stationState.current = chosen
+    const u = new URL(location.href)
+    u.searchParams.set('station', chosen)
+    history.replaceState(null, '', u)
+    // The loading sign names the station being loaded.
+    for (const s of document.querySelectorAll<HTMLElement>('#loading .sign strong')) s.textContent = STATIONS[chosen].fullName.toUpperCase()
+    root.classList.add('leaving')
+    setTimeout(() => { root.remove(); document.body.classList.remove('titled') }, 600)
+    // Once the game is up, settle the in-game picker on this station.
+    const settle = () => {
+      if (!document.body.classList.contains('ready')) return false
+      document.querySelector<HTMLButtonElement>(`#stationPicker .picker-item[data-station="${chosen}"]`)?.click()
+      return true
+    }
+    const obs = new MutationObserver(() => { if (settle()) obs.disconnect() })
+    obs.observe(document.body, { attributes: true, attributeFilter: ['class'] })
+    resolveStart()
+  }
+  play.onclick = start
+  play.focus()
+
+  void webgpuOk().then(ok => {
+    if (ok) return
+    play.disabled = true
+    playLabel.textContent = 'Not supported'
+    warn.hidden = false
+    warn.innerHTML = 'This browser cannot run the game yet: it needs <b>WebGPU</b>. ' +
+      'Open it in <b>Chrome</b> or <b>Edge</b> (113+) on a computer, <b>Chrome on Android</b>, or <b>Safari 26</b> on Mac, iPhone and iPad.'
+  })
+  return done
+}

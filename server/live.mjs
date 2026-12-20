@@ -1,0 +1,52 @@
+// Baku Metro live API: players online now and the star count.
+// No dependencies. Listens on 127.0.0.1:PORT behind nginx (/api/).
+//   POST /api/ping  {id}  heartbeat from an open game tab (every ~25 s)
+//   GET  /api/stats       {online, stars, starred}
+//   POST /api/star        star the game once per visitor (toggle with {on:false})
+import { createServer } from 'node:http'
+import { createHash, randomBytes } from 'node:crypto'
+import { readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs'
+
+const PORT = Number(process.env.PORT || 8977)
+const DATA = process.env.DATA || '/var/lib/metro-live/stars.json'
+const SALT_FILE = DATA.replace(/[^/]+$/, 'salt')
+const WINDOW = 60_000
+if (!existsSync(SALT_FILE)) writeFileSync(SALT_FILE, randomBytes(32).toString('hex'))
+const SALT = readFileSync(SALT_FILE, 'utf8')
+
+const seen = new Map()            // session id -> last ping time
+let stars = new Set()             // salted hashes of visitors who starred
+try { stars = new Set(JSON.parse(readFileSync(DATA, 'utf8')).stars) } catch {}
+const save = () => { writeFileSync(DATA + '.tmp', JSON.stringify({ stars: [...stars] })); renameSync(DATA + '.tmp', DATA) }
+
+const visitor = req => createHash('sha256').update(SALT + (req.headers['x-real-ip'] || req.socket.remoteAddress || '') + (req.headers['user-agent'] || '')).digest('hex').slice(0, 32)
+const online = () => { const now = Date.now(); for (const [k, t] of seen) if (now - t > WINDOW) seen.delete(k); return seen.size }
+const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)) }
+const body = req => new Promise(r => { let s = ''; req.on('data', c => { s += c; if (s.length > 512) req.destroy() }); req.on('end', () => { try { r(JSON.parse(s || '{}')) } catch { r({}) } }) })
+
+// Rate limit per IP address, generous enough for a whole school or office
+// behind one address (each tab pings ~2.4 times a minute): 600 a minute.
+// Counted in fixed one-minute windows so it stays O(1) per request.
+const hits = new Map()
+const limited = v => { const w = Math.floor(Date.now() / 60_000); const h = hits.get(v); if (!h || h.w !== w) { hits.set(v, { w, n: 1 }); return false } return ++h.n > 600 }
+setInterval(() => { const w = Math.floor(Date.now() / 60_000); for (const [k, h] of hits) if (h.w !== w) hits.delete(k) }, 60_000).unref()
+
+createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x'), v = visitor(req)
+  if (limited(req.headers['x-real-ip'] || req.socket.remoteAddress || '')) return json(res, 429, { error: 'slow down' })
+  // Cap how many tabs are tracked, so a flood of fake ids cannot grow memory.
+  if (seen.size > 50_000) online()
+  if (url.pathname === '/api/stats' && req.method === 'GET') return json(res, 200, { online: online(), stars: stars.size, starred: stars.has(v) })
+  if (url.pathname === '/api/ping' && req.method === 'POST') {
+    const { id } = await body(req)
+    if (typeof id === 'string' && /^[a-z0-9]{8,40}$/i.test(id) && (seen.size < 50_000 || seen.has(id))) seen.set(id, Date.now())
+    return json(res, 200, { online: online(), stars: stars.size })
+  }
+  if (url.pathname === '/api/star' && req.method === 'POST') {
+    const { on } = await body(req)
+    if (on === false) stars.delete(v); else stars.add(v)
+    save()
+    return json(res, 200, { stars: stars.size, starred: stars.has(v) })
+  }
+  json(res, 404, { error: 'not found' })
+}).listen(PORT, '127.0.0.1', () => console.log('metro-live on', PORT))

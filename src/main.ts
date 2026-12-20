@@ -1,6 +1,7 @@
 import * as T from 'three'
 import './hud.css'
 import { pickerPreview } from './pickerPreview'
+import { titleScreen } from './title'
 import { PMREMGenerator, WebGPURenderer } from 'three/webgpu'
 import { buildStationModel } from './model'
 import { batchScene, setMaxAtlasSize } from './batch'
@@ -467,7 +468,8 @@ async function boot() {
   ui.ready()
   if(params.get('npc')==='1' && !enableCrowd)heroNpc=spawnHeroNpc(scene,probes)
 }
-boot().catch(error=>{
+// The title screen comes first; the renderer boots once a station is chosen.
+titleScreen().then(boot).catch(error=>{
   void releaseCompression()
   console.error(error)
   ui.fail(error)

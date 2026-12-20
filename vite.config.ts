@@ -4,6 +4,8 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   base: './',
   worker:{format:'es'},
+  // The live API (players online, stars) runs on the production server.
+  server:{proxy:{'/api':{target:'https://metro.ulamagames.org',changeOrigin:true}}},
   build:{
     rolldownOptions:{
       output:{

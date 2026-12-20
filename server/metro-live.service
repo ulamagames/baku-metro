@@ -1,0 +1,17 @@
+[Unit]
+Description=Baku Metro live API (players online, stars)
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/node /opt/metro-live/live.mjs
+Environment=PORT=8977 DATA=/var/lib/metro-live/stars.json
+User=www-data
+Restart=always
+StateDirectory=metro-live
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
