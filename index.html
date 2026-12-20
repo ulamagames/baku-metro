@@ -459,6 +459,24 @@
     #topHud kbd{display:inline-grid;place-items:center;min-width:20px;height:19px;padding:0 5px;margin:0 6px 0 0;border-radius:5px;
       background:linear-gradient(#f4f1ea,#d9d4c8);color:#1b1d1f;font:700 10.5px/1 ui-monospace,monospace;box-shadow:0 2px 0 #8d877b}
     #gfxBtn,#fsBtn{width:32px!important}
+    /* Station picker: game-style "select a station" screen. */
+    .picker-card{border-radius:18px!important;background:linear-gradient(180deg,rgba(18,23,28,.96),rgba(8,11,14,.97))!important;
+      border:1px solid rgba(255,255,255,.12)!important;box-shadow:0 30px 80px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.06)!important}
+    .picker-head{padding:20px 24px 14px!important;border-bottom:1px solid rgba(255,255,255,.08)}
+    .picker-head .badge{border-radius:10px!important;box-shadow:0 0 18px rgba(30,155,75,.35)}
+    .picker-title h2{font-size:21px!important;letter-spacing:.01em}
+    .picker-body{padding:16px 22px 18px!important;gap:16px!important}
+    .picker-sec-title{display:flex;align-items:center;gap:10px;margin-bottom:9px!important}
+    .picker-sec-title::after{content:'';flex:1;height:1px;background:rgba(255,255,255,.08)}
+    .picker-list{gap:8px 10px!important}
+    .picker-item{height:44px;padding:0 12px!important;border-radius:10px!important;background:rgba(255,255,255,.035)!important;
+      border:1px solid rgba(255,255,255,.08)!important;font-weight:700;transition:background .15s,border-color .15s,transform .15s}
+    .picker-item:hover:not(:disabled){background:rgba(30,155,75,.2)!important;border-color:rgba(108,255,154,.55)!important;
+      box-shadow:0 6px 18px rgba(0,0,0,.35),0 0 0 1px rgba(108,255,154,.15)}
+    .picker-item[data-current=true]{background:rgba(30,155,75,.16)!important;border-color:rgba(108,255,154,.6)!important;
+      box-shadow:inset 3px 0 0 #6cff9a}
+    .picker-item .yr{padding:3px 6px;border-radius:5px;background:rgba(255,255,255,.06)}
+    .picker-foot{padding:12px 22px!important;border-top:1px solid rgba(255,255,255,.08)}
   </style>
 </head>
 <body class="help fps">
