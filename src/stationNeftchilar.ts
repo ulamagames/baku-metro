@@ -2,7 +2,7 @@ import * as T from 'three'
 import { box, paint, label, block, paleMarble } from './parts'
 import { concrete } from './surface'
 import {
-  hall, materials as baseMaterials,
+  stationPhoto, hall, materials as baseMaterials,
   floorPlane, sideHalls, track, tunnels, poster, platformEndGates, stationNameplate,
 } from './baku'
 import { shallowEndBlocksAndStairs } from './stationGanclik'
@@ -42,7 +42,7 @@ function silverCorrugatedMat() {
 }
 
 async function photoMat(name: string, roughness = .38) {
-  const map = await new T.TextureLoader().loadAsync(import.meta.env.BASE_URL + 'mosaics/' + name + '.jpg')
+  const map = await stationPhoto(import.meta.env.BASE_URL + 'mosaics/' + name + '.jpg')
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 8
   return new T.MeshStandardMaterial({ map, roughness, metalness: .04 })

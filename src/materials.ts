@@ -6,21 +6,24 @@ import {
   materialMetalness, materialReference, materialRoughness, max, min, mix, mod, normalView, normalWorld,
   normalWorldGeometry, normalize, pmremTexture, positionViewDirection, positionWorld,
   pow4, roughness, select, sign, sin, smoothstep, step, texture, texture3D, uv, vec2, vec3, vec4,
-  uniform, positionLocal, positionPrevious, modelWorldMatrix, modelWorldMatrixInverse
+  uniform, renderGroup, positionLocal, positionPrevious, modelWorldMatrix, modelWorldMatrixInverse
 } from 'three/tsl'
 
 // Curves in the running tunnels, drawn by bending the world around the
 // camera: everything is pushed sideways (k) and down (g) by the square of its
 // distance along the track from the camera. Near the camera nothing moves, so
 // the car you sit in stays straight while the tunnel ahead turns away.
-export const bend={k:uniform(0), g:uniform(0), z:uniform(0)}
+// Static station meshes only refresh shared uniforms. A per-object bend
+// would leave each batch stuck on the curve where it first became visible.
+const curve=()=>({k:uniform(0).setGroup(renderGroup),g:uniform(0).setGroup(renderGroup),z:uniform(0).setGroup(renderGroup)})
+export const bend=curve()
 // Where a bent fragment really is: lighting, probes and grime are looked up
 // there, so curves never carry a surface out of its light field.
 const straightD=positionWorld.z.sub(bend.z)
 export const straightWorld=positionWorld.sub(vec3(bend.k.mul(straightD.mul(straightD)),bend.g.mul(straightD.mul(straightD)).negate(),0))
 // Last frame's bend: temporal AA reprojects each pixel to where it was a
 // frame ago, so the previous position must be bent the way it was then.
-export const bendPrev={k:uniform(0), g:uniform(0), z:uniform(0)}
+export const bendPrev=curve()
 const bendOffset=(p:any,b:typeof bend)=>{
   const dz=modelWorldMatrix.mul(vec4(p,1)).z.sub(b.z), d2=dz.mul(dz)
   return modelWorldMatrixInverse.mul(vec4(b.k.mul(d2),b.g.mul(d2).negate(),0,0)).xyz

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { box, paint, label, block, paleMarble } from './parts'
+import { stationCanvas, box, paint, label, block, paleMarble } from './parts'
 import { concrete } from './surface'
 import {
   hall, materials as baseMaterials,
@@ -22,7 +22,7 @@ const PHOTO = true
 const bronzeSleeve = new T.MeshStandardMaterial({ color: 0xa8763c, roughness: .25, metalness: .85 })
 // Vertical glass flutes glowing warm white, darker at the seams.
 const glassFlutes = (() => {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 8
+  const c = stationCanvas(); c.width = 256; c.height = 8
   const x = c.getContext('2d')!
   for (let i = 0; i < 16; i++) {
     const gr = x.createLinearGradient(i * 16, 0, i * 16 + 16, 0)

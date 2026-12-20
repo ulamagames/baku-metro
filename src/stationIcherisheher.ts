@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { box, rod, paint, label, block, random } from './parts'
 import {
-  hall, arcade, arcadeStart, passageCentres, pylonCentres,
+  stationPhoto, hall, arcade, arcadeStart, passageCentres, pylonCentres,
   materials as baseMaterials, type Finishes,
   panel, floorPlane, archOutline, onWall, metreUVs, archedWall, archFrame, sweep,
   centralVault, escalators, servicePlate,
@@ -69,7 +69,7 @@ function graniteMat(hex: string, seed: number) {
 }
 
 async function photoMat(name: string, roughness = .42) {
-  const map = await new T.TextureLoader().loadAsync(import.meta.env.BASE_URL + 'mosaics/' + name + '.jpg')
+  const map = await stationPhoto(import.meta.env.BASE_URL + 'mosaics/' + name + '.jpg')
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 8
   return new T.MeshStandardMaterial({ map, roughness, metalness: .04 })

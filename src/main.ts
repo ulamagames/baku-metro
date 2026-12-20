@@ -3,10 +3,11 @@ import './hud.css'
 import { pickerPreview } from './pickerPreview'
 import { titleScreen } from './title'
 import { PMREMGenerator, WebGPURenderer } from 'three/webgpu'
-import { buildStationModel } from './model'
+import { buildStationModel } from './stationModel'
+import { preloadStation } from './preload'
 import { batchScene, setMaxAtlasSize } from './batch'
 import { currentStation, isShallowStation, stationState, type StationId } from './stations'
-import { ride } from './train'
+import { passingTrain, ride, trains } from './train'
 import {
   driver, stepDriver, renderDriverHud, toggleDriverMode, cabClearSwitch,
   setNotch, emergencyBrake, toggleDriverDoors, flipDriverDirection, soundHorn, switchBranchAt28May,
@@ -27,10 +28,9 @@ import { perfMonitor } from './perf'
 import { bend, bendPrev, lightMaterials, loadProbes } from './materials'
 import { optics } from './optics'
 import { walker } from './walk'
-import { passingTrain } from './train'
 import { dust } from './dust'
 import { transit } from './transit'
-import { uploadCanvases, yieldPage } from './startup'
+import { afterFrame, gpuReady, uploadCanvases, yieldPage } from './startup'
 import { intervalClocks } from './clock'
 import { visitorNotes } from './info'
 import { createPassport } from './passport'
@@ -76,7 +76,8 @@ async function boot() {
   // Keep the VRM loader, model and tracking code out of mobile startup.
   const avatar=isMobile?undefined:(await import('./avatar')).createAvatar()
   const maxTexDim=(renderer.backend as unknown as {device?:{limits?:{maxTextureDimension2D?:number}}}).device?.limits?.maxTextureDimension2D??4096
-  setMaxAtlasSize(isMobile?Math.min(4096,maxTexDim):maxTexDim)
+  const atlasLimit=isMobile?Math.min(4096,maxTexDim):maxTexDim
+  setMaxAtlasSize(atlasLimit)
   const compressionReady=prewarmCompression(renderer)
   ui.progress(2)
   let loaded=0
@@ -110,7 +111,8 @@ async function boot() {
   await yieldPage()
   lightMaterials(model,probes,false,undefined,stationState.current==='nizami'?undefined:stationState.current)
   scene.add(model)
-  const stationCache=new Map<StationId,{model:T.Group,obstacles:ReturnType<typeof snapshotStationObstacles>}>([
+  type StationEntry={model:T.Group,obstacles:ReturnType<typeof snapshotStationObstacles>,warm?:boolean}
+  const stationCache=new Map<StationId,StationEntry>([
     [stationState.current,{model,obstacles:snapshotStationObstacles()}],
   ])
   const picker=document.getElementById('stationPicker')!
@@ -287,11 +289,11 @@ async function boot() {
       freeStation(entry.model)
     }
   }
-  let warmStation=async(_:T.Object3D)=>{}
-  const preloadPromises=new Map<StationId,Promise<{model:T.Group,obstacles:ReturnType<typeof snapshotStationObstacles>}>>()
+  let pending=Promise.resolve()
+  const preloadPromises=new Map<StationId,Promise<StationEntry>>()
   const ensureStationCached=(id:StationId)=>{
     const hit=stationCache.get(id)
-    if(hit){
+    if(hit?.warm){
       // Refresh LRU order.
       stationCache.delete(id)
       stationCache.set(id,hit)
@@ -299,33 +301,31 @@ async function boot() {
     }
     const inflight=preloadPromises.get(id)
     if(inflight)return inflight
-    const job=(async()=>{
-      const saved=snapshotStationObstacles()
-      try{
-        const nextRaw=await buildStationModel(id)
-        await yieldPage()
-        const nextModel=await batchScene(nextRaw)
-        await yieldPage()
-        await compressCanvases([nextModel])
-        await yieldPage()
-        lightMaterials(nextModel,probes,false,undefined,id==='nizami'?undefined:id)
-        await uploadCanvases(renderer,nextModel)
-        const entry={model:nextModel,obstacles:snapshotStationObstacles()}
-        stationCache.set(id,entry)
-        evictOldStations()
-        return entry
-      }finally{
-        // Always restore the active station's obstacle list while preloading.
-        restoreStationObstacles(saved)
-        preloadPromises.delete(id)
+    // Keep the renderer's compile passes and compression scratch buffers serial.
+    const job=pending.then(async()=>{
+      // The starting station is cached too, but only its startup view was compiled.
+      let entry=stationCache.get(id)
+      if(!entry){
+        entry=await preloadStation(id,atlasLimit)
+        await afterFrame()
+        await compressCanvases([entry.model],[],afterFrame)
+        await afterFrame()
+        lightMaterials(entry.model,probes,false,undefined,id==='nizami'?undefined:id)
+        await uploadCanvases(renderer,entry.model)
       }
-    })()
+      await film.warm(entry.model,cctvCam,cctvTarget)
+      entry.warm=true
+      stationCache.set(id,entry)
+      evictOldStations()
+      return entry
+    }).finally(()=>preloadPromises.delete(id))
+    pending=job.then(()=>{},()=>{})
     preloadPromises.set(id,job)
     return job
   }
   window.addEventListener('metro-preload',e=>{
     const id=(e as CustomEvent<StationId>).detail
-    if(!id || id===stationState.current || stationCache.has(id) || preloadPromises.has(id))return
+    if(!id || id===stationState.current)return
     void ensureStationCached(id).catch(err=>console.error('preload',id,err))
   })
   window.addEventListener('metro-switch',e=>{
@@ -338,8 +338,6 @@ async function boot() {
     void (async()=>{
       try{
         const entry=await ensureStationCached(nextId)
-        // Riding, the screen is black now: build its pipelines before showing it.
-        if(!driverJump)await warmStation(entry.model).catch(()=>{})
         restoreStationObstacles(entry.obstacles)
         scene.remove(model)
         scene.add(entry.model)
@@ -418,7 +416,6 @@ async function boot() {
   await yieldPage()
   await avatar?.ready
   const film=optics(renderer,camera,{scene,sun},undefined,weather,avatar)
-  warmStation=o=>film.warm(o)
   const perf=perfMonitor(renderer,showPerf,layout)
   ui.bindPerf(()=>perf.toggle())
   document.getElementById('toggleStats')!.onclick=()=>ui.togglePerf()
@@ -465,7 +462,7 @@ async function boot() {
   window.addEventListener('resize',layout)
   window.visualViewport?.addEventListener('resize',layout)
   let prev=performance.now(),elapsed=0,dustTime=0
-  let tunnelSince=0
+  let tunnelSince=0, covered=false
   // Alternating left and right curves along every running tunnel, fading in
   // once the camera is past the platform ends.
   const noBend=params.has('nobend')
@@ -533,7 +530,7 @@ async function boot() {
     particles(dustTime)
     const speed=walk.update(dt,elapsed)
     // ?debug exposes the scene for picking in headless checks.
-    if(params.has('debug'))Object.assign(window,{__scene:scene,__camera:camera,__T:T,__renderer:renderer,__stations:stationCache,__driver:driver,__toggleDriver:toggleDriverMode})
+    if(params.has('debug'))Object.assign(window,{__trains:trains,__ride:ride,__board:walk.board,__scene:scene,__camera:camera,__T:T,__renderer:renderer,__stations:stationCache,__driver:driver,__toggleDriver:toggleDriverMode})
     if(stationPicked)notes(dt,walk.x,walk.z,walk.rise,camera)
     people(dt,elapsed,{x:walk.x,z:walk.z,y:walk.rise})
     heroNpc(dt)
@@ -547,12 +544,39 @@ async function boot() {
     }
     perf.setFuture(transit.age.value>=.5)
     perf.begin(now)
-    // In the tunnel the screen is covered in black: keep simulating, but do
-    // not render a station nobody can see (after the 1.2 s fade-in).
     updateBend()
-    const inTunnel=document.body.classList.contains('journey')
-    if(inTunnel){ if(!tunnelSince)tunnelSince=now }else tunnelSince=0
-    if(!(inTunnel && now-tunnelSince>1300)){cullBent(camera);film.draw(elapsed,speed);uncull()}
+    const trainState=trains[ride.aboard]
+    const away=trainState && (Math.abs(trainState.front)>540 || Math.abs(trainState.front-trainState.dir*100)>540)
+    if(away && !tunnelSince){
+      tunnelSince=now
+      document.body.classList.add('journey')
+    }
+    // Switch and hurry only once the 1.2 s fade has covered the old tunnel.
+    if(away && !covered && now-tunnelSince>1300){
+      covered=true
+      const next=currentStation().routes[ride.aboard].nextStation
+      if(next!==stationState.current)window.dispatchEvent(new CustomEvent('metro-switch',{detail:next}))
+    }
+    ride.hurry=!!away && covered && !ride.switching
+    if(!covered || (!away && !ride.switching)){
+      // Submit every batch once under black, including the far platform.
+      if(covered){
+        for(const mesh of model.children){
+          if(!mesh.frustumCulled)continue
+          mesh.frustumCulled=false
+          forced.push(mesh)
+        }
+      }
+      cullBent(camera)
+      film.draw(elapsed,speed)
+      uncull()
+      // Present a real frame from the arriving train before lifting the fade.
+      if(tunnelSince && !away){
+        tunnelSince=0
+        covered=false
+        void gpuReady(renderer).then(()=>document.body.classList.remove('journey'))
+      }
+    }
     perf.end(now)
     gfxPanel.tick(now)
     requestAnimationFrame(frame)

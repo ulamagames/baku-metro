@@ -65,8 +65,13 @@ export function paint(color: T.ColorRepresentation, roughness=.65, metalness=.1,
   return finishes.get(k)!
 }
 
+// Station art uses the same 2D drawing code on the page and in the worker.
+export function stationCanvas(){
+  return typeof document==='undefined'?new OffscreenCanvas(1,1) as unknown as HTMLCanvasElement:document.createElement('canvas')
+}
+
 export function label(width: number, height: number, draw: (ctx: CanvasRenderingContext2D)=>void, glow=0) {
-  const canvas = document.createElement('canvas')
+  const canvas = stationCanvas()
   canvas.width=width
   canvas.height=height
   draw(canvas.getContext('2d')!)

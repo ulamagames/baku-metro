@@ -2,7 +2,7 @@ import * as T from 'three'
 import type { WebGPURenderer } from 'three/webgpu'
 import {
   generateGpuMipChain, selectFormat,
-  type EncoderConstructor, type TextureHint
+  type EncoderConstructor, type TextureHint, type MipLevel
 } from 'gputex/three'
 import { yieldPage } from './startup'
 
@@ -37,8 +37,10 @@ export type ExtraCanvasTarget = {
   apply: (texture: T.Texture) => void
 }
 
+type CanvasSource = T.CanvasTexture | T.DataTexture
+
 type Pending = {
-  texture: T.CanvasTexture
+  texture: CanvasSource
   refs: { material: T.MeshStandardMaterial, slot: MaterialSlot }[]
   appliers: ((texture: T.Texture) => void)[]
   needsAlpha: boolean
@@ -151,7 +153,7 @@ export async function releaseCompression() {
   scratchAligned = null
 }
 
-function copySamplerProps(src: T.CanvasTexture, dst: T.Texture) {
+function copySamplerProps(src: CanvasSource, dst: T.Texture) {
   dst.wrapS = src.wrapS
   dst.wrapT = src.wrapT
   dst.anisotropy = src.anisotropy
@@ -176,16 +178,36 @@ function ensureScratchBuffer(device: any, current: any, size: number, label: str
 async function encodeCanvasToGpuTexture(
   device: any,
   encoder: EncoderInternal,
-  canvas: HTMLCanvasElement,
+  source: CanvasSource,
   gpuFormat: string,
   flipY: boolean,
   generateMips: boolean,
-  opaque: boolean
+  opaque: boolean,
+  pause?: () => Promise<void>
 ): Promise<{ gpuTexture: any, bytes: number }> {
+  const canvas = source.image as HTMLCanvasElement
   const width = canvas.width
   const height = canvas.height
   let srcTex: any
-  if (generateMips) {
+  if (source instanceof T.DataTexture) {
+    // Worker mips use the same gputex box filter. Avoid a single synchronous
+    // copyExternalImageToTexture for a 4K atlas.
+    const levels = source.mipmaps as MipLevel[]
+    srcTex = device.createTexture({
+      size: [width, height, 1], mipLevelCount: levels.length, format: 'rgba8unorm',
+      usage: GPU_TEX.COPY_DST | GPU_TEX.TEXTURE_BINDING
+    })
+    for (const [mipLevel, level] of levels.entries()) {
+      const stride = level.width * 4
+      const rows = Math.max(1, Math.floor(4194304 / stride))
+      for (let y = 0; y < level.height; y += rows) {
+        const h = Math.min(rows, level.height - y)
+        device.queue.writeTexture({ texture: srcTex, mipLevel, origin: [0, y] },
+          level.data.subarray(y * stride, (y + h) * stride), { bytesPerRow: stride }, [level.width, h])
+        if (pause && h * stride >= 524288) await pause()
+      }
+    }
+  } else if (generateMips) {
     srcTex = await generateGpuMipChain(device, canvas, { flipY })
   } else {
     srcTex = device.createTexture({
@@ -209,6 +231,15 @@ async function encodeCanvasToGpuTexture(
       dims.push({ width: Math.max(1, width >> i), height: Math.max(1, height >> i) })
     }
     const { geoms, byteSpan, bands } = encoder._chainGeometry(dims)
+    // Spread large atlas encodes over game frames, keeping workgroup-aligned rows.
+    if (pause) {
+      const { blocksY, byteLen } = geoms[0]
+      const wg = encoder.workgroupSize[1]
+      const rows = wg * Math.max(1, Math.floor(524288 * blocksY / byteLen / wg))
+      bands.length = 0
+      for (let y0 = 0; y0 < blocksY; y0 += rows) bands.push({ y0, rows: Math.min(rows, blocksY - y0) })
+      await pause()
+    }
     scratchDst = ensureScratchBuffer(device, scratchDst, byteSpan, 'gputex-gpu-dst')
     const dstBuf = scratchDst
     params = encoder._createChainParams(geoms, bands)
@@ -376,6 +407,7 @@ async function encodeCanvasToGpuTexture(
         }
       }
       device.queue.submit([enc.finish()])
+      if (pause) await pause()
     }
 
     const bytes = geoms.reduce((s, g) => s + g.byteLen, 0)
@@ -388,12 +420,12 @@ async function encodeCanvasToGpuTexture(
   }
 }
 
-export async function compressCanvases(roots: T.Object3D[], extras: ExtraCanvasTarget[] = []) {
+export async function compressCanvases(roots: T.Object3D[], extras: ExtraCanvasTarget[] = [], pause?: () => Promise<void>) {
   const device = activeDevice
   if (!device) return
 
-  const targets = new Map<T.CanvasTexture, Pending>()
-  const ensure = (texture: T.CanvasTexture) => {
+  const targets = new Map<CanvasSource, Pending>()
+  const ensure = (texture: CanvasSource) => {
     let entry = targets.get(texture)
     if (!entry) {
       entry = { texture, refs: [], appliers: [], needsAlpha: false }
@@ -410,7 +442,7 @@ export async function compressCanvases(roots: T.Object3D[], extras: ExtraCanvasT
         if (!(m instanceof T.MeshStandardMaterial)) continue
         for (const slot of SLOTS) {
           const tex = m[slot]
-          if (!(tex instanceof T.CanvasTexture)) continue
+          if (!(tex instanceof T.CanvasTexture) && !(tex instanceof T.DataTexture && tex.mipmaps?.length)) continue
           const entry = ensure(tex)
           entry.refs.push({ material: m, slot })
           if (
@@ -450,7 +482,7 @@ export async function compressCanvases(roots: T.Object3D[], extras: ExtraCanvasT
     if (!encoder.supportsSampling) continue
     const effectiveSrgb = colorSpace === 'srgb' && encoder.supportsSrgb
     const gpuFormat = encoder.gpuTextureFormat({ colorSpace: effectiveSrgb ? 'srgb' : 'linear' })
-    const generateMips = src.generateMipmaps !== false
+    const generateMips = src instanceof T.DataTexture || src.generateMipmaps !== false
 
     let gpuTexture: any
     let bytes: number
@@ -458,11 +490,12 @@ export async function compressCanvases(roots: T.Object3D[], extras: ExtraCanvasT
       ;({ gpuTexture, bytes } = await encodeCanvasToGpuTexture(
         device,
         encoder,
-        canvas,
+        src,
         gpuFormat,
         src.flipY,
         generateMips,
-        hint === 'color'
+        hint === 'color',
+        pause
       ))
     } catch (err) {
       console.warn('[compress] GPU-direct compression failed, keeping RGBA8:', err)
@@ -494,8 +527,10 @@ export async function compressCanvases(roots: T.Object3D[], extras: ExtraCanvasT
 
     src.dispose()
     // Release 2D canvas backing storage immediately after GPU compression.
-    canvas.width = 0
-    canvas.height = 0
+    if (src instanceof T.CanvasTexture) {
+      canvas.width = 0
+      canvas.height = 0
+    }
 
     pixelsSinceYield += width * height
     if (pixelsSinceYield >= 1024 * 1024) {

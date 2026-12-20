@@ -28,6 +28,7 @@ export const NIZAMI_ESCALATOR:EscalatorConfig={
 // bank while building; the active one is swapped in with the station.
 export const escalator:EscalatorConfig={...NIZAMI_ESCALATOR}
 const registry=new Map<string,EscalatorConfig>([['nizami',NIZAMI_ESCALATOR]])
+export function stationEscalator(id:string){return registry.get(id)}
 export function registerEscalator(id:string,cfg:EscalatorConfig){registry.set(id,cfg)}
 export const escalatorState={active:true}
 export let total=0, lower=0, upper=0

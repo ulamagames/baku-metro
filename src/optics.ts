@@ -12,7 +12,7 @@ import { transit, reveal, collapse } from './transit'
 import { createTimeFrontTSL } from './chronology'
 import { createShallowsTSL, reflectionView } from './water'
 import { ripples } from './waterline'
-import { gpuReady, uploadCanvases } from './startup'
+import { afterFrame, gpuReady, uploadCanvases } from './startup'
 import type { AgeMaps } from './patina'
 import type { createAvatar } from './avatar'
 import { avatarShadowPass } from './avatarShadow'
@@ -761,12 +761,24 @@ export function optics(renderer:WebGPURenderer, camera:T.PerspectiveCamera, curr
       rays.setSize(raysW,raysH)
       blur.forEach((rt,i)=>rt.setSize(Math.max(1,width>>(i+1)),Math.max(1,height>>(i+1))))
     },
-    // Build a preloaded station's pipelines for the real render target while
-    // it waits off-scene, so switching to it does not stall on compiling.
-    async warm(object:T.Object3D){
-      renderer.setRenderTarget(frame)
-      await renderer.compileAsync(object,camera,current.scene)
-      renderer.setRenderTarget(null)
+    // The cab monitor uses a separate render context. Compile both views,
+    // including batches behind the camera, one mesh at a time.
+    async warm(model:T.Group,monitor:T.Camera,target:T.RenderTarget){
+      for(const [cam,rt] of [[camera,frame],[monitor,target]] as const){
+        for(const mesh of model.children){
+          await afterFrame()
+          const prev=renderer.getRenderTarget(), cull=mesh.frustumCulled
+          try{
+            mesh.frustumCulled=false
+            renderer.setRenderTarget(rt)
+            await renderer.compileAsync(mesh,cam,current.scene)
+          }finally{
+            renderer.setRenderTarget(prev)
+            mesh.frustumCulled=cull
+          }
+        }
+      }
+      await gpuReady(renderer)
     },
     async prepare(progress:(step:number)=>void){
       renderer.setRenderTarget(frame)

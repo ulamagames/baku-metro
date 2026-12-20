@@ -840,9 +840,11 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
   return (t:number)=>{
     // Fast-forward the tunnel part of a ride (never while the player drives).
     if(driver.active){ride.aboard=-1;ride.hurry=false}
-    // The tunnel part of a ride runs a little faster, not so fast it feels skipped.
-    // Behind the fade nothing is seen: hurry through it.
-    if(ride.hurry && !driver.active && Number.isFinite(lastRaw))skip+=(t-lastRaw)*4
+    // Hold the timetable under black if a slow load outlasts the approach.
+    if(ride.aboard>=0 && Number.isFinite(lastRaw)){
+      if(ride.switching)skip-=t-lastRaw
+      else if(ride.hurry)skip+=(t-lastRaw)*4
+    }
     lastRaw=t
     const now=t+offset+skip
     const st=currentStation()
@@ -939,9 +941,11 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
     trainMotion.noseB.value=other<1000?-other:1e4
     // Publish both trains for boarding (world z of every door).
     const sA=trains[0], sB=trains[1]
-    sA.shift=front<1000&&lastA<1000?front-lastA:0
-    sB.shift=other<1000&&lastB<1000?-(other-lastB):0
-    sA.front=front; sB.front=other<1000?-other:1e4
+    // Carry the rider through the timetable gap too, keeping their place in the car.
+    sA.shift=ride.aboard===0 || front<1000&&lastA<1000 ? front-sA.front : 0
+    const backFront=other<1000?-other:1e4
+    sB.shift=ride.aboard===1 || other<1000&&lastB<1000 ? backFront-sB.front : 0
+    sA.front=front; sB.front=backFront
     sA.open=drv0?driver.doorAnim:doorOpening(p); sB.open=drv1?driver.doorAnim:doorOpening(q)
     sA.doors=doorOffsets.map(o=>front+o); sB.doors=doorOffsets.map(o=>-other-o)
     sA.moving=Math.abs(sA.shift)>1e-4; sB.moving=Math.abs(sB.shift)>1e-4

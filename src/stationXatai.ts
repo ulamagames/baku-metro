@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { box, rod, paint, label, block, random } from './parts'
 import {
-  hall, arcade, arcadeStart, passageCentres, pylonCentres,
+  stationPhoto, hall, arcade, arcadeStart, passageCentres, pylonCentres,
   materials as baseMaterials, type Finishes,
   panel, floorPlane, archOutline, onWall, metreUVs, archedWall, archFrame, sweep,
   centralVault, escalators, servicePlate,
@@ -280,7 +280,7 @@ export async function buildXatai(root: T.Group) {
   // modelled version stays in the code but is off (it read as toys).
   const RELIEF_IMAGE = true
   if (RELIEF_IMAGE) {
-    const map = await new T.TextureLoader().loadAsync(import.meta.env.BASE_URL + 'mosaics/xatai-khatai.jpg')
+    const map = await stationPhoto(import.meta.env.BASE_URL + 'mosaics/xatai-khatai.jpg')
     map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8
     const relief = new T.MeshStandardMaterial({ map, roughness: .55, metalness: .05, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: .28 })
     const w = 3.5, h = w * 1285 / 1224

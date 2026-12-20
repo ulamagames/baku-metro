@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { box, block, rod, ball, paint, label, random, slab } from './parts'
+import { stationCanvas, box, block, rod, ball, paint, label, random, slab } from './parts'
 import { concrete } from './surface'
 import { NIZAMI_ESCALATOR as escalator, nizamiLower as lower, nizamiUpper as upper, type EscalatorConfig } from './escalator'
 
@@ -241,7 +241,7 @@ const MOSAIC_PALETTES = [
 export function mosaic(seed:number, size=512) {
   const rand = random(seed*7919+13)
   const pal = MOSAIC_PALETTES[seed%MOSAIC_PALETTES.length]
-  const src = document.createElement('canvas')
+  const src = stationCanvas()
   src.width=src.height=size
   const c = src.getContext('2d')!
   const g = c.createLinearGradient(0,0,0,size)
@@ -276,7 +276,7 @@ export function mosaic(seed:number, size=512) {
     c.beginPath(); c.moveTo(x-h*.05,base-h*.6); c.lineTo(x-h*.2+rand()*h*.4,base-h*(.75+rand()*.2)); c.stroke()
   }
   // Tesserae.
-  const out = document.createElement('canvas')
+  const out = stationCanvas()
   out.width=out.height=size
   const o = out.getContext('2d')!
   o.fillStyle='#c8bba4'; o.fillRect(0,0,size,size)
@@ -1294,7 +1294,7 @@ export function poster(kind:number) {
 export function nizamiPortrait() {
   const W=620, H=900
   const rand=random(1141)
-  const src=document.createElement('canvas'); src.width=W; src.height=H
+  const src=stationCanvas(); src.width=W; src.height=H
   const c=src.getContext('2d')!
   const g=c.createLinearGradient(0,0,0,H)
   g.addColorStop(0,'#efe1c7'); g.addColorStop(1,'#d9c09a')
@@ -1313,7 +1313,7 @@ export function nizamiPortrait() {
   c.fillStyle='#f2ead8'; c.beginPath(); c.ellipse(W*.5,H*.19,W*.1,H*.045,0,0,tau); c.fill()
   c.fillStyle='#5b4632'; c.beginPath(); c.moveTo(W*.45,H*.26); c.quadraticCurveTo(W*.5,H*.36,W*.55,H*.26); c.fill()
   c.fillStyle='#6e2b22'; c.fillRect(W*.56,H*.46,W*.1,H*.07)
-  const out=document.createElement('canvas'); out.width=W; out.height=H
+  const out=stationCanvas(); out.width=W; out.height=H
   const o=out.getContext('2d')!
   o.fillStyle='#bfae90'; o.fillRect(0,0,W,H)
   const px=c.getImageData(0,0,W,H).data, t=8
@@ -1423,8 +1423,16 @@ const PANELS:[string,string][] = [
   ['55','Məcnun və atası'],['56','Yeddi alim'],['57','Fərhad və Şirin'],['58','İsgəndər və çoban'],
   ['59','Nəqqaş Mani'],['60','Xosrov və Şirin'],['61','Fitnə'],['62','Sultan Səncər və qarı'],['75','Fərhad Bisütunda'],
 ]
+// Resolve photographs on the page, alongside the shared PBR textures.
+export async function stationPhoto(url:string){
+  if(typeof document!=='undefined')return new T.TextureLoader().loadAsync(url)
+  const map=new T.Texture()
+  map.userData.url=url
+  return map
+}
+
 export async function photo(name:string, roughness=.42) {
-  const map=await new T.TextureLoader().loadAsync(import.meta.env.BASE_URL+'mosaics/'+name+'.jpg')
+  const map=await stationPhoto(import.meta.env.BASE_URL+'mosaics/'+name+'.jpg')
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=8
   return new T.MeshStandardMaterial({map,roughness,metalness:.05})

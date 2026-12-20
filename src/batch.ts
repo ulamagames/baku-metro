@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { stationCanvas } from './parts'
 import { yieldPage } from './startup'
 
 type StaticMesh=T.Mesh<T.BufferGeometry,T.Material>
@@ -101,7 +102,7 @@ function packAtlasTextures(textures:T.CanvasTexture[]){
     return {tex,w:img.width,h:img.height}
   }))
   for(const page of pages){
-    const canvas=document.createElement('canvas')
+    const canvas=stationCanvas()
     canvas.width=page.width
     canvas.height=page.height
     const ctx=canvas.getContext('2d')!

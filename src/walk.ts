@@ -179,7 +179,8 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
   const cam=avatar?.cam
   const player=avatar?.root??new T.Object3D()
   const pos=new T.Vector2(start.x,start.z)
-  let rise=0, wasAway=false, seated=false, sitBlend=0, seatStandX=0
+  let preloaded=false
+  let rise=0, seated=false, sitBlend=0, seatStandX=0
   const sitHint=document.getElementById('sitHint')
   const findSeat=():{x:number,z:number,yaw:number,standX:number}|null=>{
     if(ride.aboard>=0){
@@ -229,7 +230,7 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
     if(typeof detail==='object' && detail?.reset){
       ride.aboard=-1
       ride.hurry=false
-      wasAway=false
+      preloaded=false
       seated=false
       sitBlend=0
       document.body.classList.remove('journey')
@@ -635,17 +636,14 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
       // Being carried is not walking: no footsteps or head bob from it.
       last.y+=s.shift
       if(Math.abs(pos.x)<edgeX+.15 && s.open>.85)ride.aboard=-1
-      // Out of sight in the tunnel the trip runs faster, behind a fade.
-      // Past the far end of the modelled tunnel (the next station loads behind a short fade).
-      const away=s.front>540 || s.front<-540 || s.front-s.dir*100>540 || s.front-s.dir*100<-540
-      if(away && !wasAway){
-        wasAway=true
+      // Start work on departure, well before the tunnel fade.
+      if(!preloaded && ride.aboard>=0 && s.front*s.dir>52){
+        preloaded=true
         const next=currentStation().routes[ride.aboard].nextStation
-        if(next!==stationState.current)window.dispatchEvent(new CustomEvent('metro-switch',{detail:next}))
-      }else if(!away)wasAway=false
-      ride.hurry=away && !ride.switching
-      document.body.classList.toggle('journey',away || ride.switching)
-    }else{wasAway=false;ride.hurry=false;document.body.classList.remove('journey')}
+        if(next!==stationState.current)window.dispatchEvent(new CustomEvent('metro-preload',{detail:next}))
+      }
+      if(s.front*s.dir<0)preloaded=false
+    }else preloaded=false
     if(velocity.lengthSq()>0 || riding || (ride.aboard>=0 && !seated))constrain(pos,upstairs)
     rise=elevation(pos,upstairs)
     lastRise=rise
@@ -703,6 +701,15 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
   }
   return {
     update,
+    board(i:number){
+      const s=trains[i]
+      ride.aboard=i
+      pos.set(s.x,s.doors[9])
+      last.copy(pos)
+      yaw=aim=-s.dir*Math.PI/2
+      pitch=tilt=0
+      transit.running=true
+    },
     get z(){return pos.y},
     get x(){return pos.x},
     get rise(){return rise},

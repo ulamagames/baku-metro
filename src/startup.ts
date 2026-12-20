@@ -41,3 +41,8 @@ export async function gpuReady(renderer:WebGPURenderer) {
   const backend=renderer.backend as unknown as {device?:{queue?:{onSubmittedWorkDone:()=>Promise<void>}}}
   if(backend.device?.queue) await backend.device.queue.onSubmittedWorkDone()
 }
+
+// Let the next game frame submit before taking another slice of work.
+export function afterFrame(){
+  return new Promise<void>(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)))
+}

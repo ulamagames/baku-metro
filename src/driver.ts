@@ -389,7 +389,7 @@ export function stepDriver(dt: number) {
   }
 
   // Preload next station in background as soon as we leave platform.
-  if (driver.front > 65 && route.nextStation !== st.id) {
+  if (driver.front > STOP_Z + 2 && route.nextStation !== st.id) {
     const pKey = `${st.id}:${driver.track}`
     if (driver.preloadedFor !== pKey) {
       driver.preloadedFor = pKey
