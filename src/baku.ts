@@ -580,7 +580,10 @@ export function escalators(root:T.Group, f:Finishes, w:number) {
   root.add(shaft)
 
   void w
-  sign(root,'Sağ tərəfdə durun · Stand on the right',0,5.9,lower-.6,Math.PI)
+  // Etiquette signs over the escalators are off: from the steps they read
+  // as a bar across the bank.
+  const etiquette=false
+  if(etiquette)sign(root,'Sağ tərəfdə durun · Stand on the right',0,5.9,lower-.6,Math.PI)
   buildVestibule(root,f,section)
 }
 
@@ -802,7 +805,8 @@ export function buildVestibule(root:T.Group,f:Finishes,section:(z:number,floor:n
   sign(v,opts.exit??'ÇIXIŞ · EXIT  →  Cəfər Cabbarlı küç.',0,y+3.6,z1-1.2,Math.PI)
   sign(v,opts.metro??'METRO  ↓  Nizami Gəncəvi',0,y+3.6,z0+1.3,0)
   // Escalator etiquette, at the top and the bottom.
-  if(!opts.stairs)sign(v,'Sağ tərəfdə durun · Stand on the right',0,y+2.9,upper+1.2,0)
+  const etiquette=false
+  if(etiquette && !opts.stairs)sign(v,'Sağ tərəfdə durun · Stand on the right',0,y+2.9,upper+1.2,0)
 }
 
 const ADS:[string,string,string,string][]=[

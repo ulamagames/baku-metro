@@ -471,6 +471,10 @@ function buildDarnagulEnds(root: T.Group, f: ReturnType<typeof materialsDarnagul
     const beam = new T.Mesh(new T.BoxGeometry(w, .3, .16), canopyWhite)
     beam.position.set(0, escCeilY + .6 + (t + .1) * escRise - .2, z + .1 * escLen); beam.rotation.x = -Math.PI / 6; root.add(beam)
   }
+  // The hanging rules board over the escalator mouth read as a bar across
+  // the escalators from above; it is off.
+  const rulesBoard = false
+  if (rulesBoard) {
   // Hanging board at the escalator mouth: clock, then the rules as pictograms.
   const rules = label(640, 360, c => {
     c.fillStyle = '#f7f7f5'; c.fillRect(0, 0, 640, 360)
@@ -508,6 +512,7 @@ function buildDarnagulEnds(root: T.Group, f: ReturnType<typeof materialsDarnagul
   const rb2 = new T.Mesh(new T.PlaneGeometry(2.2, 1.24), toTrains)
   rb2.position.set(0, landCeil - 1.05, escZ0 - .372); root.add(rb2)
   for (const x of [-.9, .9]) rod(root, steel, x, landCeil - .37, escZ0 - .4, x, landCeil, escZ0 - .4, .012, 6)
+  }
 
   // The escalators are Nizami's units on this bank's numbers.
   const esc: EscalatorConfig = { ...NIZAMI_ESCALATOR, bottom: escZ0, top: escZ0 + escLen, rise: escRise, base: yTop }
