@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js'
 import { lightMaterials } from './materials'
 import { stationState } from './stations'
+import { obstacles } from './parts'
 
 // Other players in the same station, live: each one a passenger model that
 // walks where they walk, with a coloured tag and speech bubbles for preset
@@ -26,6 +27,7 @@ type Remote = {
   idle: T.AnimationAction, walk: T.AnimationAction,
   tag: HTMLDivElement, bubble: HTMLDivElement, bubbleUntil: number,
   from: T.Vector4, to: T.Vector4, at: number, moving: boolean, seen: number,
+  box: { x: number, z: number, w: number, d: number, height: number },
 }
 
 export async function multiplayer(scene: T.Scene, probes: T.Data3DTexture, camera: T.PerspectiveCamera,
@@ -75,10 +77,14 @@ export async function multiplayer(scene: T.Scene, probes: T.Data3DTexture, camer
     const bubble = document.createElement('div')
     bubble.className = 'mp-bubble'
     layer.append(tag, bubble)
-    return { id, root, mixer, idle, walk, tag, bubble, bubbleUntil: 0, from: new T.Vector4(), to: new T.Vector4(), at: 0, moving: false, seen: 0 }
+    // A body you cannot walk through (not a station obstacle: it survives station switches).
+    const box = { x: 1e4, z: 0, w: .22, d: .22, height: 1.9 }
+    obstacles.push(box)
+    return { id, root, mixer, idle, walk, tag, bubble, bubbleUntil: 0, from: new T.Vector4(), to: new T.Vector4(), at: 0, moving: false, seen: 0, box }
   }
   function remove(r: Remote) {
     scene.remove(r.root); r.tag.remove(); r.bubble.remove(); remotes.delete(r.id)
+    const i = obstacles.indexOf(r.box); if (i >= 0) obstacles.splice(i, 1)
   }
 
   function connect() {
@@ -152,6 +158,11 @@ export async function multiplayer(scene: T.Scene, probes: T.Data3DTexture, camer
       const nw = w + (target - w) * Math.min(1, dt * 8)
       r.walk.setEffectiveWeight(nw); r.idle.setEffectiveWeight(1 - nw)
       r.mixer.update(dt)
+      r.box.x = p.aboard ? 1e4 : r.root.position.x; r.box.z = r.root.position.z
+      // Never draw a body around the camera (two players on the same spot).
+      const near = Math.hypot(r.root.position.x - camera.position.x, r.root.position.z - camera.position.z) < .9
+        && Math.abs(r.root.position.y + 1.6 - camera.position.y) < 1.2
+      r.root.visible = !near
       // Tag and bubble follow the head on screen; hidden behind the camera or far away.
       v.copy(r.root.position); v.y += 2.05
       const dist = v.distanceTo(camera.position)
