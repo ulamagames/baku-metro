@@ -3,9 +3,12 @@
 # release (atomic symlink switch, last five releases kept).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-KEY=~/.ssh/deploy_key
-HOST=root@SERVER_IP
-DIR=/var/www/metro.ulamagames.org
+# Server and key come from the environment (e.g. a local .env.deploy, not in git):
+#   DEPLOY_HOST=user@host DEPLOY_KEY=~/.ssh/key DEPLOY_DIR=/var/www/site
+[ -f .env.deploy ] && . ./.env.deploy
+KEY=${DEPLOY_KEY:?set DEPLOY_KEY}
+HOST=${DEPLOY_HOST:?set DEPLOY_HOST}
+DIR=${DEPLOY_DIR:-/var/www/metro.ulamagames.org}
 REL=$(date +%Y%m%d-%H%M%S)-$(git rev-parse --short HEAD)
 WT=../baku-build
 rm -rf "$WT"; git worktree add -q --detach "$WT" HEAD
