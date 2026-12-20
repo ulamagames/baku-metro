@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { box, paint, label, block } from './parts'
+import { box, paint, label, block, paleMarble } from './parts'
 import { concrete } from './surface'
 import {
   hall, materials as baseMaterials,
@@ -18,6 +18,20 @@ import { shallowEndBlocksAndStairs } from './stationGanclik'
 
 const CEIL = 5.15
 const COL_X = 4.65
+const PHOTO = true
+const bronzeSleeve = new T.MeshStandardMaterial({ color: 0xa8763c, roughness: .25, metalness: .85 })
+// Vertical glass flutes glowing warm white, darker at the seams.
+const glassFlutes = (() => {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 8
+  const x = c.getContext('2d')!
+  for (let i = 0; i < 16; i++) {
+    const gr = x.createLinearGradient(i * 16, 0, i * 16 + 16, 0)
+    gr.addColorStop(0, '#8a7a5a'); gr.addColorStop(.5, '#fff6dc'); gr.addColorStop(1, '#8a7a5a')
+    x.fillStyle = gr; x.fillRect(i * 16, 0, 16, 8)
+  }
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = T.RepeatWrapping
+  return new T.MeshStandardMaterial({ color: 0xffffff, map: t, emissive: 0xffe9c0, emissiveMap: t, emissiveIntensity: 1.6, roughness: .15, metalness: .2 })
+})()
 const darkPlinth = paint(0x282120, .3, .1)
 const warmFrame = paint(0x9e7d47, .36, .62)
 const ceilingGlow = new T.MeshStandardMaterial({
@@ -50,7 +64,7 @@ function materialsQaraQarayev() {
   const base = baseMaterials()
   const marble = concrete('marble_01', 0xede8dd, .24, .52)
   const pylonMarble = concrete('marble_01', 0xf2eee6, .22, .52)
-  const trackMarble = concrete('marble_01', 0xe2cfb2, .26, .48)
+  const trackMarble = paleMarble(201, '#c4c6c6')
   const floor = concrete('granite_tile_03', 0x5c4642, .4, .35)
   floor.envMapIntensity = .05
   const sideFloor = concrete('granite_tile_03', 0x54403c, .3, .38)
@@ -106,9 +120,20 @@ export async function buildQaraQarayev(root: T.Group) {
   // Paired slender columns (32 pairs: 16 per row) with luminous upper neck bands.
   const count = 16, zStart = -36.75, zStep = 4.9
   for (const s of [-1, 1]) {
-    box(g, f.ribs, s * COL_X, CEIL - .16, 0, .88, .32, 2 * L)
+    if (!PHOTO) box(g, f.ribs, s * COL_X, CEIL - .16, 0, .88, .32, 2 * L)
     for (let i = 0; i < count; i++) {
       const z = zStart + i * zStep, cx = s * COL_X
+      if (PHOTO) {
+        // A single round column of fluted glass lit from within, on a
+        // bronze sleeve, as in the station photos.
+        const add = (geo: T.BufferGeometry, mat: T.Material, y: number) => { const m = new T.Mesh(geo, mat); m.position.set(cx, y, z); g.add(m) }
+        add(new T.CylinderGeometry(.42, .44, .12, 28), darkPlinth, .06)
+        add(new T.CylinderGeometry(.38, .38, .95, 28), bronzeSleeve, .12 + .475)
+        add(new T.CylinderGeometry(.37, .37, CEIL - 1.07 - .3, 28), glassFlutes, 1.07 + (CEIL - 1.07 - .3) / 2)
+        add(new T.CylinderGeometry(.44, .38, .3, 28), bronzeSleeve, CEIL - .15)
+        block(cx, z, .82, .82, 4)
+        continue
+      }
       box(g, darkPlinth, cx, .09, z, .78, .18, 1.06)
       for (const dz of [-.24, .24]) {
         const shaft = new T.Mesh(new T.CylinderGeometry(.19, .21, 3.55, 16), f.pylonMarble)

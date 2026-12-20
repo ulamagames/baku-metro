@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { box, paint, label, block } from './parts'
+import { box, paint, label, block, paleMarble } from './parts'
 import { concrete } from './surface'
 import {
   hall, materials as baseMaterials,
@@ -17,26 +17,27 @@ import { shallowEndBlocksAndStairs } from './stationGanclik'
 const CEIL = 5.15
 const COL_X = 4.65
 const darkPlinth = paint(0x20242a, .3, .12)
-const steelRim = paint(0xc4ccd4, .22, .88)
+const steelRim = paint(0x8f6a38, .3, .7)
 const cofferLight = new T.MeshStandardMaterial({
   color: 0xf7fbff, emissive: 0xe6f2ff, emissiveIntensity: 3.6, roughness: .35,
 })
 
+// Bronze-clad fluted columns, as in the station photos.
 function silverCorrugatedMat() {
   const m = label(512, 512, c => {
-    c.fillStyle = '#aeb6bf'; c.fillRect(0, 0, 512, 512)
+    c.fillStyle = '#8a6a3c'; c.fillRect(0, 0, 512, 512)
     const ribs = 28, w = 512 / ribs
     for (let i = 0; i < ribs; i++) {
       const g = c.createLinearGradient(i * w, 0, (i + 1) * w, 0)
-      g.addColorStop(0, '#6e7680')
-      g.addColorStop(.5, '#e2e8ee')
-      g.addColorStop(1, '#5d656e')
+      g.addColorStop(0, '#5c4224')
+      g.addColorStop(.5, '#c9a266')
+      g.addColorStop(1, '#4f381e')
       c.fillStyle = g; c.fillRect(i * w, 0, w, 512)
     }
     c.fillStyle = 'rgba(40,46,52,0.35)'
     for (let y = 128; y < 512; y += 128) c.fillRect(0, y, 512, 3)
   })
-  m.roughness = .24; m.metalness = .84
+  m.roughness = .32; m.metalness = .6
   return m
 }
 
@@ -51,7 +52,7 @@ function materialsNeftchilar() {
   const base = baseMaterials()
   const marble = concrete('marble_01', 0xe4e7eb, .24, .5)
   const pylonMarble = concrete('marble_01', 0xd5dce2, .24, .5)
-  const trackMarble = concrete('marble_01', 0xdce1e6, .28, .48)
+  const trackMarble = paleMarble(191, '#c9cac8')
   const floor = concrete('granite_tile_03', 0x6f6865, .4, .35)
   floor.envMapIntensity = .05
   const sideFloor = concrete('granite_tile_03', 0x625d5a, .3, .38)
