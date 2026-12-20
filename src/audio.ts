@@ -28,6 +28,7 @@ const VOICE=new Set([
   'next-darnagul','arrive-darnagul',
   'next-sahil','arrive-sahil',
   'next-icherisheher','arrive-icherisheher',
+  'next-xatai','arrive-xatai',
 ])
 const musicLevel=.55
 import { transit } from './transit'

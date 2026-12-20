@@ -336,6 +336,14 @@ const STATION_ICHERISHEHER:Note = {
     'Warm Baku ağlay limestone pylons frame ceramic panels depicting the Maiden Tower and fortress walls.',
 }
 
+const STATION_XATAI:Note = {
+  title:'Şah İsmayıl Xətai',
+  english:'Baku Metro · Green line · opened 22 February 1968',
+  text:'The deepest station of the Baku Metro and the first one built: work began here in 1951. '+
+    'Opened as Şaumyan, renamed in 1990 and rebuilt in 2014–2017 with white quilted walls, light pipes along the vault '+
+    'and a bronze composition to Shah Ismail Khatai, the Safavid shah and poet.',
+}
+
 function spots20Yanvar():Spot[] {
   return [{x:0,z:-hall.hallEnd+3,y:0,radius:4.5,title:'20 Yanvar · 1990',english:'Black January memorial',
     text:'Red carnation and tricolor motifs commemorate the tragedy of 20 January 1990.'}]
@@ -363,6 +371,11 @@ function spotsSahil():Spot[] {
 function spotsIcherisheher():Spot[] {
   return [{x:0,z:-hall.hallEnd+3,y:0,radius:4.5,title:'Qız Qalası',english:'Old City (UNESCO)',
     text:'Steps from the surface glass pyramid stand the medieval walls of İçərişəhər and the Maiden Tower.'}]
+}
+
+function spotsXatai():Spot[] {
+  return [{x:0,z:-hall.hallEnd+3,y:0,radius:4.5,title:'Şah İsmayıl Xətai',english:'Shah Ismail Khatai (1487–1524)',
+    text:'Bronze composition by Khanlar Ahmadov: the Safavid shah and poet Khatai among figures in arched niches. Restored in polyester in 2017.'}]
 }
 
 export function visitorNotes(captions:string[]) {
@@ -409,6 +422,7 @@ export function visitorNotes(captions:string[]) {
     haziaslanov: spotsHaziAslanov(),
     sahil: spotsSahil(),
     icherisheher: spotsIcherisheher(),
+    xatai: spotsXatai(),
   }
   const greetings = {
     darnagul: STATION_DARNAGUL,
@@ -431,6 +445,7 @@ export function visitorNotes(captions:string[]) {
     haziaslanov: STATION_HAZIASLANOV,
     sahil: STATION_SAHIL,
     icherisheher: STATION_ICHERISHEHER,
+    xatai: STATION_XATAI,
   }
   let lastStation=stationState.current
   let list=lists[lastStation]

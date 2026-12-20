@@ -112,7 +112,7 @@ export function titleScreen(): Promise<void> {
   brand.append(mark, el('span', '', 'ULAMA GAMES'))
   const h1 = el('h1', 'title-name')
   h1.append(el('span', '', 'BAKU'), el('span', 'gold', 'METRO'))
-  const tag = el('p', 'title-tag', 'Walk, ride and drive through 20 stations of the Baku Metro.')
+  const tag = el('p', 'title-tag', 'Walk, ride and drive through 21 stations of the Baku Metro.')
 
   const play = el('button', 'title-play')
   play.type = 'button'

@@ -23,13 +23,14 @@ export const HISTORY: Record<StationId, string> = {
   haziaslanov: 'First station opened in independent Azerbaijan; famous for its crystal stalactite chandeliers.',
   sahil: 'Opens onto the Seaside Boulevard; renovated in 2018 with a blue ceiling recalling the Caspian sky.',
   icherisheher: 'Western terminus of the Red Line; marked by its glass pyramid entrance and Maiden Tower panels.',
+  xatai: 'The deepest station and the first one built (1951). Opened in 1968 as Şaumyan; rebuilt in 2017 with white quilted walls and a bronze composition to Shah Ismail Khatai.',
 }
 
 const GREEN_ORDER: StationId[] = [
   'darnagul', 'azadliq', 'nasimi', 'memarecemi', '20yanvar',
   'inshaatchilar', 'elmler', 'nizami', '28may', 'ganclik',
   'narimanov', 'ulduz', 'koroglu', 'qaraqarayev', 'neftchilar',
-  'xalqlar', 'ahmadli', 'haziaslanov',
+  'xalqlar', 'ahmadli', 'haziaslanov', 'xatai',
 ]
 const RED_ORDER: StationId[] = ['sahil', 'icherisheher']
 const ALL_IDS: StationId[] = [...GREEN_ORDER, ...RED_ORDER]

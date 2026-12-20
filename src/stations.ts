@@ -19,6 +19,7 @@ export type StationId =
   | 'haziaslanov'
   | 'sahil'
   | 'icherisheher'
+  | 'xatai'
 
 export type TrackRoute = {
   terminus: string
@@ -292,6 +293,18 @@ export const STATIONS: Record<StationId, StationMeta> = {
     routes: [
       { terminus: 'Həzi Aslanov', nextStation: 'sahil', nextName: 'Sahil' },
       { terminus: 'İçərişəhər', nextStation: 'icherisheher', nextName: 'İçərişəhər' },
+    ],
+  },
+  xatai: {
+    id: 'xatai',
+    name: 'Xətai',
+    fullName: 'Şah İsmayıl Xətai',
+    english: 'Shah Ismail Khatai',
+    line: 'Green line',
+    opened: '22 February 1968',
+    routes: [
+      { terminus: 'Cəfər Cabbarlı', nextStation: '28may', nextName: 'Cəfər Cabbarlı' },
+      { terminus: 'Xətai', nextStation: 'xatai', nextName: 'Xətai' },
     ],
   },
 }

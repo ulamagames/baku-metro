@@ -51,11 +51,11 @@ export type AmbientPreset =
   | '28may' | 'elmler' | 'ganclik' | 'narimanov' | 'ulduz' | 'inshaatchilar'
   | 'koroglu' | 'qaraqarayev' | 'neftchilar' | 'xalqlar' | 'ahmadli' | 'haziaslanov'
   | '20yanvar' | 'memarecemi' | 'nasimi' | 'azadliq' | 'darnagul'
-  | 'sahil' | 'icherisheher'
+  | 'sahil' | 'icherisheher' | 'xatai'
 
 function proceduralStationLightTSL(preset:AmbientPreset, p:any, n:any, needBack:boolean){
   const ny=n.y.mul(.5).add(.5)
-  const shallow=preset!=='28may'&&preset!=='elmler'&&preset!=='sahil'&&preset!=='icherisheher'
+  const shallow=preset!=='28may'&&preset!=='elmler'&&preset!=='sahil'&&preset!=='icherisheher'&&preset!=='xatai'
   // The exit beyond the platform end: stair or escalator hall and the ticket
   // hall at its head, all within |x| < 8.2 (the running tunnels lie outside).
   const inShaft=step(42.5,p.z).mul(step(p.z,shallow?92:97)).mul(step(abs(p.x),8.2)).mul(step(-.2,p.y))
@@ -80,6 +80,7 @@ function proceduralStationLightTSL(preset:AmbientPreset, p:any, n:any, needBack:
     :preset==='darnagul'?vec3(.238,.214,.178)
     :preset==='sahil'?vec3(.205,.215,.225)
     :preset==='icherisheher'?vec3(.225,.21,.185)
+    :preset==='xatai'?vec3(.228,.228,.226)
     :vec3(.22,.21,.195)
   const hi=preset==='28may'?vec3(.34,.35,.365)
     :preset==='elmler'?vec3(.39,.37,.335)
@@ -98,6 +99,7 @@ function proceduralStationLightTSL(preset:AmbientPreset, p:any, n:any, needBack:
     :preset==='darnagul'?vec3(.392,.356,.298)
     :preset==='sahil'?vec3(.33,.35,.375)
     :preset==='icherisheher'?vec3(.36,.34,.30)
+    :preset==='xatai'?vec3(.39,.39,.385)
     :vec3(.35,.34,.315)
   // Gentle vertical grounding AO near the floor and slight ceiling brightness so
   // white vaults and plaster ceilings don't turn dark grey.

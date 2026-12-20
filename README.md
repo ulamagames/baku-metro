@@ -1,5 +1,5 @@
 <h1 align="center">
-  <a href="https://metro.ulamagames.org"><img src="docs/cover.jpg" width="100%" alt="Baku Metro — Walk, ride and drive through 20 stations of the Baku Metro"></a>
+  <a href="https://metro.ulamagames.org"><img src="docs/cover.jpg" width="100%" alt="Baku Metro — Walk, ride and drive through 21 stations of the Baku Metro"></a>
 </h1>
 
 <p align="center">
@@ -12,7 +12,7 @@
 
 ![WebGPU](https://img.shields.io/badge/WebGPU-Three.js-5b37aa?style=flat-square)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?style=flat-square)
-![Stations](https://img.shields.io/badge/stations-20-c9a24e?style=flat-square)
+![Stations](https://img.shields.io/badge/stations-21-c9a24e?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-browser-2b1f4d?style=flat-square)
 ![Price](https://img.shields.io/badge/price-free-2f9e5a?style=flat-square)
 ![License](https://img.shields.io/badge/license-non--commercial-b33a3a?style=flat-square)
@@ -49,7 +49,7 @@ see them every day. The game also preserves a record of the stations as they loo
 
 ## Features
 
-- **Explore 20 stations** on the Red and Green lines. Take the stairs or escalators up to the ticket halls.
+- **Explore 21 stations** on the Red and Green lines. Take the stairs or escalators up to the ticket halls.
 - **Ride the 81-765 “Moskva”**. Join other passengers on the platform and in the cars, find a seat, follow the live line map and step off onto the platform at your stop.
 - **Drive from the cab** using the controller, doors, horn, wipers, headlights and emergency brake. Check the platform on CCTV.
 - **Fill your station passport** with a stamp from each stop and read about its history.
@@ -60,7 +60,7 @@ see them every day. The game also preserves a record of the stations as they loo
 
 | Line | Count | Stations |
 | :--- | ---: | :--- |
-| 🟢 Green | 8 | Dərnəgül · Azadlıq prospekti · Nəsimi · Memar Əcəmi · 20 Yanvar · İnşaatçılar · Elmlər Akademiyası · Nizami Gəncəvi |
+| 🟢 Green | 9 | Dərnəgül · Azadlıq prospekti · Nəsimi · Memar Əcəmi · 20 Yanvar · İnşaatçılar · Elmlər Akademiyası · Nizami Gəncəvi · Şah İsmayıl Xətai (branch) |
 | 🔴🟢 Red &amp; Green | 10 | 28 May · Gənclik · Nəriman Nərimanov · Ulduz · Koroğlu · Qara Qarayev · Neftçilər · Xalqlar dostluğu · Əhmədli · Həzi Aslanov |
 | 🔴 Red | 2 | Sahil · İçərişəhər |
 

@@ -29,6 +29,7 @@ import { buildMemarAcami } from './stationMemarAcami'
 import { buildNasimi } from './stationNasimi'
 import { buildAzadliq } from './stationAzadliq'
 import { buildDarnagul } from './stationDarnagul'
+import { buildXatai } from './stationXatai'
 import { buildSahil } from './stationSahil'
 import { buildIcherisheher } from './stationIcherisheher'
 import { clearStationObstacles } from './parts'
@@ -58,6 +59,7 @@ export async function buildStationModel(id:StationId=stationState.current) {
   else if(id==='darnagul') await buildDarnagul(raw)
   else if(id==='sahil') await buildSahil(raw)
   else if(id==='icherisheher') await buildIcherisheher(raw)
+  else if(id==='xatai') await buildXatai(raw)
   else await buildBaku(raw)
   mountCctv(raw)
   return raw

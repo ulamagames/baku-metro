@@ -955,7 +955,7 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
         xalqlar:12.1, ahmadli:11.2, haziaslanov:23.0,
         '20yanvar':7.6, memarecemi:16.0, nasimi:8.8,
         azadliq:11.0, darnagul:23.0,
-        sahil:10.4, icherisheher:23.0,
+        sahil:10.4, icherisheher:23.0, xatai:23.0,
       }
       const leadArrive=leads[dest]??10
       if(r.u>=r.arrived-leadArrive && r.u<r.arrived && toldHere!==r.cycle){
