@@ -481,6 +481,7 @@ async function boot() {
   // it; hide what is outside, never cull what is inside; restore afterwards.
   const frustum=new T.Frustum(), projView=new T.Matrix4(), sphere=new T.Sphere()
   const hidden:T.Object3D[]=[], forced:T.Object3D[]=[]
+  const worldSpheres=new WeakMap<T.Mesh,{x:number,y:number,z:number,s:number,sphere:T.Sphere}>()
   const cullBent=(cam:T.Camera)=>{
     const k=bend.k.value as number, g=bend.g.value as number, z0=bend.z.value as number
     if(!k && !g)return
@@ -494,8 +495,15 @@ async function boot() {
       if((m.material as T.MeshBasicMaterial).map?.isRenderTargetTexture)return
       m.frustumCulled=false; forced.push(m)
       if((m as T.InstancedMesh).isInstancedMesh || (m as T.SkinnedMesh).isSkinnedMesh)return
-      if(!m.geometry.boundingSphere)m.geometry.computeBoundingSphere()
-      sphere.copy(m.geometry.boundingSphere!).applyMatrix4(m.matrixWorld)
+      // World bounds are cached until the mesh moves (station parts never do).
+      const e=m.matrixWorld.elements
+      let w=worldSpheres.get(m)
+      if(!w || w.x!==e[12] || w.y!==e[13] || w.z!==e[14] || w.s!==e[0]){
+        if(!m.geometry.boundingSphere)m.geometry.computeBoundingSphere()
+        w={x:e[12],y:e[13],z:e[14],s:e[0],sphere:m.geometry.boundingSphere!.clone().applyMatrix4(m.matrixWorld)}
+        worldSpheres.set(m,w)
+      }
+      sphere.copy(w.sphere)
       const a=sphere.center.z-sphere.radius-z0, b=sphere.center.z+sphere.radius-z0
       const hi=Math.max(a*a,b*b), lo=a<0&&b>0?0:Math.min(a*a,b*b)
       sphere.center.x+=k*(hi+lo)/2; sphere.center.y-=g*(hi+lo)/2

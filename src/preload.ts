@@ -32,7 +32,6 @@ export async function preloadStation(id:StationId,limit:number){
     }
   }
   const textures:Record<string,T.Texture>={}
-  const photos=new T.TextureLoader()
   await Promise.all([...data.textures].map(async ([key,t])=>{
     if(t.surface){
       textures[key]=surface(t.surface)
@@ -47,8 +46,11 @@ export async function preloadStation(id:StationId,limit:number){
       map.magFilter=T.LinearFilter
       map.needsUpdate=true
     }else{
-      map=await photos.loadAsync(t.url!)
-      map.flipY=t.flipY
+      // Decoded off the main thread, already flipped: uploading it is then cheap.
+      const photos=new T.ImageBitmapLoader().setOptions({imageOrientation:t.flipY?'flipY':'none',premultiplyAlpha:'none'})
+      map=new T.Texture(await photos.loadAsync(t.url!) as ImageBitmap)
+      map.flipY=false
+      map.needsUpdate=true
     }
     map.wrapS=t.wrapS; map.wrapT=t.wrapT
     map.anisotropy=t.anisotropy
@@ -58,7 +60,9 @@ export async function preloadStation(id:StationId,limit:number){
   }))
   const loader=new T.MaterialLoader().setTextures(textures)
   const model=new T.Group()
-  for(const m of data.meshes){
+  for(const [i,m] of data.meshes.entries()){
+    // A few meshes per frame: rebuilding them all at once is a visible hitch on slow CPUs.
+    if(i%6===5)await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)))
     const mat=loader.parse(m.material) as T.MeshStandardMaterial
     mat.color.fromArray(m.color)
     mat.emissive.fromArray(m.emissive)
