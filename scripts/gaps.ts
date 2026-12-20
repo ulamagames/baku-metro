@@ -30,6 +30,9 @@ async function audit() {
   const points:T.Vector3[]=[]
   for(let x=-13;x<=13;x+=1)for(let z=-58;z<=58;z+=1.5){
     const p=new T.Vector3(x,1.6,z)
+    // Beyond the platform end the exit is checked from its walkways instead
+    // (the ground grid there lies inside stair and floor masses).
+    if(walkways.length && z>42.6 && Math.abs(x)<8.5)continue
     if(hit(p,down,2.2)&&hit(p,up,9))points.push(p)
   }
   // Also stand on every walkway (stairs, landings, escalators, ticket halls).

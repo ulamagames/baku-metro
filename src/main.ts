@@ -442,6 +442,8 @@ async function boot() {
     steps(elapsed)
     particles(dustTime)
     const speed=walk.update(dt,elapsed)
+    // ?debug exposes the scene for picking in headless checks.
+    if(params.has('debug'))Object.assign(window,{__scene:scene,__camera:camera,__T:T})
     if(stationPicked)notes(dt,walk.x,walk.z,walk.rise,camera)
     people(dt,elapsed,{x:walk.x,z:walk.z,y:walk.rise})
     heroNpc(dt)

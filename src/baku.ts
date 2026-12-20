@@ -510,7 +510,7 @@ export function escalators(root:T.Group, f:Finishes, w:number) {
   frontWall.position.z=z0+.03
   root.add(frontWall)
   const back=new T.Shape([new T.Vector2(-half,-.05),new T.Vector2(half,-.05),new T.Vector2(half,top),new T.Vector2(-half,top)])
-  back.holes=[new T.Path(section(escalator.bottom,.001,top-.001))]
+  back.holes=[new T.Path(section(escalator.bottom,-.0495,top-.001))]
   const backWall=new T.Mesh(metreUVs(new T.ShapeGeometry(back,4),1.6),f.marble)
   backWall.position.z=escalator.bottom
   backWall.rotation.y=Math.PI
@@ -745,7 +745,7 @@ export function buildVestibule(root:T.Group,f:Finishes,section:(z:number,floor:n
   }
   // Back wall cut to the section of the shaft.
   const back=new T.Shape([new T.Vector2(-hw,y-.05),new T.Vector2(hw,y-.05),new T.Vector2(hw,y+height),new T.Vector2(-hw,y+height)])
-  back.holes=[new T.Path(section(z0,y+.001,y+height-.001))]
+  back.holes=[new T.Path(section(z0,y-.0495,y+height-.001))]
   const backWall=new T.Mesh(metreUVs(new T.ShapeGeometry(back,4),1.6),f.marble)
   backWall.position.z=z0
   v.add(backWall)

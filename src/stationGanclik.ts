@@ -267,7 +267,7 @@ function stairVestibule(root:T.Group,f:Finishes,hw:number,z2:number,rise:number,
   walk(-hw,hw,z2,vestibule.z0+shift.z+.5,rise)
   walk(-7.7,7.7,vestibule.z0+shift.z+.5,95.05+shift.z,rise)
   buildVestibule(root,f,()=>{
-    const y0=vestibule.y+.001, y1=vestibule.y+stairCeil-rise
+    const y0=vestibule.y-.0495, y1=vestibule.y+stairCeil-rise
     return [new T.Vector2(-hw,y0),new T.Vector2(hw,y0),new T.Vector2(hw,y1),new T.Vector2(-hw,y1)]
   },{shift,stairs:true,exit:`ÇIXIŞ · EXIT  →  ${exitSub}`,metro:'METRO  ↓'})
 }
@@ -355,7 +355,8 @@ function hallEndsGanclik(root:T.Group, f:Finishes, muralMat:T.Material) {
   }
 
   const w=6.4, spring=3.2, apex=4.5
-  const outlinePts=[new T.Vector2(-w/2,0),new T.Vector2(w/2,0),new T.Vector2(w/2,CEIL),new T.Vector2(-w/2,CEIL)]
+  const portalTop=Math.max(CEIL,3.6+3.3+.3)
+  const outlinePts=[new T.Vector2(-w/2,0),new T.Vector2(w/2,0),new T.Vector2(w/2,portalTop),new T.Vector2(-w/2,portalTop)]
   const shape=new T.Shape(outlinePts)
   shape.holes=[new T.Path(archOutline(w,spring,apex,16,.001).reverse())]
   const portal=new T.Mesh(metreUVs(new T.ShapeGeometry(shape,4),1.4),f.marble)
@@ -425,7 +426,10 @@ export function shallowEndBlocksAndStairs(
 
   // Arched portal framing the staircase opening at z = 43.
   const spring=3.2, apex=4.5
-  const shape=new T.Shape([new T.Vector2(-hw,0),new T.Vector2(hw,0),new T.Vector2(hw,ceilH),new T.Vector2(-hw,ceilH)])
+  // The stairwell ceiling rises above the hall ceiling; the portal wall goes
+  // up to it, so looking back from the top of the flight shows no gap.
+  const portalTop=Math.max(ceilH,stairCeil+.3)
+  const shape=new T.Shape([new T.Vector2(-hw,0),new T.Vector2(hw,0),new T.Vector2(hw,portalTop),new T.Vector2(-hw,portalTop)])
   shape.holes=[new T.Path(archOutline(w,spring,apex,16,.001).reverse())]
   const portal=new T.Mesh(metreUVs(new T.ShapeGeometry(shape,4),1.4),f.marble)
   portal.position.z=hall.hallEnd

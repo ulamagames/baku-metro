@@ -451,12 +451,14 @@ function buildDarnagulEnds(root: T.Group, f: ReturnType<typeof materialsDarnagul
   }
   const landCeil = ceilBase + 7 * .42
   box(root, canopyWhite, 0, landCeil + .06, (z0 + 7.3 + escZ0) / 2, w, .12, escZ0 - z0 - 7.3)
-  for (let z = z0 + 8.1; z < escZ0; z += 1.3) box(root, canopyWhite, 0, landCeil - .12, z, w, .24, .22)
+  // Beams over the landing stop well short of the escalators: seen from the
+  // top of the escalators the last ones read as a bar across the bank.
+  for (let z = z0 + 8.1; z < escZ0 - 3.5; z += 1.3) box(root, canopyWhite, 0, landCeil - .12, z, w, .24, .22)
   // Ceiling over the escalators, sloped with them, with light panels.
   const escCeilY = landCeil + .06
   // Sloped ceiling from just before the incline to the vestibule wall.
   const ceilAt = (z: number) => escCeilY + .6 + (z - escZ0) * Math.tan(Math.PI / 6) - .06
-  const c0 = escZ0 - 1, cLen = (zEnd - c0) / Math.cos(Math.PI / 6)
+  const c0 = escZ0, cLen = (zEnd - c0) / Math.cos(Math.PI / 6)
   const cm = new T.Mesh(new T.BoxGeometry(w, .12, cLen), canopyWhite)
   cm.position.set(0, (ceilAt(c0) + ceilAt(zEnd)) / 2 + .06, (c0 + zEnd) / 2); cm.rotation.x = -Math.PI / 6; root.add(cm)
   box(root, canopyWhite, 0, (landCeil + escCeilY + escRise + 1.5) / 2, escZ0 - .05, w, escRise + 1.5 - (landCeil - escCeilY), .1)
@@ -556,7 +558,7 @@ function buildDarnagulEnds(root: T.Group, f: ReturnType<typeof materialsDarnagul
     for (const sx of [-1, 1]) walk(sx * 4.1, sx * 7.7, zEnd + .25, upperZ + 1, yUp)
   }
   buildVestibule(root, f, () => {
-    const y0 = vestibule.y + .001, y1 = ceilAt(zEnd) - shift.y
+    const y0 = vestibule.y - .0495, y1 = ceilAt(zEnd) - shift.y
     return [new T.Vector2(-hw, y0), new T.Vector2(hw, y0), new T.Vector2(hw, y1), new T.Vector2(-hw, y1)]
   }, {
     shift, exit: 'ÇIXIŞ · EXIT  →  S.S. Axundov küç.', metro: 'METRO  ↓  Dərnəgül',
