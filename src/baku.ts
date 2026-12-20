@@ -598,25 +598,44 @@ export function escalatorUnits(root:T.Group, cfg:EscalatorConfig, opts:{shaft?:T
     shaft.rotation.x=-angle
     root.add(shaft)
   }
-  void sin
-  const escalator={...cfg,rise:cfg.rise}
   const l=cfg.lanes
-  const deckSpans=[[l[0]-1.75,l[0]-.56],...l.slice(1).map((x,i)=>[l[i]+.56,x-.56]),[l[l.length-1]+.56,l[l.length-1]+1.75]]
+  const deckSpans=[[l[0]-1.75,l[0]-.62],...l.slice(1).map((x,i)=>[l[i]+.62,x-.62]),[l[l.length-1]+.62,l[l.length-1]+1.75]]
   const panelMat=opts.panel??paint(0x2b221c,.22,.35)
   const marbleDeck=paint(0xe6dccb,.28,.05)
-  // Polished dark balustrade panels with stainless trims, black handrails.
-  for (const x of escalator.lanes) {
-    for (const e of [-1,1]) {
-      box(shaft,steel,x+e*.52,.12,inc/2,.03,.26,inc)
-      box(shaft,panelMat,x+e*.57,.58,inc/2,.04,.86,inc)
-      box(shaft,steel,x+e*.58,.98,inc/2,.07,.03,inc)
-      box(shaft,rubber,x+e*.59,1.03,inc/2,.1,.07,inc)
-    }
+  const truss=paint(0x151617,.9,.2)
+  const RAIL=.95, NEWEL=.39, NY=.56
+  // Balustrade on the incline, in section: stainless skirt beside the steps,
+  // a sloping inner deck, the polished panel and its cap.
+  const section=(e:number)=>{
+    const sh=new T.Shape()
+    const p=[[.5,-.02],[.5,.13],[.555,.21],[.555,RAIL-.03],[.575,RAIL],[.625,RAIL],[.625,-.02]]
+    sh.moveTo(e*p[0][0],p[0][1]); for(const [x,y] of p.slice(1))sh.lineTo(e*x,y)
+    return sh
   }
-  // Marble decks between and beside the escalators.
+  const along=(sh:T.Shape,len:number,z0:number,mat:T.Material,parent:T.Object3D,x=0)=>{
+    const g=new T.ExtrudeGeometry(sh,{depth:len,bevelEnabled:false,curveSegments:8})
+    const m=new T.Mesh(g,mat); m.position.set(x,0,z0); parent.add(m); return m
+  }
+  const deckShape=(w:number)=>{
+    const sh=new T.Shape(), r=.025, h=.06, hw=w/2
+    sh.moveTo(-hw,0); sh.lineTo(hw,0); sh.lineTo(hw,h-r); sh.absarc(hw-r,h-r,r,0,Math.PI/2,false)
+    sh.lineTo(-hw+r,h); sh.absarc(-hw+r,h-r,r,Math.PI/2,Math.PI,false); sh.closePath()
+    return sh
+  }
+  // Inclined run (shaft frame: z up the incline). Overlap the flats a little
+  // so the sections meet without a gap at the knuckles.
+  for (const x of l) {
+    for (const e of [-1,1]) {
+      const sk=section(e)
+      along(sk,inc+.5,-.25,panelMat,shaft,x)
+      box(shaft,steel,x+e*.5,.06,inc/2,.012,.14,inc+.5)
+    }
+    // Truss under the steps, so nothing shows through between them.
+    box(shaft,truss,x,-.3,inc/2,1.0,.56,inc+.5)
+  }
   for (const [a,b] of deckSpans) {
-    box(shaft,marbleDeck,(a+b)/2,.95,inc/2,b-a,.05,inc)
-    box(shaft,panelMat,(a+b)/2,.45,inc/2,b-a-.1,.9,inc)
+    const d=along(deckShape(b-a),inc+.5,-.25,marbleDeck,shaft,(a+b)/2); d.position.y=RAIL-.03
+    box(shaft,panelMat,(a+b)/2,(RAIL-.6)/2,inc/2,b-a,RAIL-.03+.6,inc+.5)
   }
   // Torch lamps on the middle decks: frosted glass on a bronze base under a
   // bronze lotus crown.
@@ -637,36 +656,54 @@ export function escalatorUnits(root:T.Group, cfg:EscalatorConfig, opts:{shaft?:T
       shaft.add(lamp)
     }
   }
-  // Flat runs, comb plates and newel ends at the bottom and the top.
-  for (const [zFlat0,zFlat1,y,dir] of [[lower,escalator.bottom,cfg.base,-1],[escalator.top,upper,cfg.base+escalator.rise,1]] as const) {
+  // Flat runs at both ends: balustrade panels drawn in side view, so each
+  // ends in a round newel; truss, comb plate and floor plate under the steps.
+  const ends=[[lower,cfg.bottom,cfg.base,-1],[cfg.top,upper,cfg.base+cfg.rise,1]] as const
+  for (const [zFlat0,zFlat1,y,dir] of ends) {
     const zc=(zFlat0+zFlat1)/2, len=zFlat1-zFlat0
-    for (const x of escalator.lanes) {
+    const zN=dir<0?zFlat0:zFlat1, zIn=dir<0?zFlat1+.3:zFlat0-.3
+    const side=new T.Shape()
+    side.moveTo(zIn,0); side.lineTo(zIn,RAIL); side.lineTo(zN,RAIL)
+    side.absarc(zN,NY,RAIL-NY,Math.PI/2,dir<0?Math.PI*1.5:-Math.PI/2,dir>0)
+    side.lineTo(zN,0); side.closePath()
+    const sideGeo=new T.ExtrudeGeometry(side,{depth:.07,bevelEnabled:true,bevelSize:.012,bevelThickness:.012,bevelSegments:2,curveSegments:24})
+    sideGeo.rotateY(-Math.PI/2)
+    for (const x of l) {
       for (const e of [-1,1]) {
-        box(root,steel,x+e*.52,y+.12,zc,.03,.26,len)
-        box(root,panelMat,x+e*.57,y+.58,zc,.04,.86,len)
-        box(root,steel,x+e*.58,y+.98,zc,.07,.03,len)
-        box(root,rubber,x+e*.59,y+1.03,zc,.1,.07,len)
-        const newel=new T.TorusGeometry(.47,.05,8,18,Math.PI)
-        newel.rotateZ(-Math.PI/2)
-        newel.rotateY(dir<0?Math.PI/2:-Math.PI/2)
-        const n=new T.Mesh(newel,rubber)
-        n.position.set(x+e*.59,y+.56,dir<0?zFlat0:zFlat1)
-        root.add(n)
-        const cap=new T.Mesh(new T.CircleGeometry(.46,18,-Math.PI/2,Math.PI),panelMat)
-        cap.rotation.y=dir<0?Math.PI/2:-Math.PI/2
-        cap.position.set(x+e*.57,y+.56,dir<0?zFlat0:zFlat1)
-        root.add(cap)
+        const m=new T.Mesh(sideGeo,panelMat); m.position.set(x+e*.59+.035,y,0); root.add(m)
+        box(root,steel,x+e*.5,y+.06,zc,.012,.14,len)
       }
-      // Comb plate where the steps disappear.
+      box(root,truss,x,y-.3,zc,1.0,.56,len+.6)
+      // Comb plate where the steps slip under, then the floor plate.
       const comb=dir<0?zFlat0-.12:zFlat1+.12
       box(root,steel,x,y+.012,comb,.98,.024,.26)
       box(root,paint(0xe8b21c,.5,.1),x,y+.026,comb+dir*.1,.98,.004,.05)
+      for (let k=0;k<8;k++) box(root,paint(0x7d8186,.35,.8),x-.42+k*.12,y+.026,comb-dir*.08,.05,.008,.08)
+      box(root,paint(0x8d9196,.4,.8),x,y+.008,comb+dir*.45,1.24,.016,.66)
     }
     // Deck ends: marble tops with rounded noses, flush with the newels.
     for (const [a,b] of deckSpans) {
-      slab(root,marbleDeck,(a+b)/2,y+.95,zc,b-a,.06,len,.025)
-      slab(root,panelMat,(a+b)/2,y+.46,zc,b-a-.1,.92,len,.04)
+      slab(root,marbleDeck,(a+b)/2,y+RAIL,zc,b-a,.06,len,.025)
+      slab(root,panelMat,(a+b)/2,y+(RAIL-.03)/2,zc,b-a,RAIL-.03,len,.03)
     }
+  }
+  // One continuous handrail per balustrade: under and round the lower newel,
+  // up the incline, round the upper newel and back.
+  const onIncline=(s:number,h:number)=>new T.Vector3(0,cfg.base+s*sin+h*cos,cfg.bottom+s*cos-h*sin)
+  const railGeo=(()=>{
+    const pts:T.Vector3[]=[]
+    const hr=RAIL-NY+.04
+    for (let k=0;k<=12;k++){const a=Math.PI*1.5-Math.PI*k/12;pts.push(new T.Vector3(0,cfg.base+NY+hr*Math.sin(a),lower+hr*Math.cos(a)))}
+    pts.push(new T.Vector3(0,cfg.base+RAIL+.04,cfg.bottom-.6))
+    for (let k=0;k<=24;k++)pts.push(onIncline(k/24*inc,RAIL+.04))
+    pts.push(new T.Vector3(0,cfg.base+cfg.rise+RAIL+.04,cfg.top+.6))
+    for (let k=0;k<=12;k++){const a=Math.PI/2-Math.PI*k/12;pts.push(new T.Vector3(0,cfg.base+cfg.rise+NY+hr*Math.sin(a),upper+hr*Math.cos(a)))}
+    const g=new T.TubeGeometry(new T.CatmullRomCurve3(pts,false,'centripetal'),260,.042,12,false)
+    g.scale(1,1,1)
+    return g
+  })()
+  for (const x of l) for (const e of [-1,1]) {
+    const m=new T.Mesh(railGeo,rubber); m.position.x=x+e*.59; m.scale.x=1.25; root.add(m)
   }
 }
 

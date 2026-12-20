@@ -76,9 +76,11 @@ function stepGeometry(){
   const tread=new T.BoxGeometry(width-.04,.035,pitch-.015)
   const riser=new T.BoxGeometry(width-.04,rise,.012)
   riser.translate(0,-rise/2,-pitch/2+.01)
-  const edge=new T.BoxGeometry(width-.04,.004,.05)
-  edge.translate(0,.019,-pitch/2+.03)
-  return {body:mergeGeometries([tread,riser]),edge}
+  // Yellow demarcation: the front edge and both sides of every step.
+  const front=new T.BoxGeometry(width-.04,.004,.05)
+  front.translate(0,.019,-pitch/2+.03)
+  const sides=[-1,1].map(e=>new T.BoxGeometry(.04,.004,pitch-.03).translate(e*(width/2-.05),.019,0))
+  return {body:mergeGeometries([tread,riser]),edge:mergeGeometries([front,...sides])}
 }
 
 
@@ -86,7 +88,13 @@ function stepGeometry(){
 // for their yellow edges.
 export function movingSteps(scene:T.Scene,probes:T.Data3DTexture){
   const {body,edge}=stepGeometry()
-  const metal=new T.MeshStandardMaterial({color:0x9ea2a6,roughness:.34,metalness:.85})
+  // Cleated aluminium: fine grooves running the way the steps travel.
+  const c=document.createElement('canvas'); c.width=256; c.height=16
+  const g=c.getContext('2d')!
+  g.fillStyle='#b4b8bc'; g.fillRect(0,0,256,16)
+  for(let i=0;i<48;i++){g.fillStyle='#3e4246';g.fillRect(i*256/48+2,0,2.2,16)}
+  const cleats=new T.CanvasTexture(c); cleats.colorSpace=T.SRGBColorSpace; cleats.anisotropy=8
+  const metal=new T.MeshStandardMaterial({color:0xffffff,map:cleats,roughness:.4,metalness:.75})
   const yellow=new T.MeshStandardMaterial({color:0xe8b21c,roughness:.5,metalness:.1})
   const count=200
   const group=new T.Group()
