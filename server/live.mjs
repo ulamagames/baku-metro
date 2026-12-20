@@ -49,7 +49,9 @@ createServer(async (req, res) => {
     const { id } = await body(req)
     if (typeof id === 'string' && /^[a-z0-9]{8,40}$/i.test(id) && (seen.size < 50_000 || seen.has(id))) {
       seen.set(id, Date.now())
-      if (!players.has(v)) { players.add(v); dirty = true }
+      // Bots and automated browsers do not count as players.
+      const ua = String(req.headers['user-agent'] || '')
+      if (!players.has(v) && !/bot|crawl|spider|headless|playwright|curl|python|wget/i.test(ua)) { players.add(v); dirty = true }
     }
     return json(res, 200, { online: online(), players: players.size, stars: stars.size })
   }
