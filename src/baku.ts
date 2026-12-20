@@ -630,8 +630,10 @@ export function escalatorUnits(root:T.Group, cfg:EscalatorConfig, opts:{shaft?:T
       along(sk,inc+.5,-.25,panelMat,shaft,x)
       box(shaft,steel,x+e*.5,.06,inc/2,.012,.14,inc+.5)
     }
-    // Truss under the steps, so nothing shows through between them.
-    box(shaft,truss,x,-.3,inc/2,1.0,.56,inc+.5)
+    // Truss under the steps, so nothing shows through between them. It stops
+    // short of the knuckles and sits a little low: the steps curve below the
+    // line of the incline at the top bend and must not be covered by it.
+    box(shaft,truss,x,-.4,inc/2,1.0,.56,inc-2*.5)
   }
   for (const [a,b] of deckSpans) {
     const d=along(deckShape(b-a),inc+.5,-.25,marbleDeck,shaft,(a+b)/2); d.position.y=RAIL-.03
@@ -673,14 +675,19 @@ export function escalatorUnits(root:T.Group, cfg:EscalatorConfig, opts:{shaft?:T
         const m=new T.Mesh(sideGeo,panelMat); m.position.set(x+e*.59+.035,y,0); root.add(m)
         box(root,steel,x+e*.5,y+.06,zc,.012,.14,len)
       }
-      box(root,truss,x,y-.3,zc,1.0,.56,len+.6)
-      // Comb plate where the steps slip under, then the floor plate.
-      const comb=dir<0?zFlat0-.12:zFlat1+.12
-      box(root,steel,x,y+.012,comb,.98,.024,.26)
+      // Truss well below the flat run: past the bend the steps drop away.
+      box(root,truss,x,y-.75,zc,1.0,.56,len+.6)
+      // Comb plate reaching over the last tread, so the steps slip under it
+      // without a gap; then the floor plate.
+      const comb=dir<0?zFlat0-.05:zFlat1+.05
+      box(root,paint(0xb3b7bb,.4,.4),x,y+.04,comb,.98,.02,.4)
       box(root,paint(0xe8b21c,.5,.1),x,y+.026,comb+dir*.1,.98,.004,.05)
-      for (let k=0;k<8;k++) box(root,paint(0x7d8186,.35,.8),x-.42+k*.12,y+.026,comb-dir*.08,.05,.008,.08)
-      box(root,paint(0x8d9196,.4,.8),x,y+.008,comb+dir*.45,1.24,.016,.66)
+      for (let k=0;k<8;k++) box(root,paint(0x9a9ea2,.4,.4),x-.42+k*.12,y+.026,comb-dir*.08,.05,.008,.08)
+      box(root,paint(0xa7abaf,.45,.35),x,y+.008,comb+dir*.45,1.24,.016,.66)
     }
+    // Floor strip across the whole bank beyond the newels, closing the seam
+    // to the hall floor.
+    box(root,paint(0x9c958a,.5,.05),(l[0]+l[l.length-1])/2,y+.004,zN+dir*.2,l[l.length-1]-l[0]+3.5,.008,.5)
     // Deck ends: marble tops with rounded noses, flush with the newels.
     for (const [a,b] of deckSpans) {
       slab(root,marbleDeck,(a+b)/2,y+RAIL,zc,b-a,.06,len,.025)

@@ -56,9 +56,9 @@ export type AmbientPreset =
 function proceduralStationLightTSL(preset:AmbientPreset, p:any, n:any, needBack:boolean){
   const ny=n.y.mul(.5).add(.5)
   const shallow=preset!=='28may'&&preset!=='elmler'&&preset!=='sahil'&&preset!=='icherisheher'
-  const inShaft=shallow
-    ? step(42.5,p.z).mul(step(p.z,58.5)).mul(step(abs(p.x),3.6)).mul(step(-.2,p.y))
-    : step(42.5,p.z).mul(step(p.z,97)).mul(step(abs(p.x),8.2)).mul(step(-.2,p.y))
+  // The exit beyond the platform end: stair or escalator hall and the ticket
+  // hall at its head, all within |x| < 8.2 (the running tunnels lie outside).
+  const inShaft=step(42.5,p.z).mul(step(p.z,shallow?92:97)).mul(step(abs(p.x),8.2)).mul(step(-.2,p.y))
   // Stay bright inside the station hall; fall off smoothly inside the running tunnels.
   const zMask=smoothstep(51.2,54.5,abs(p.z)).oneMinus()
   const xMask=smoothstep(13.2,13.9,abs(p.x)).oneMinus()
@@ -77,7 +77,7 @@ function proceduralStationLightTSL(preset:AmbientPreset, p:any, n:any, needBack:
     :preset==='memarecemi'?vec3(.22,.21,.185)
     :preset==='nasimi'?vec3(.22,.215,.22)
     :preset==='azadliq'?vec3(.215,.22,.23)
-    :preset==='darnagul'?vec3(.21,.22,.225)
+    :preset==='darnagul'?vec3(.238,.214,.178)
     :preset==='sahil'?vec3(.205,.215,.225)
     :preset==='icherisheher'?vec3(.225,.21,.185)
     :vec3(.22,.21,.195)
@@ -95,7 +95,7 @@ function proceduralStationLightTSL(preset:AmbientPreset, p:any, n:any, needBack:
     :preset==='memarecemi'?vec3(.355,.34,.295)
     :preset==='nasimi'?vec3(.36,.355,.365)
     :preset==='azadliq'?vec3(.36,.365,.38)
-    :preset==='darnagul'?vec3(.35,.365,.37)
+    :preset==='darnagul'?vec3(.392,.356,.298)
     :preset==='sahil'?vec3(.33,.35,.375)
     :preset==='icherisheher'?vec3(.36,.34,.30)
     :vec3(.35,.34,.315)

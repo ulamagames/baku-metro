@@ -66,11 +66,11 @@ function creamMarbleMat(baseHex: string, veinHex: string, seed: number, rough = 
 
 function materialsDarnagul() {
   const base = baseMaterials()
-  const marble = creamMarbleMat('#e5decb', 'rgba(164,142,106,0.2)', 2011, .24)
+  const marble = creamMarbleMat('#e2d7bf', 'rgba(150,132,100,0.22)', 2011, .24)
   const pylonMarble = marble
   const trackMarble = creamMarbleMat('#dfd7c2', 'rgba(156,132,96,0.22)', 2012, .26)
-  const floor = creamMarbleMat('#e7e1d1', 'rgba(168,148,112,0.16)', 2013, .22)
-  const sideFloor = creamMarbleMat('#dfd8c6', 'rgba(158,136,100,0.18)', 2014, .24)
+  const floor = creamMarbleMat('#e9dabd', 'rgba(170,140,98,0.18)', 2013, .22)
+  const sideFloor = creamMarbleMat('#e3d3b5', 'rgba(160,130,92,0.2)', 2014, .24)
   const passageFloor = creamMarbleMat('#e2dccb', 'rgba(162,140,104,0.16)', 2015, .24)
   const edgeStone = creamMarbleMat('#ede8dc', 'rgba(170,155,125,0.12)', 2016, .28)
   const plinthStone = creamMarbleMat('#4a3222', 'rgba(110,80,56,0.3)', 2017, .26)
@@ -501,7 +501,8 @@ function buildDarnagulEnds(root: T.Group, f: ReturnType<typeof materialsDarnagul
   // The escalators are Nizami's units on this bank's numbers.
   const esc: EscalatorConfig = { ...NIZAMI_ESCALATOR, bottom: escZ0, top: escZ0 + escLen, rise: escRise, base: yTop }
   registerEscalator('darnagul', esc)
-  escalatorUnits(root, esc)
+  // Brushed stainless balustrades, as on the station's German escalators.
+  escalatorUnits(root, esc, { panel: paint(0xaeb2b6, .3, .85), lamps: true })
   // Close the pit under the bank: a slab beneath the trusses along the
   // incline and under both flat runs, so nothing shows between the units.
   const pit = paint(0x121314, .9, .1)
@@ -559,8 +560,12 @@ export async function buildDarnagul(root: T.Group) {
   floorPlane(g, f.floor, -hall.pylon, hall.pylon, -L, L, 0, 2.4)
   // Sweeping warm beige-brown geometric marble inlays & center circular medallions (from real photo).
   for (const s of [-1, 1]) {
-    box(g, warmBeigeBand, s * 4.55, .002, 0, .20, .004, 2 * L)
-    box(g, warmBeigeBand, s * 2.25, .002, 0, .14, .004, 2 * L)
+    // Straight bands of the first pass, kept but off: the photos show the
+    // brown bands curving into pointed ovals round each medallion instead.
+    if (false) {
+      box(g, warmBeigeBand, s * 4.55, .002, 0, .20, .004, 2 * L)
+      box(g, warmBeigeBand, s * 2.25, .002, 0, .14, .004, 2 * L)
+    }
   }
   // Brown granite figures in the cream floor: a ring with a rosette under
   // each buta, wide arcs between them and large wedges along the edges.
@@ -583,6 +588,35 @@ export async function buildDarnagul(root: T.Group) {
       m.scale.setScalar(.9)
     }
   }
+  // Dark brown bands: a pointed oval round each medallion, the tips meeting
+  // on the axis halfway between benches, and the outer bands running on to
+  // the platform ends.
+  const bandMat = paint(0x5e3f2c, .3, .06)
+  bandMat.polygonOffset = true; bandMat.polygonOffsetFactor = -2; bandMat.polygonOffsetUnits = -4
+  const floorBand = (pts: T.Vector2[], width: number, y: number) => {
+    const pos: number[] = [], idx: number[] = []
+    pts.forEach((p, i) => {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)]
+      const t = new T.Vector2(b.x - a.x, b.y - a.y).normalize(), n = new T.Vector2(-t.y, t.x).multiplyScalar(width / 2)
+      pos.push(p.x + n.x, y, p.y + n.y, p.x - n.x, y, p.y - n.y)
+      if (i) idx.push(2 * i - 2, 2 * i, 2 * i - 1, 2 * i - 1, 2 * i, 2 * i + 1)
+    })
+    const geo = new T.BufferGeometry()
+    geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals()
+    const m = new T.Mesh(geo, bandMat); g.add(m)
+  }
+  const meds = [-22, -7.5, 7.5, 22], tips = [-L + 6, -14.75, 0, 14.75, L - 6]
+  meds.forEach((mz, i) => {
+    for (const s of [-1, 1]) {
+      const pts: T.Vector2[] = []
+      for (let k = 0; k <= 40; k++) {
+        const t = k / 40, z = tips[i] + (tips[i + 1] - tips[i]) * t
+        pts.push(new T.Vector2(s * 3.1 * Math.pow(Math.sin(Math.PI * t), .8), z))
+      }
+      floorBand(pts, .16, .008)
+    }
+    void mz
+  })
   for (const s of [-1, 1]) for (let z = -45; z <= 45; z += 7.5) {
     // Wedge pointing in from the platform edge.
     const w = new T.Shape(); w.moveTo(0, -1.6); w.lineTo(2.6, 0); w.lineTo(0, 1.6); w.closePath()
