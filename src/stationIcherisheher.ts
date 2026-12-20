@@ -97,13 +97,13 @@ function materialsIcherisheher(): Finishes {
   const marble = aglayMat('#e5d6bd', 200)
   const pylonMarble = aglayMat('#dfd0b6', 201)
   const trackMarble = aglayMat('#d8c8ae', 202)
-  const floor = graniteMat('#6f665d', 203)
+  const floor = graniteMat('#4a4c50', 203)
   const sideFloor = graniteMat('#635b52', 204)
   const passageFloor = graniteMat('#786f66', 205)
   const edgeStone = aglayMat('#e6dfd0', 206)
   const plinthStone = graniteMat('#3b3128', 207)
   const plaster = paint(0xf2ede2, .8, 0)
-  const vault = new T.MeshStandardMaterial({ color: 0xf4f0e8, roughness: .8, side: T.DoubleSide })
+  const vault = new T.MeshStandardMaterial({ color: 0xa9abad, roughness: .8, side: T.DoubleSide })
   const ribs = paint(0xe0d6c2, .4, .06)
   return { ...base, marble, pylonMarble, trackMarble, floor, sideFloor, passageFloor, edgeStone, plinthStone, plaster, vault, ribs }
 }
@@ -147,7 +147,20 @@ export async function buildIcherisheher(root: T.Group) {
   }
 
   centralVault(g, f)
+  // After the photos: a plain grey vault with a line of lamps along the crown
+  // (the gold ribs and pendants of the first pass are kept off).
+  const PHOTO = true
+  if (PHOTO) {
+    const tube = new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0xf4f8ff, emissiveIntensity: 3 })
+    for (let z = -hall.hallEnd + 1.5; z < hall.hallEnd - 1; z += 2.4) box(g, tube, 0, hall.crown - .05, z, .32, .06, 1.6)
+    const sq = paint(0xcdb998, .3, .04); sq.polygonOffset = true; sq.polygonOffsetFactor = -2; sq.polygonOffsetUnits = -4
+    for (let z = -hall.hallEnd + 4; z < hall.hallEnd - 3; z += 7.6) {
+      box(g, sq, 0, .004, z, 3.2, .004, 2.2)
+      box(g, sq, 0, .004, z + 3.8, 1.6, .004, .6)
+    }
+  }
   for (const z of passageCentres) {
+    if (PHOTO) break
     const pts = Array.from({ length: 25 }, (_, i) => {
       const a = Math.PI * i / 24
       return new T.Vector3(hall.half * Math.cos(a), hall.spring + (hall.crown - hall.spring) * Math.sin(a) - .03, z)
