@@ -761,6 +761,13 @@ export function optics(renderer:WebGPURenderer, camera:T.PerspectiveCamera, curr
       rays.setSize(raysW,raysH)
       blur.forEach((rt,i)=>rt.setSize(Math.max(1,width>>(i+1)),Math.max(1,height>>(i+1))))
     },
+    // Build a preloaded station's pipelines for the real render target while
+    // it waits off-scene, so switching to it does not stall on compiling.
+    async warm(object:T.Object3D){
+      renderer.setRenderTarget(frame)
+      await renderer.compileAsync(object,camera,current.scene)
+      renderer.setRenderTarget(null)
+    },
     async prepare(progress:(step:number)=>void){
       renderer.setRenderTarget(frame)
       const canvases=uploadCanvases(renderer,current.scene)
@@ -801,7 +808,8 @@ export function optics(renderer:WebGPURenderer, camera:T.PerspectiveCamera, curr
     draw(t:number,motion:number){
       deltaU.value=t-timeU.value
       timeU.value=t
-      motionU.value=motion
+      // Lens fringes grow with walking speed only: on a train they would smear every edge.
+      motionU.value=Math.min(motion,3)
       blurU.value=driver.active?0:1
       const age=transit.age.value
       // Baku: no future world, always draw the present station.

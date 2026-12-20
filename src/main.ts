@@ -287,6 +287,7 @@ async function boot() {
       freeStation(entry.model)
     }
   }
+  let warmStation=async(_:T.Object3D)=>{}
   const preloadPromises=new Map<StationId,Promise<{model:T.Group,obstacles:ReturnType<typeof snapshotStationObstacles>}>>()
   const ensureStationCached=(id:StationId)=>{
     const hit=stationCache.get(id)
@@ -337,6 +338,8 @@ async function boot() {
     void (async()=>{
       try{
         const entry=await ensureStationCached(nextId)
+        // Riding, the screen is black now: build its pipelines before showing it.
+        if(!driverJump)await warmStation(entry.model).catch(()=>{})
         restoreStationObstacles(entry.obstacles)
         scene.remove(model)
         scene.add(entry.model)
@@ -415,6 +418,7 @@ async function boot() {
   await yieldPage()
   await avatar?.ready
   const film=optics(renderer,camera,{scene,sun},undefined,weather,avatar)
+  warmStation=o=>film.warm(o)
   const perf=perfMonitor(renderer,showPerf,layout)
   ui.bindPerf(()=>perf.toggle())
   document.getElementById('toggleStats')!.onclick=()=>ui.togglePerf()
