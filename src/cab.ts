@@ -101,7 +101,7 @@ function draw81765Center(
   }
   c.fillStyle = '#12293d'; c.fillRect(24, 58, 424, 34)
   c.fillStyle = '#9fe2ff'; c.font = '700 18px system-ui, sans-serif'; c.textAlign = 'left'
-  const routeText = `NÖVBƏTİ: ${nextName}`
+  const routeText = `NEXT: ${nextName}`
   let routeFont = 18
   while (c.measureText(routeText).width > 404 && routeFont > 12) {
     c.font = `700 ${--routeFont}px system-ui, sans-serif`
@@ -164,7 +164,7 @@ function draw81765Diag(d: ReturnType<typeof makeCanvas>, doorsOpen: boolean, kmh
   c.fillStyle = '#121820'; c.fillRect(0, 0, 256, 256)
   c.strokeStyle = '#4e5d6a'; c.lineWidth = 4; c.strokeRect(3, 3, 250, 250)
   c.fillStyle = '#c8d6e0'; c.font = '700 18px sans-serif'; c.textAlign = 'center'
-  c.fillText(doorsOpen ? 'QAPILAR AÇIQ' : 'QAPILAR BAĞLI', 128, 30)
+  c.fillText(doorsOpen ? 'DOORS OPEN' : 'DOORS CLOSED', 128, 30)
   // Five car columns surrounded by the diagnostic monitor's soft keys.
   for (let col=0;col<5;col++) {
     const x=24+col*38
@@ -223,7 +223,7 @@ function draw81765Cctv(d: ReturnType<typeof makeCanvas>, doorsOpen: boolean) {
   c.fillStyle = v; c.fillRect(0, 0, W, 150)
   for (let y = 0; y < 150; y += 3) { c.fillStyle = 'rgba(0,0,0,.08)'; c.fillRect(0, y, W, 1) }
   c.fillStyle = '#e8eef2'; c.font = '700 10px monospace'
-  c.fillText('CAM 2  VAQON 1', 6, 14)
+  c.fillText('CAM 2  CAR 1', 6, 14)
   c.fillText(new Date().toTimeString().slice(0, 8), W - 54, 14)
   // Bezel row of call buttons under the picture.
   c.fillStyle = '#0e1216'; c.fillRect(0, 150, W, 42)
@@ -672,8 +672,8 @@ export function createCabRig(scene: T.Scene): CabRig {
     addCyl(deckPlate, capMaterials.get(color)!,r/1000,(r+1)/1000,.009,24,x,.012,z)
   }
   insert(-.476,320,c=>{
-    c.fillText('TƏCİLİ ƏYLƏC',99,48); c.fillText('REJİM',234,48)
-    c.fillText('QAPILAR',161,153); c.fillText('SOL',161,233); c.fillText('SAĞ',247,233)
+    c.fillText('EMERG BRAKE',99,48); c.fillText('MODE',234,48)
+    c.fillText('DOORS',161,153); c.fillText('LEFT',161,233); c.fillText('RIGHT',247,233)
   })
   key(-.377,93,0xd32920,24)
   addCyl(deckPlate,red,.034,.026,.023,32,-.377,.028,-.053)
@@ -713,14 +713,14 @@ export function createCabRig(scene: T.Scene): CabRig {
   const rows = [[white,white,dark,white,0xf5ae19,dark],
     [0x28bcb1,0xf5ae19,dark,0xe12925,0xe12925,0xe12925]]
   insert(.174,434,c=>{
-    c.fillText('İDARƏETMƏ',100,42); c.fillText('SİQNAL',315,42)
-    c.fillText('QAPILAR',80,125); c.fillText('ƏYLƏC',315,125)
-    c.fillText('EHTİYAT',51,222); c.fillText('İŞIQ',381,222)
+    c.fillText('CONTROL',100,42); c.fillText('SIGNAL',315,42)
+    c.fillText('DOORS',80,125); c.fillText('BRAKE',315,125)
+    c.fillText('BACKUP',51,222); c.fillText('LIGHT',381,222)
   })
   rows.forEach((row,i)=>row.forEach((color,j)=>key(.225+j*.066,80+i*86,color,19)))
   key(.225,260,dark,21); key(.555,260,white,21)
   insert(.608,260,c=>{
-    c.fillText('RABİTƏ',130,38); c.fillText('SƏS',166,138)
+    c.fillText('COMMS',130,38); c.fillText('AUDIO',166,138)
   })
   for(const x of [.686,.782]) for(const y of [87,178,254]) key(x,y,y===254?dark:white,y===87?24:17)
   const handset = new T.Group()
@@ -739,7 +739,7 @@ export function createCabRig(scene: T.Scene): CabRig {
   const keypad = makeFasciaPlate(386,160,c=>{
     c.fillStyle='#22292f'; c.fillRect(0,0,386,160)
     c.fillStyle='#a6d1df'; c.fillRect(26,31,154,76)
-    c.fillStyle='#224251'; c.font='bold 18px monospace'; c.fillText('01   RADİO',39,76)
+    c.fillStyle='#224251'; c.font='bold 18px monospace'; c.fillText('01   RADIO',39,76)
     for(let j=0;j<4;j++) for(let i=0;i<5;i++){
       c.fillStyle=i===4?'#769794':'#d5dbde'
       c.fillRect(211+i*33,17+j*34,24,22)

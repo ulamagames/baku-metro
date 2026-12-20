@@ -6,12 +6,12 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>Nizami Gəncəvi — Bakı metrosu</title>
+  <title>Nizami Gəncəvi — Baku Metro</title>
   <script>
     // Localize the loading sign and controls before the renderer bundle arrives.
     {
       const setLanguage = () => {
-        document.documentElement.lang = /^(az|tr|ru)\b/i.test(navigator.language) ? 'az' : 'en'
+        document.documentElement.lang = 'en'
       }
       setLanguage()
       window.addEventListener('languagechange', setLanguage)
@@ -50,7 +50,7 @@
     .ready.station-locked:not(.driving) #noteChip.show{opacity:1;visibility:visible;pointer-events:auto;transition-delay:0s}
     body:not(.station-locked) #noteChip,body.driving #noteChip{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
     /* Riding through the tunnel: fade to black with a quiet caption. */
-    body::after{content:'Qatar tuneldədir · In the tunnel…';position:fixed;inset:0;z-index:5;display:grid;place-items:center;
+    body::after{content:'In the tunnel…';position:fixed;inset:0;z-index:5;display:grid;place-items:center;
       background:#000;color:#cfd3d6;font:500 16px/1 system-ui,sans-serif;letter-spacing:.08em;opacity:0;pointer-events:none;transition:opacity 1.2s}
     body.journey::after{opacity:1}
     #note h2{margin:0;padding-right:28px;font:700 22px/1.2 Georgia,"Times New Roman",serif;letter-spacing:.01em}
@@ -544,7 +544,7 @@
       <div class="picker-body">
         <div>
           <h3 class="picker-sec-title"><span lang="az">Yaşıl / Ortaq xətt (18 stansiya)</span><span lang="en">Green / Shared line (18)</span></h3>
-          <div class="picker-list" role="group" aria-label="Yaşıl və ortaq xətt">
+          <div class="picker-list" role="group" aria-label="Green and shared line">
             <button class="picker-item" data-station="darnagul"><span class="dot"></span><span class="name">Dərnəgül</span><span class="yr">2011</span></button>
             <button class="picker-item" data-station="azadliq"><span class="dot"></span><span class="name">Azadlıq pr.</span><span class="yr">2009</span></button>
             <button class="picker-item" data-station="nasimi"><span class="dot"></span><span class="name">Nəsimi</span><span class="yr">2008</span></button>
@@ -567,7 +567,7 @@
         </div>
         <div>
           <h3 class="picker-sec-title"><span lang="az">Qırmızı xətt qolu (28 May-dan keçid)</span><span lang="en">Red line branch (transfer at 28 May)</span></h3>
-          <div class="picker-list" role="group" aria-label="Qırmızı xətt qolu">
+          <div class="picker-list" role="group" aria-label="Red line branch">
             <button class="picker-item" data-station="sahil"><span class="dot red"></span><span class="name">Sahil</span><span class="yr">1967</span></button>
             <button class="picker-item" data-station="icherisheher"><span class="dot red"></span><span class="name">İçərişəhər</span><span class="yr">1967</span></button>
           </div>
@@ -586,12 +586,12 @@
   <div id="topHud">
     <div id="stationBadge" aria-live="polite"><span class="dot"></span><span id="stationBadgeName"></span></div>
     <button id="passportBtn" type="button" aria-keyshortcuts="L"><kbd>L</kbd><span lang="az">Pasport</span><span lang="en">Passport</span> · <span id="passportCount">0 / 20</span></button>
-    <button id="trainModelBtn" type="button" title="Qatar modeli: 81-765 / 81-717">81-765</button>
+    <button id="trainModelBtn" type="button" title="Train model: 81-765 / 81-717">81-765</button>
     <button id="driverBtn" type="button" aria-keyshortcuts="G"><kbd>G</kbd><span lang="az">Maşinist</span><span lang="en">Drive</span></button>
-    <button id="gfxBtn" type="button" aria-expanded="false" aria-controls="gfxModal" aria-label="Qrafika ayarları" title="Qrafika ayarları">
+    <button id="gfxBtn" type="button" aria-expanded="false" aria-controls="gfxModal" aria-label="Graphics settings" title="Graphics settings">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
     </button>
-    <button id="fsBtn" type="button" aria-pressed="false" aria-label="Tam ekran" title="Tam ekran">
+    <button id="fsBtn" type="button" aria-pressed="false" aria-label="Fullscreen" title="Fullscreen">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
     </button>
   </div>
@@ -602,36 +602,36 @@
       <div class="cab-speed-box"><span id="cabSpeed">00</span><small>km/h</small></div>
       <span id="cabNotch" class="cab-notch neu">N</span>
       <div class="cab-meter">
-        <div id="cabInfo">Növbəti: ...</div>
+        <div id="cabInfo">Next: ...</div>
         <div class="cab-bar-bg"><div id="cabSpeedBar"></div></div>
         <div class="cab-meta">
           <span id="cabDist" class="cab-dist">0 m</span>
           <span id="cabAls" class="cab-als ok">ALS 40</span>
-          <span id="cabDoor" class="cab-door open">QAPILAR AÇIQ</span>
+          <span id="cabDoor" class="cab-door open">DOORS OPEN</span>
           <span id="cabScore" class="cab-score">★ 100 · S</span>
         </div>
       </div>
       <div class="cab-controls">
-        <div class="cab-group" aria-label="Sürüş">
+        <div class="cab-group" aria-label="Drive">
           <button id="cabMinus" type="button"><kbd>S</kbd>−</button>
           <button id="cabPlus" type="button"><kbd>W</kbd>+</button>
-          <button id="cabBrakeBtn" type="button"><kbd>Space</kbd>Əyləc</button>
+          <button id="cabBrakeBtn" type="button"><kbd>Space</kbd>Brake</button>
         </div>
-        <div class="cab-group" aria-label="Qatar">
-          <button id="cabDoorsBtn" type="button"><kbd>O</kbd>Qapılar</button>
-          <button id="cabHornBtn" type="button"><kbd>B</kbd>Siqnal</button>
-          <button id="cabDirBtn" type="button"><kbd>Q</kbd>İstiqamət</button>
-          <button id="cabBranchBtn" type="button" hidden>Qırmızı xətt</button>
+        <div class="cab-group" aria-label="Train">
+          <button id="cabDoorsBtn" type="button"><kbd>O</kbd>Doors</button>
+          <button id="cabHornBtn" type="button"><kbd>B</kbd>Horn</button>
+          <button id="cabDirBtn" type="button"><kbd>Q</kbd>Reverse</button>
+          <button id="cabBranchBtn" type="button" hidden>Red line</button>
         </div>
-        <div class="cab-group" aria-label="Görünüş">
-          <button id="cabLeanL" type="button" aria-label="Sola bax">◄</button>
-          <button id="cabLeanR" type="button" aria-label="Sağa bax">►</button>
-          <button id="cabCamBtn" type="button"><kbd>C</kbd>Kabina</button>
-          <button id="cabWiperBtn" type="button"><kbd>K</kbd>Silən</button>
-          <button id="cabLampBtn" type="button" class="active"><kbd>J</kbd>Fara</button>
+        <div class="cab-group" aria-label="View">
+          <button id="cabLeanL" type="button" aria-label="Look left">◄</button>
+          <button id="cabLeanR" type="button" aria-label="Look right">►</button>
+          <button id="cabCamBtn" type="button"><kbd>C</kbd>Cab</button>
+          <button id="cabWiperBtn" type="button"><kbd>K</kbd>Wiper</button>
+          <button id="cabLampBtn" type="button" class="active"><kbd>J</kbd>Lights</button>
           <button id="cabModelBtn" type="button">81-765</button>
         </div>
-        <button id="cabExitBtn" type="button"><kbd>G</kbd>Çıxış</button>
+        <button id="cabExitBtn" type="button"><kbd>G</kbd>Exit</button>
       </div>
     </div>
   </div>
@@ -640,7 +640,7 @@
       <div class="pp-head">
         <div>
           <h2 id="passportTitle"><span lang="az">Stansiya pasportu</span><span lang="en">Station Passport</span></h2>
-          <small id="passportProgressLabel">0 / 20 stansiya kəşf edildi</small>
+          <small id="passportProgressLabel">0 / 20 stations discovered</small>
         </div>
         <button id="passportClose" type="button"><span lang="az">Bağla</span><span lang="en">Close</span> · Esc</button>
       </div>
@@ -667,7 +667,7 @@
         <button id="gfxClose" type="button"><span lang="az">Bağla</span><span lang="en">Close</span> &nbsp;×&nbsp;</button>
       </div>
       <div class="gfx-body">
-        <div class="gfx-presets" role="group" aria-label="Keyfiyyət rejimi">
+        <div class="gfx-presets" role="group" aria-label="Quality preset">
           <button class="gfx-preset" type="button" data-preset="low" aria-pressed="false"><span lang="az">Aşağı</span><span lang="en">Low</span></button>
           <button class="gfx-preset" type="button" data-preset="medium" aria-pressed="false"><span lang="az">Orta</span><span lang="en">Medium</span></button>
           <button class="gfx-preset" type="button" data-preset="high" aria-pressed="false"><span lang="az">Yüksək</span><span lang="en">High</span></button>
@@ -748,8 +748,8 @@
     <button id="toggleStats" aria-controls="perf" aria-keyshortcuts="P"><kbd>P</kbd><span lang="az">Göstəricilər</span><span lang="en">Stats &amp; quality</span></button>
     <span><kbd>H</kbd><span lang="az">İdarəetmə</span><span lang="en">Controls</span></span>
   </div>
-  <button id="noteChip" type="button" aria-label="Stansiya haqqında" aria-controls="note" aria-expanded="false">i</button>
-  <aside id="note" aria-live="polite"><button id="noteClose" type="button" aria-label="Bağla">×</button><h2></h2><h3></h3><p></p></aside>
+  <button id="noteChip" type="button" aria-label="About this station" aria-controls="note" aria-expanded="false">i</button>
+  <aside id="note" aria-live="polite"><button id="noteClose" type="button" aria-label="Close">×</button><h2></h2><h3></h3><p></p></aside>
   <div id="dropHint"><span lang="az">Avatarı dəyişmək üçün VRM faylını atın</span><span lang="en">Drop a VRM to change avatar</span></div>
   <div id="avatarStatus" role="status"></div>
   <button id="returnHint" aria-keyshortcuts="T">
@@ -771,7 +771,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg>
         </button>
         <button id="btnPerf" class="touch-btn" type="button" aria-pressed="false">FPS</button>
-        <button id="btnFull" class="touch-btn" type="button" aria-pressed="false" aria-label="Tam ekran">
+        <button id="btnFull" class="touch-btn" type="button" aria-pressed="false" aria-label="Fullscreen">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
         </button>
       </div>

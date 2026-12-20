@@ -1,4 +1,5 @@
 import * as T from 'three'
+import './hud.css'
 import { PMREMGenerator, WebGPURenderer } from 'three/webgpu'
 import { buildStationModel } from './model'
 import { batchScene, setMaxAtlasSize } from './batch'
@@ -145,7 +146,7 @@ async function boot() {
         await el.webkitRequestFullscreen()
       }else if(shiftToast){
         shiftToast.textContent=document.documentElement.lang==='az'
-          ?'iPhone: Paylaş → Əsas ekrana əlavə et (tam ekran)'
+          ?'iOS: Share → Add to Home Screen for fullscreen'
           :'iOS: Share → Add to Home Screen for fullscreen'
         shiftToast.classList.add('on')
         setTimeout(()=>shiftToast.classList.remove('on'),4500)
@@ -153,7 +154,7 @@ async function boot() {
     }catch{
       if(shiftToast){
         shiftToast.textContent=document.documentElement.lang==='az'
-          ?'Tam ekran bu brauzerdə dəstəklənmir'
+          ?'Fullscreen is not supported in this browser'
           :'Fullscreen is not supported in this browser'
         shiftToast.classList.add('on')
         setTimeout(()=>shiftToast.classList.remove('on'),3500)
@@ -233,7 +234,7 @@ async function boot() {
         return
       }
       for(const btn of pickerButtons)btn.disabled=true
-      pickerBusy.textContent=document.documentElement.lang==='az'?'Yüklənir…':'Loading…'
+      pickerBusy.textContent=document.documentElement.lang==='az'?'Loading…':'Loading…'
       window.dispatchEvent(new CustomEvent('metro-switch',{detail:{id,reset:true,lockPicker:true}}))
     }
   }
@@ -314,7 +315,7 @@ async function boot() {
       }catch(err){
         console.error(err)
         if(fromPicker && !stationPicked){
-          pickerBusy.textContent=document.documentElement.lang==='az'?'Yükləmə xətası':'Load failed'
+          pickerBusy.textContent=document.documentElement.lang==='az'?'Load failed':'Load failed'
           for(const btn of pickerButtons)btn.disabled=false
         }
       }finally{

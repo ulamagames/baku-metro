@@ -12,7 +12,7 @@ export const CAB_VIEW = { pitch: -0.36, minPitch: -0.62, maxPitch: 0.26 } as con
 
 export type TrainModel = '81-765' | '81-717'
 export type CabCameraMode = 0 | 1 | 2 // 0: 3D cab, 1: roof chase, 2: front-3/4 cinematic
-const CAMERA_LABELS = ['Kabina', 'Xarici', 'Kino']
+const CAMERA_LABELS = ['Cab', 'Exterior', 'Cinematic']
 
 function loadTrainModel(): TrainModel {
   try {
@@ -118,7 +118,7 @@ export function setTrainModel(next: TrainModel) {
   driver.model = next
   try { localStorage.setItem(MODEL_KEY, next) } catch { /* ignore */ }
   window.dispatchEvent(new CustomEvent('metro-train-model', { detail: next }))
-  flash(next === '81-717' ? 'Qatar: Klassik göy 81-717 (retro)' : 'Qatar: Müasir bənövşəyi 81-765 "Moskva"')
+  flash(next === '81-717' ? 'Train: Classic blue 81-717 (retro)' : 'Train: Modern purple 81-765 "Moskva"')
 }
 
 export function toggleTrainModel() {
@@ -128,19 +128,19 @@ export function toggleTrainModel() {
 export function cycleCabCamera() {
   if (!driver.active) return
   driver.cameraMode = ((driver.cameraMode + 1) % 3) as CabCameraMode
-  flash(`Kamera: ${cameraModeLabel()}`, 1.5)
+  flash(`Camera: ${cameraModeLabel()}`, 1.5)
 }
 
 export function toggleWiper() {
   if (!driver.active) return
   driver.wiperOn = !driver.wiperOn
-  flash(driver.wiperOn ? 'Şüşəsilən: Aktiv' : 'Şüşəsilən: Söndü', 1.4)
+  flash(driver.wiperOn ? 'Wiper: On' : 'Wiper: Off', 1.4)
 }
 
 export function toggleHeadlight() {
   if (!driver.active) return
   driver.headlightOn = !driver.headlightOn
-  flash(driver.headlightOn ? 'Ön faralar: Yandı' : 'Ön faralar: Söndü', 1.4)
+  flash(driver.headlightOn ? 'Headlights: On' : 'Headlights: Off', 1.4)
 }
 
 export function enterDriverMode(track: 0 | 1 = 0) {
@@ -168,12 +168,12 @@ export function enterDriverMode(track: 0 | 1 = 0) {
   driver.approachTripped = false
   document.body.classList.add('driving')
   document.body.classList.remove('journey')
-  flash('Qapılar açıqdır — [O] bağla, [W/S] sür, [C] kamera, [K] şüşəsilən')
+  flash('Doors open — [O] close, [W/S] drive, [C] camera, [K] wiper')
 }
 
 export function exitDriverMode() {
   const summary = driver.stops > 0
-    ? `Növbə bitdi · ${driver.score} xal (${driverGrade()}) · ${driver.perfectStops}/${driver.stops} dəqiq · ${driver.violations} ALS pozuntusu`
+    ? `Shift ended · ${driver.score} pts (${driverGrade()}) · ${driver.perfectStops}/${driver.stops} on mark · ${driver.violations} ALS violations`
     : ''
   driver.active = false
   driver.speed = 0
@@ -196,14 +196,14 @@ export function setNotch(next: number) {
   if (!driver.active) return
   const clamped = Math.max(-3, Math.min(3, next))
   if (driver.alsTripped && clamped > 0) {
-    flash('ALS-ARS aktivdir — sürət limitə düşənə qədər əyləcdə qalın', 1.8)
+    flash('ALS-ARS active — hold brake until below the speed limit', 1.8)
     return
   }
   if (clamped > 0 && (driver.doorsOpen || driver.doorAnim > 0.08)) {
     driver.notch = 0
     driver.doorViolations++
     driver.score = Math.max(0, driver.score - 10)
-    flash('Əvvəlcə qapıları bağlayın [O] (−10 xal)')
+    flash('Close the doors first [O] (−10 pts)')
     return
   }
   if (clamped !== driver.notch) cue('notch-click')
@@ -214,7 +214,7 @@ export function emergencyBrake() {
   if (!driver.active) return
   driver.notch = -3
   cue('notch-click')
-  flash('Fövqəladə əyləc (T3)!', 1.6)
+  flash('Emergency brake (T3)!', 1.6)
 }
 
 export function toggleDriverDoors() {
@@ -222,13 +222,13 @@ export function toggleDriverDoors() {
   if (driver.speed > 0.4) {
     driver.doorViolations++
     driver.score = Math.max(0, driver.score - 10)
-    flash('Hərəkətdə qapı açmaq olmaz (−10 xal)')
+    flash('Cannot open doors while moving (−10 pts)')
     return
   }
   if (!driver.doorsOpen && !inPlatformZone()) {
     driver.doorViolations++
     driver.score = Math.max(0, driver.score - 10)
-    flash('Qapılar yalnız stansiya platformasında açılır (−10 xal)')
+    flash('Doors open only at station platforms (−10 pts)')
     return
   }
   const st = currentStation()
@@ -242,18 +242,18 @@ export function toggleDriverDoors() {
       driver.announcedFor = key
       cue('next-' + route.nextStation)
     }
-    flash(route.nextStation === st.id ? 'Son stansiya — istiqaməti dəyişmək üçün [Q]' : `Qapılar bağlanır · ${route.nextName}`)
+    flash(route.nextStation === st.id ? 'Terminus — press [Q] to reverse direction' : `Doors closing · ${route.nextName}`)
   } else {
     driver.doorsOpen = true
     driver.notch = 0
-    flash(`Qapılar açıldı · ${st.fullName}`)
+    flash(`Doors open · ${st.fullName}`)
   }
 }
 
 export function flipDriverDirection() {
   if (!driver.active) return
   if (driver.speed > 0.25 || !inPlatformZone()) {
-    flash('İstiqaməti dəyişmək üçün stansiyada dayanın')
+    flash('Stop at a station to reverse direction')
     return
   }
   driver.track = driver.track === 0 ? 1 : 0
@@ -268,7 +268,7 @@ export function flipDriverDirection() {
   driver.alsTripped = false
   driver.alsOverTimer = 0
   const route = currentStation().routes[driver.track]
-  flash(`İstiqamət dəyişdi: ${route.terminus}`)
+  flash(`Direction reversed: ${route.terminus}`)
 }
 
 export function soundHorn() {
@@ -288,7 +288,7 @@ export function switchBranchAt28May() {
   driver.preloadedFor = ''
   driver.alsTripped = false
   driver.alsOverTimer = 0
-  flash('Qırmızı xətt: Sahil · İstiqamət İçərişəhər')
+  flash('Red Line: Sahil · Toward İçərişəhər')
 }
 
 export function stepDriver(dt: number) {
@@ -314,7 +314,7 @@ export function stepDriver(dt: number) {
   if (atTerminus) {
     driver.notch = 0
     driver.speed = 0
-    flash('Son stansiya! İstiqaməti dəyişmək üçün [Q]')
+    flash('Terminus! Press [Q] to reverse direction')
   }
 
   // ALS-ARS ATP speed-limit supervision.
@@ -334,13 +334,13 @@ export function stepDriver(dt: number) {
       driver.notch = -3
       driver.violations++
       driver.score = Math.max(0, driver.score - 25)
-      flash(`ALS-ARS: Limit ${limit} km/h aşıldı — avtomatik əyləc! (−25)`, 3.2)
+      flash(`ALS-ARS: Limit ${limit} km/h exceeded — auto-brake! (−25 pts)`, 3.2)
     }
   } else {
     driver.alsOverTimer = Math.max(0, driver.alsOverTimer - dt * 2)
     if (driver.alsTripped && kmh <= Math.max(0, limit - 5)) {
       driver.alsTripped = false
-      flash('ALS-ARS normal — idarəetmə bərpa olundu', 1.8)
+      flash('ALS-ARS clear — control restored', 1.8)
     }
   }
 
@@ -366,20 +366,20 @@ export function stepDriver(dt: number) {
     if (err <= 4.5) {
       driver.perfectStops++
       pts = 100
-      driver.stopRating = `Əla dayandı! (±${err.toFixed(1)} m) +100`
+      driver.stopRating = `Perfect stop! (±${err.toFixed(1)} m) +100`
     } else if (err <= 10) {
       pts = 60
-      driver.stopRating = `Yaxşı dayandı (±${err.toFixed(1)} m) +60`
+      driver.stopRating = `Good stop (±${err.toFixed(1)} m) +60`
     } else {
       pts = 20
-      driver.stopRating = `Platformadan kənar (±${err.toFixed(1)} m) +20`
+      driver.stopRating = `Off mark (±${err.toFixed(1)} m) +20`
     }
     if (!driver.approachTripped) {
       pts += 15
-      driver.stopRating += ' · ALS təmiz +15'
+      driver.stopRating += ' · Clean ALS +15'
     }
     driver.score += pts
-    driver.stopRating += ` · Reytinq: ${driverGrade()}`
+    driver.stopRating += ` · Grade: ${driverGrade()}`
     driver.stopRatingUntil = nowMs + 4200
     driver.announcedFor = ''
     driver.motorPlayed = false
@@ -427,7 +427,7 @@ export function stepDriver(dt: number) {
     driver.front = STOP_Z + 12
     driver.speed = 0
     driver.notch = 0
-    flash('Son stansiya! İstiqaməti dəyişmək üçün [Q]')
+    flash('Terminus! Press [Q] to reverse direction')
   }
 }
 
@@ -477,10 +477,10 @@ export function renderDriverHud() {
   if (infoEl) {
     const approaching = driver.front < STOP_Z - 12
     const labelText = approaching
-      ? `Növbəti: ${st.fullName}`
+      ? `Next: ${st.fullName}`
       : route.nextStation === st.id
-        ? `Son stansiya: ${st.fullName}`
-        : `İstiqamət: ${route.nextName}`
+        ? `Terminus: ${st.fullName}`
+        : `Toward: ${route.nextName}`
     infoEl.textContent = `${labelText}  →  ${route.terminus}`
   }
   if (distEl) {
@@ -489,7 +489,7 @@ export function renderDriverHud() {
       distEl.textContent = `${Math.round(d)} m`
       distEl.className = 'cab-dist'
     } else if (d >= -4.5) {
-      distEl.textContent = 'DAYANMA'
+      distEl.textContent = 'STOP'
       distEl.className = 'cab-dist ok'
     } else {
       distEl.textContent = `+${Math.round(-d)} m`
@@ -497,7 +497,7 @@ export function renderDriverHud() {
     }
   }
   if (doorEl) {
-    doorEl.textContent = driver.doorsOpen ? 'QAPILAR AÇIQ' : 'QAPILAR BAĞLI'
+    doorEl.textContent = driver.doorsOpen ? 'DOORS OPEN' : 'DOORS CLOSED'
     doorEl.className = 'cab-door ' + (driver.doorsOpen ? 'open' : 'closed')
   }
   if (msgEl) {

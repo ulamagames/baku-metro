@@ -612,10 +612,10 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
       if(show){
         const az=document.documentElement.lang==='az'
         sitHint.innerHTML=canTransfer
-          ? (az?'<kbd>E</kbd> Qırmızı xəttə keçid · Sahil':'<kbd>E</kbd> Transfer · Sahil (Red line)')
+          ? (az?'<kbd>E</kbd> Transfer · Sahil (Red line)':'<kbd>E</kbd> Transfer · Sahil (Red line)')
           : seated
-            ? (az?'<kbd>E</kbd> Qalxmaq':'<kbd>E</kbd> Stand up')
-            : (az?'<kbd>E</kbd> Oturmaq':'<kbd>E</kbd> Sit')
+            ? (az?'<kbd>E</kbd> Stand up':'<kbd>E</kbd> Stand up')
+            : (az?'<kbd>E</kbd> Sit':'<kbd>E</kbd> Sit')
       }
     }
     const traveled=pos.distanceTo(last)

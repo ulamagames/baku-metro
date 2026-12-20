@@ -1,0 +1,153 @@
+/* Driver HUD in the manner of train simulators (Train Sim World, SimRail):
+   a small cluster in the bottom-right corner (speed, limit, controller),
+   a short objective in the top-left, key hints only on demand (H), and
+   quiet notices instead of banners. */
+
+#cabHud {
+  inset: 0 !important;
+  display: block !important;
+  padding: 0 !important;
+}
+
+/* The deck itself becomes a transparent frame; its children are placed. */
+.cab-deck {
+  all: unset;
+}
+
+/* Speed cluster, bottom right. */
+.cab-speed-box {
+  position: fixed;
+  right: max(28px, env(safe-area-inset-right));
+  bottom: max(28px, env(safe-area-inset-bottom));
+  display: flex !important;
+  flex-direction: column;
+  align-items: flex-end !important;
+  gap: 0 !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+  background: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+#cabSpeed {
+  font: 300 64px/0.9 "Inter", system-ui, sans-serif !important;
+  color: #f2f4f3 !important;
+  letter-spacing: -0.02em !important;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6) !important;
+  font-variant-numeric: tabular-nums;
+}
+.cab-speed-box small {
+  margin-top: 4px;
+  font: 600 11px/1 system-ui, sans-serif !important;
+  letter-spacing: 0.22em !important;
+  color: rgba(242, 244, 243, 0.65) !important;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+}
+
+/* Controller position, left of the speed. */
+#cabNotch {
+  position: fixed;
+  right: max(150px, calc(env(safe-area-inset-right) + 150px));
+  bottom: max(34px, env(safe-area-inset-bottom));
+  min-width: 0 !important;
+  padding: 6px 9px !important;
+  border-radius: 4px !important;
+  font: 700 13px/1 ui-monospace, monospace !important;
+  background: rgba(0, 0, 0, 0.45) !important;
+  border: 0 !important;
+  border-left: 3px solid rgba(255, 255, 255, 0.5) !important;
+}
+#cabNotch.pwr { border-left-color: #5ad17f !important; color: #c9f5d6 !important; }
+#cabNotch.brk { border-left-color: #e5484d !important; color: #ffc9cb !important; }
+#cabNotch.neu { color: #e9ecea !important; }
+
+/* Objective, top left: where the train is heading and how far. */
+.cab-meter {
+  position: fixed;
+  left: max(28px, env(safe-area-inset-left));
+  top: max(26px, env(safe-area-inset-top));
+  width: min(380px, calc(100vw - 56px));
+  display: flex !important;
+  flex-direction: column;
+  gap: 6px !important;
+  padding: 0 0 0 12px;
+  border-left: 2px solid rgba(255, 255, 255, 0.55);
+}
+#cabInfo {
+  font: 600 15px/1.25 system-ui, sans-serif !important;
+  color: #f4f6f5 !important;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.75);
+  white-space: normal !important;
+}
+.cab-bar-bg {
+  height: 2px !important;
+  background: rgba(255, 255, 255, 0.18) !important;
+  border-radius: 0 !important;
+}
+#cabSpeedBar {
+  background: #f4f6f5 !important;
+}
+.cab-meta {
+  gap: 14px !important;
+  font: 600 11px/1 system-ui, sans-serif !important;
+  letter-spacing: 0.06em;
+  color: rgba(244, 246, 245, 0.8);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75);
+}
+.cab-meta > span {
+  padding: 0 !important;
+  background: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+}
+.cab-door.open { color: #ffcf8a !important; }
+.cab-door.closed { color: #9ee6b4 !important; }
+#cabScore { opacity: 0.7; }
+
+/* Key hints only with H (and always on touch screens, where they are the controls). */
+.cab-controls {
+  position: fixed;
+  left: 50%;
+  bottom: max(28px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: none !important;
+  padding: 10px 12px !important;
+  border: 0 !important;
+  border-radius: 6px;
+  background: rgba(10, 12, 14, 0.78) !important;
+}
+body.help .cab-controls,
+body.mobile .cab-controls {
+  display: flex !important;
+}
+.cab-group { background: none !important; padding: 0 !important; }
+.cab-controls button {
+  height: 28px !important;
+  background: none !important;
+  border: 0 !important;
+  color: #e9ecea !important;
+  font: 500 12px/1 system-ui, sans-serif !important;
+}
+.cab-controls button:hover { color: #fff !important; text-decoration: underline; }
+#cabExitBtn { margin-left: 8px !important; }
+
+/* Notices: small, quiet, near the top centre. */
+#cabMsg {
+  position: fixed;
+  left: 50%;
+  top: max(26px, env(safe-area-inset-top));
+  transform: translate(-50%, -4px) !important;
+  max-width: min(560px, calc(100vw - 48px));
+  padding: 8px 14px !important;
+  border: 0 !important;
+  border-radius: 4px !important;
+  background: rgba(10, 12, 14, 0.72) !important;
+  color: #f4f6f5 !important;
+  font: 500 13px/1.35 system-ui, sans-serif !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+  text-align: center;
+  box-shadow: none !important;
+}
+#cabMsg::before { content: none !important; }
+#cabMsg.on { transform: translate(-50%, 0) !important; }

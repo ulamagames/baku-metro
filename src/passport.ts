@@ -3,26 +3,26 @@ import { STATIONS, type StationId } from './stations'
 const STORAGE_KEY = 'bakuMetro.passport.v1'
 
 const HISTORY: Record<StationId, string> = {
-  darnagul: 'Yaşıl xəttin şimal son stansiyası və Bakı metrosunun ikinci təktağlı (sütunsuz) stansiyasıdır.',
-  azadliq: 'Bakı metrosunun ilk təktağlı (sütunsuz) stansiyasıdır; əhəngdaşı süxurları geniş tağ tikintisinə imkan verdi.',
-  nasimi: 'Görkəmli Azərbaycan şairi və mütəfəkkiri İmadəddin Nəsiminin adını daşıyır.',
-  memarecemi: 'Orta əsr memarı Əcəmi Naxçıvaninin şərəfinə adlandırılıb; Bənövşəyi xəttə keçid stansiyasıdır.',
-  '20yanvar': '1985-ci ildə açılıb, 1992-ci ildə Qara Yanvar şəhidlərinin xatirəsinə 20 Yanvar adlandırılıb.',
-  inshaatchilar: 'Yasamal rayonunda yerləşir; yuxarıya genişlənən sütunları və bürünc çilçıraqları ilə seçilir.',
-  elmler: 'AMEA və BDU-ya xidmət edir; tələbə mahnısı melodiyası və qızılı tağları ilə məşhurdur.',
-  nizami: 'Memar Mikayıl Useynovun şah əsəridir; Mikayıl Abdullayevin 18 "Xəmsə" mozaikası ilə bəzədilib.',
-  '28may': '1967-ci ildə açılan ilk stansiyalardan biridir; Bakının ən sıx keçid və qovşaq stansiyasıdır.',
-  ganclik: 'Tofiq Bəhramov stadionu yaxınlığındadır; işıqlı zanbaqvari sütun başlıqları ilə tanınır.',
-  narimanov: '1967-ci il buraxılışının əsas stansiyalarındandır; yivli zeytuni sütunları və Bakmil xətti ilə seçilir.',
-  ulduz: 'Memar Ənvər Qasımzadə layihələndirib; ulduz motivli mişarvari tavan işıqlarına sahibdir.',
-  koroglu: '2011-ci ildə tam yenidən qurulub; mərmər-metal sütunları və böyük nəqliyyat qovşağı ilə fərqlənir.',
-  qaraqarayev: 'Bəstəkar Qara Qarayevin adını daşıyır; tavan işıqları milli şəbəkə panelləri arxasından süzülür.',
-  neftchilar: 'Xəzər neftçilərinə həsr olunub; gümüşü qofrəli sütunları və Arif Ağamalovun mozaikaları ilə seçilir.',
-  xalqlar: '8-ci kilometr qəsəbəsindədir; qızılı-bürünc sütun başlıqları və ağ tavan diskləri ilə tanınır.',
-  ahmadli: '1989-cu ildə açılıb; ağ mərmər–qəhvəyi qranit sütunları və altıbucaqlı döşəmə naxışları var.',
-  haziaslanov: 'Müstəqil Azərbaycanda açılan ilk stansiyadır; büllur stalaktit çilçıraqları ilə məşhurdur.',
-  sahil: 'Dənizkənarı bulvara açılır; 2018-ci ildə yenilənib, mavi tavanı Xəzər səmasını xatırladır.',
-  icherisheher: 'Qırmızı xəttin qərb son stansiyasıdır; şüşə piramida girişi və Qız Qalası panelləri ilə bəzədilib.',
+  darnagul: 'Northern terminus of the Green Line and the second single-vault (column-free) station on the Baku Metro.',
+  azadliq: 'First single-vault (column-free) station on the Baku Metro; solid limestone allowed for a wide arched hall.',
+  nasimi: 'Named after the renowned Azerbaijani poet and thinker İmadəddin Nəsimi.',
+  memarecemi: 'Named after medieval architect Əcəmi Naxçıvani; transfer station to the Purple Line.',
+  '20yanvar': 'Opened in 1985 and renamed 20 Yanvar in 1992 in memory of the Black January victims.',
+  inshaatchilar: 'Located in the Yasamal district; notable for its flaring columns and bronze chandeliers.',
+  elmler: 'Serves the Academy of Sciences and Baku State University; famous for its student-song chime and gilded arches.',
+  nizami: 'Masterpiece by architect Mikayıl Useynov, decorated with 18 "Khamsa" mosaics by Mikayıl Abdullayev.',
+  '28may': 'One of the original 1967 stations and the busiest interchange hub on the Baku Metro.',
+  ganclik: 'Near Tofiq Bəhramov Stadium; known for its illuminated lily-shaped column capitals.',
+  narimanov: 'A key station from the 1967 opening; distinguished by its fluted olive columns and the Bakmil branch.',
+  ulduz: 'Designed by architect Ənvər Qasımzadə; features sawtooth ceiling lights with star motifs.',
+  koroglu: 'Completely rebuilt in 2011; features marble-and-metal columns and a major transport hub.',
+  qaraqarayev: 'Named after composer Qara Qarayev; ceiling light filters through traditional shebeke lattice panels.',
+  neftchilar: 'Dedicated to Caspian oil workers; features fluted silver columns and mosaics by Arif Ağamalov.',
+  xalqlar: 'Located in the 8th Kilometer district; known for its golden-bronze capitals and white ceiling discs.',
+  ahmadli: 'Opened in 1989; features white marble and brown granite columns with hexagonal floor patterns.',
+  haziaslanov: 'First station opened in independent Azerbaijan; famous for its crystal stalactite chandeliers.',
+  sahil: 'Opens onto the Seaside Boulevard; renovated in 2018 with a blue ceiling recalling the Caspian sky.',
+  icherisheher: 'Western terminus of the Red Line; marked by its glass pyramid entrance and Maiden Tower panels.',
 }
 
 const GREEN_ORDER: StationId[] = [
@@ -72,7 +72,7 @@ export function createPassport() {
     const st = STATIONS[id]
     const yr = st.opened.match(/\d{4}/)?.[0] ?? ''
     toast.innerHTML = `<span class="pt-dot ${st.line === 'Red line' ? 'red' : st.line.includes('&') ? 'shared' : ''}"></span>`
-      + `<div><strong>Yeni stansiya açıldı: ${st.fullName}</strong><small>${yr} · ${visited.size} / ${ALL_IDS.length}</small></div>`
+      + `<div><strong>New station unlocked: ${st.fullName}</strong><small>${yr} · ${visited.size} / ${ALL_IDS.length}</small></div>`
     toast.classList.add('on')
     clearTimeout(toastTimer)
     toastTimer = window.setTimeout(() => toast.classList.remove('on'), 4200)
@@ -89,7 +89,7 @@ export function createPassport() {
       card.className = 'pp-card' + (ok ? ' visited' : '')
       card.innerHTML =
         `<div class="pp-top"><span class="dot ${dotCls}"></span><span class="pp-name">${st.fullName}</span><span class="pp-yr">${yr}</span></div>`
-        + `<p class="pp-desc">${ok ? HISTORY[id] : 'Qatarla bu stansiyaya gedərək tarixçəni aç.'}</p>`
+        + `<p class="pp-desc">${ok ? HISTORY[id] : 'Ride the train to this station to unlock its history.'}</p>`
       container.appendChild(card)
     }
   }
@@ -98,7 +98,7 @@ export function createPassport() {
     const total = ALL_IDS.length
     const n = visited.size
     countEl.textContent = `${n} / ${total}`
-    progressLabel.textContent = `${n} / ${total} stansiya kəşf edildi`
+    progressLabel.textContent = `${n} / ${total} stations discovered`
     progressFill.style.width = `${Math.round((n / total) * 100)}%`
     renderCards(greenGrid, GREEN_ORDER)
     renderCards(redGrid, RED_ORDER)

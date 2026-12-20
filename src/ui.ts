@@ -4,17 +4,17 @@ import { currentStation } from './stations'
 
 const messages={
   az:{
-    controls:{reflectionTitle:'Su əksləri',planar:'Müstəvi',ratioAuto:'Avto'},
-    touch:{crouch:'Əyil',mute:'Səssiz',restart:'Yenidən',perf:'Göstəricilər'},
-    touchCanvas:'Nizami Gəncəvi metro stansiyası. Sol çubuqla hərəkət edin, ekranı sürüşdürərək ətrafa baxın.',
-    canvas:'Nizami Gəncəvi metro stansiyası, Bakı. Başlamaq üçün klikləyin. Siçanla ətrafa baxın. WASD ilə hərəkət, Shift ilə qaçış, C ilə əyilmə, V ilə FPS, TPS və yayım rejimləri arasında keçid, N ilə üzü mərkəzləmə, R ilə yenidən başlama, M ilə səssiz, P ilə göstəricilər, H ilə idarəetmə, Esc ilə siçanı buraxma. Avatarı dəyişmək üçün VRM faylını atın.',
-    nowTitle:'Nizami Gəncəvi stansiyası, 17:24 | Bakı metrosu',futureTitle:'Nizami Gəncəvi stansiyası | Bakı metrosu',
-    now:'Bu gün',future:'Bu gün',station:'Nizami',forward:'',back:'',
-    webgpu:'WebGPU işə düşmədi. WebGPU dəstəkləyən brauzerdən istifadə edin və aparat sürətləndirməsini aktiv edin.',
-    hdr:'Bu səhnə HDR göstərməni dəstəkləyən GPU tələb edir.',
-    lost:'Başlanğıcda qrafik kontekst itdi. Səhifəni yeniləyin.',
-    compression:'Sıxılmış teksturaları göstərmək üçün GPU-nuza bu imkan lazımdır.',
-    load:'Stansiya yüklənmədi. Səhifəni yeniləyin.'
+    controls:{reflectionTitle:'Water reflections',planar:'Planar',ratioAuto:'Auto'},
+    touch:{crouch:'Crouch',mute:'Mute',restart:'Restart',perf:'Stats'},
+    touchCanvas:'Nizami Gəncəvi metro station, Baku. Move with the left stick and drag to look around.',
+    canvas:'Nizami Gəncəvi metro station, Baku. Click to start. Look around with the mouse. Zoom with the wheel in third-person and stream modes. Use WASD to move, Shift to run, C to crouch, V to cycle through first-person, third-person and stream modes, N to recenter your face, R to restart, M to mute, P to toggle stats, H to show controls, and Esc to release the mouse. Drop a VRM file to change avatars.',
+    nowTitle:'Nizami Gəncəvi station at 17:24 | Baku Metro',futureTitle:'Nizami Gəncəvi station | Baku Metro',
+    now:'Present day',future:'Present day',station:'Nizami',forward:'',back:'',
+    webgpu:'WebGPU could not start. Use a WebGPU-capable browser with hardware acceleration enabled.',
+    hdr:'This scene requires a GPU that supports HDR rendering.',
+    lost:'The graphics context was lost during startup. Reload the page to try again.',
+    compression:'Your GPU needs this feature to display compressed textures.',
+    load:'Could not load the station. Reload the page to try again.'
   },
   en:{
     controls:{reflectionTitle:'Water reflections',planar:'Planar',ratioAuto:'Auto'},
@@ -84,7 +84,7 @@ export function stationUI(startInFuture:boolean){
     const dest=future?text.back:text.forward
     next.textContent=dest
     mobileCross.textContent=dest
-    const title=`${st.fullName} | ${document.documentElement.lang==='az'?'Bakı metrosu':'Baku Metro'}`
+    const title=`${st.fullName} | ${document.documentElement.lang==='az'?'Baku Metro':'Baku Metro'}`
     if(document.title!==title)document.title=title
   }
 
