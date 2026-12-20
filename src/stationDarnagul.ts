@@ -493,9 +493,20 @@ function buildDarnagulEnds(root: T.Group, f: ReturnType<typeof materialsDarnagul
       }
     }
   }, .9)
-  box(root, f.edgeStone, 0, landCeil - 1.05, escZ0 - .4, 2.3, 1.36, .08)
+  // Slim dark steel case, faces on both sides: the rules towards the people
+  // coming up, the way to the trains for those coming down.
+  const caseMat = paint(0x2b2e31, .4, .6)
+  box(root, caseMat, 0, landCeil - 1.05, escZ0 - .4, 2.28, 1.34, .05)
   const rb = new T.Mesh(new T.PlaneGeometry(2.2, 1.24), rules)
-  rb.position.set(0, landCeil - 1.05, escZ0 - .445); rb.rotation.y = Math.PI; root.add(rb)
+  rb.position.set(0, landCeil - 1.05, escZ0 - .428); rb.rotation.y = Math.PI; root.add(rb)
+  const toTrains = label(640, 360, c => {
+    c.fillStyle = '#1e2a3a'; c.fillRect(0, 0, 640, 360)
+    c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'middle'
+    c.font = '700 64px Arial'; c.fillText('↓  QATARLARA', 320, 150)
+    c.font = '500 36px Arial'; c.fillStyle = '#b9c6d8'; c.fillText('To the trains · Dərnəgül', 320, 230)
+  }, .9)
+  const rb2 = new T.Mesh(new T.PlaneGeometry(2.2, 1.24), toTrains)
+  rb2.position.set(0, landCeil - 1.05, escZ0 - .372); root.add(rb2)
   for (const x of [-.9, .9]) rod(root, steel, x, landCeil - .37, escZ0 - .4, x, landCeil, escZ0 - .4, .012, 6)
 
   // The escalators are Nizami's units on this bank's numbers.

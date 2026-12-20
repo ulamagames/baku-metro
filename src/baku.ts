@@ -833,10 +833,15 @@ function sign(root:T.Group,text:string,x:number,y:number,z:number,ry:number) {
     c.font='700 110px Arial, sans-serif'
     c.fillText(text,1024,134,1960)
   },.9)
-  const p=new T.Mesh(new T.PlaneGeometry(4.4,.55),m)
-  p.position.set(x,y,z)
-  p.rotation.y=ry
-  root.add(p)
+  // Slim dark case with the text on both faces, so seen from behind or from
+  // above it reads as a sign, not a bare plank.
+  const g=new T.Group(); g.position.set(x,y,z); g.rotation.y=ry; root.add(g)
+  box(g,paint(0x23262a,.4,.5),0,0,0,4.46,.6,.04)
+  for (const f of [1,-1]) {
+    const p=new T.Mesh(new T.PlaneGeometry(4.4,.55),m)
+    p.position.z=f*.021; if(f<0)p.rotation.y=Math.PI
+    g.add(p)
+  }
 }
 
 function boardCanvas(draw:(c:CanvasRenderingContext2D)=>void) {
