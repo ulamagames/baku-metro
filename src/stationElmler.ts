@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { box, ball, rod, paint, label, block } from './parts'
+import { box, ball, rod, paint, label, block, random } from './parts'
 import { concrete } from './surface'
 import {
   hall, arcade, arcadeStart, passageCentres, pylonCentres,
@@ -20,11 +20,34 @@ const darkPlinth = paint(0x3a322d,.4,.06)
 const goldRib = paint(0xb5893e,.36,.88)
 const crystal = paint(0xfff9ee,.18,.1,7.5)
 
+// Pale grey-white veined marble in large slabs, as on the station walls.
+function paleMarble(seed: number) {
+  const m = label(512, 512, c => {
+    c.fillStyle = '#ebe9e4'; c.fillRect(0, 0, 512, 512)
+    const r = random(seed)
+    for (let i = 0; i < 90; i++) {
+      c.strokeStyle = `rgba(${120 + r() * 40},${118 + r() * 40},${115 + r() * 40},${.12 + r() * .22})`
+      c.lineWidth = .6 + r() * 2.2
+      let x = r() * 512, y = r() * 512
+      c.beginPath(); c.moveTo(x, y)
+      for (let k = 0; k < 4; k++) { x += 30 + r() * 60; y += (r() - .5) * 60; c.lineTo(x, y) }
+      c.stroke()
+    }
+    c.strokeStyle = 'rgba(90,86,80,0.35)'; c.lineWidth = 2
+    for (let y = 0; y <= 512; y += 256) { c.beginPath(); c.moveTo(0, y); c.lineTo(512, y); c.stroke() }
+    for (let x = 0; x <= 512; x += 256) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, 512); c.stroke() }
+  })
+  m.roughness = .22; m.metalness = .03
+  m.map!.wrapS = m.map!.wrapT = T.RepeatWrapping
+  m.userData.finish = 'marble'
+  return m
+}
+
 function materialsElmler(): Finishes {
   const base = baseMaterials()
-  const marble = concrete('marble_01',0xf2e6d5,.28,.55)
-  const pylonMarble = concrete('marble_01',0xeadbc6,.28,.55)
-  const trackMarble = concrete('marble_01',0xe8d9c4,.32,.5)
+  const marble = paleMarble(301)
+  const pylonMarble = paleMarble(302)
+  const trackMarble = paleMarble(303)
   const floor = concrete('terrazzo_tiles',0x5a3b34,.35,.35)
   floor.envMapIntensity = .1
   const sideFloor = concrete('granite_tile_03',0x6e655e,.36,.42)
@@ -48,7 +71,18 @@ function floorElmler(root:T.Group, f:Finishes) {
     }
   }
   for (const z of passageCentres) box(root,inlay,0,y,z,2*edge,.003,.16)
+  // Eight-point star of light granite under each chandelier.
+  const starMat=paint(0xd9cdb8,.3,.05)
+  starMat.polygonOffset=true; starMat.polygonOffsetFactor=-2; starMat.polygonOffsetUnits=-4
+  for (const z of pylonCentres) {
+    const sh=new T.Shape()
+    for (let k=0;k<16;k++){const r=k%2?.75:1.35,a=k/16*Math.PI*2;k?sh.lineTo(Math.cos(a)*r,Math.sin(a)*r):sh.moveTo(r,0)}
+    sh.holes.push(new T.Path(Array.from({length:17},(_,k)=>{const r=k%2?.55:1.05,a=-k/16*Math.PI*2;return new T.Vector2(Math.cos(a)*r,Math.sin(a)*r)})))
+    const m=new T.Mesh(new T.ShapeGeometry(sh),starMat)
+    m.rotation.x=-Math.PI/2; m.position.set(0,.006,z); root.add(m)
+  }
 }
+const scrollBlack=paint(0x1c1a19,.45,.4)
 
 function centralWallsElmler(root:T.Group, f:Finishes) {
   const holes = passageCentres.map(z=>[z,arcade.passage,2.25,3.55])
@@ -88,6 +122,17 @@ function chandeliersElmler(root:T.Group) {
     for (let i=0;i<ribPts.length-1;i++) {
       const a=ribPts[i], b=ribPts[i+1]
       rod(root,goldRib,a.x,a.y,a.z,b.x,b.y,b.z,.055,6)
+    }
+    // Black wrought scrolls on the vault, springing from each side of the
+    // rib and curling outwards, as in the station photos.
+    for (const sd of [-1,1]) for (const dz of [-1,1]) {
+      const pts:T.Vector3[]=[]
+      for (let i=0;i<=24;i++) {
+        const t=i/24, a=Math.PI*(sd>0? .5-.36*t : .5+.36*t)
+        const x=hall.half*Math.cos(a)*.985, y=hall.spring+(hall.crown-hall.spring)*Math.sin(a)*.985-.04
+        pts.push(new T.Vector3(x,y,z+dz*(.25+Math.sin(Math.PI*t)*.9+t*.4)))
+      }
+      root.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),40,.085,6,false),scrollBlack))
     }
     // Tiered crystal chandelier suspended from the vault apex.
     const y=hall.crown-.35
