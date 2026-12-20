@@ -337,7 +337,7 @@ const STATION_ICHERISHEHER:Note = {
 }
 
 const STATION_XATAI:Note = {
-  title:'Şah İsmayıl Xətai',
+  title:'Xətai',
   english:'Baku Metro · Green line · opened 22 February 1968',
   text:'The deepest station of the Baku Metro and the first one built: work began here in 1951. '+
     'Opened as Şaumyan, renamed in 1990 and rebuilt in 2014–2017 with white quilted walls, light pipes along the vault '+

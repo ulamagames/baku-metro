@@ -60,7 +60,7 @@ see them every day. The game also preserves a record of the stations as they loo
 
 | Line | Count | Stations |
 | :--- | ---: | :--- |
-| 🟢 Green | 9 | Dərnəgül · Azadlıq prospekti · Nəsimi · Memar Əcəmi · 20 Yanvar · İnşaatçılar · Elmlər Akademiyası · Nizami Gəncəvi · Şah İsmayıl Xətai (branch) |
+| 🟢 Green | 9 | Dərnəgül · Azadlıq prospekti · Nəsimi · Memar Əcəmi · 20 Yanvar · İnşaatçılar · Elmlər Akademiyası · Nizami Gəncəvi · Xətai (branch) |
 | 🔴🟢 Red &amp; Green | 10 | 28 May · Gənclik · Nəriman Nərimanov · Ulduz · Koroğlu · Qara Qarayev · Neftçilər · Xalqlar dostluğu · Əhmədli · Həzi Aslanov |
 | 🔴 Red | 2 | Sahil · İçərişəhər |
 

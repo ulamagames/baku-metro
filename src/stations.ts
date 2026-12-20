@@ -298,8 +298,8 @@ export const STATIONS: Record<StationId, StationMeta> = {
   xatai: {
     id: 'xatai',
     name: 'Xətai',
-    fullName: 'Şah İsmayıl Xətai',
-    english: 'Shah Ismail Khatai',
+    fullName: 'Xətai',
+    english: 'Khatai',
     line: 'Green line',
     opened: '22 February 1968',
     routes: [

@@ -9,7 +9,7 @@ import {
   steel,
 } from './baku'
 
-// Şah İsmayıl Xətai, Baku Metro (opened 22 February 1968 as "Şaumyan";
+// Xətai, Baku Metro (opened 22 February 1968 as "Şaumyan";
 // architect K. Senchikhin; renamed 1990; rebuilt 2014–2017). The deepest
 // and oldest-built station of the system: construction began here in 1951.
 // After the 2017 reconstruction, from the station photos (mirmetro.net):
@@ -204,7 +204,7 @@ function khataiComposition(g: T.Group, z: number) {
 export async function buildXatai(root: T.Group) {
   const f = materialsXatai()
   const g = new T.Group()
-  g.name = 'Şah İsmayıl Xətai'
+  g.name = 'Xətai'
   root.add(g)
 
   // Polished grey granite, plain, as in the photos.
@@ -310,7 +310,7 @@ export async function buildXatai(root: T.Group) {
   frame.position.z = hall.hallEnd - .01; frame.rotation.y = Math.PI; g.add(frame)
   escalators(g, f, w)
 
-  sideHalls(g, f, stationNameplate('ŞAH İSMAYIL XƏTAİ'), [poster(0), poster(1), poster(2)], { here: 'Xətai' })
+  sideHalls(g, f, stationNameplate('XƏTAİ'), [poster(0), poster(1), poster(2)], { here: 'Xətai' })
   track(g, f)
   tunnels(g, f)
   platformEndGates(g)
