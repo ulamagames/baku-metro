@@ -11,7 +11,7 @@ import { afterRails } from './afterRails'
 import { damageRoof } from './roofDecay'
 import { reclaim } from './overgrowth'
 import { yieldPage } from './startup'
-import { buildBaku, clearStationLabelCaches } from './baku'
+import { buildBaku, clearStationLabelCaches, mountCctv } from './baku'
 import { build28May } from './station28May'
 import { buildElmler } from './stationElmler'
 import { buildGanclik } from './stationGanclik'
@@ -59,6 +59,7 @@ export async function buildStationModel(id:StationId=stationState.current) {
   else if(id==='sahil') await buildSahil(raw)
   else if(id==='icherisheher') await buildIcherisheher(raw)
   else await buildBaku(raw)
+  mountCctv(raw)
   return raw
 }
 

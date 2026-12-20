@@ -104,12 +104,16 @@ function singleVaultGeometry(length: number, segs = 48) {
   return geo
 }
 
-function addVaultEndLunette(root: T.Group, mat: T.Material, z: number, facingIn: number) {
+function addVaultEndLunette(root: T.Group, mat: T.Material, z: number, facingIn: number, opening = 0) {
   const s = new T.Shape()
   s.moveTo(-hall.wall, SPRING_Y)
   for (let i = 0; i <= 36; i++) {
     const a = Math.PI * (1 - i / 36)
     s.lineTo(Math.cos(a) * hall.wall, SPRING_Y + Math.sin(a) * (CROWN_Y - SPRING_Y))
+  }
+  if (opening) {
+    s.lineTo(opening, SPRING_Y); s.lineTo(opening, 6.7)
+    s.lineTo(-opening, 6.7); s.lineTo(-opening, SPRING_Y)
   }
   s.closePath()
   const m = new T.Mesh(new T.ShapeGeometry(s, 4), mat)
@@ -254,36 +258,217 @@ function buildDarnagulEnds(root: T.Group, f: ReturnType<typeof materialsDarnagul
     root.add(s)
   }
 
-  // Exit end: clean marble portal flanking wide staircase hall with green ÇIXIŞ sign.
-  const w = 6.4, hw = w / 2, z0 = hall.hallEnd
+  // Exit end, after the station photos: a wide stair between cream marble
+  // walls with brown arcs and steel handrails, under a white ceiling that
+  // steps up with the flight; a landing with a granite star rosette; then a
+  // bank of three escalators with blue-lit balustrades rising to the hall.
+  const w = 7.2, hw = w / 2, z0 = hall.hallEnd
   const flankW = hall.pylon - hw
   for (const s of [-1, 1]) {
     const cx = s * (hw + flankW / 2)
     box(root, f.marble, cx, endH / 2, exitZ, flankW, endH, depth)
     box(root, darkEspresso, cx, .14, exitZ, flankW + .04, .28, depth + .04)
     box(root, goldTrim, cx, 3.38, z0 - .04, flankW, .08, .08)
+    box(root, f.vault, cx, (endH + CROWN_Y) / 2, exitZ, flankW, CROWN_Y - endH, depth)
     block(cx, exitZ, flankW, depth, endH)
   }
-  box(root, f.vault, 0, (endH + CROWN_Y) / 2, exitZ, 2 * hall.pylon, CROWN_Y - endH, depth)
-  box(root, f.marble, 0, endH - .65, exitZ, w, 1.3, depth)
-  const exitBanner = label(1024, 160, c => {
-    c.fillStyle = '#0d5e32'; c.fillRect(0, 0, 1024, 160)
+  // Wall over the opening, with a dark header carrying the train monitor.
+  box(root, f.marble, 0, (4.3 + endH) / 2, z0 + .15, w, endH - 4.3, .3)
+  box(root, f.vault, 0, (endH + CROWN_Y) / 2, z0 + .15, w, CROWN_Y - endH, .3)
+  box(root, darkEspresso, 0, 3.8, z0 + .15, w, 1.0, .32)
+  box(root, steel, 0, 3.38, z0 - .02, w, .05, .05)
+  const monitor = label(512, 288, c => {
+    c.fillStyle = '#0f3d8c'; c.fillRect(0, 0, 512, 288)
+    c.fillStyle = '#1b5fc9'; c.fillRect(0, 0, 512, 56)
+    c.fillStyle = '#ffffff'; c.font = '700 30px Arial'; c.textBaseline = 'middle'
+    c.fillText('Dərnəgül', 20, 29); c.textAlign = 'right'; c.fillText('12:40', 492, 29)
+    c.textAlign = 'left'; c.font = '600 28px Arial'
+    c.fillText('Növbəti qatar', 24, 110); c.fillText('Xətai', 24, 170)
+    c.textAlign = 'right'; c.font = '700 56px Arial'; c.fillStyle = '#ffd24a'
+    c.fillText('2:15', 488, 140)
+    c.fillStyle = '#9fc2ff'; c.font = '500 22px Arial'; c.textAlign = 'left'
+    c.fillText('Bakı Metropoliteni', 24, 250)
+  }, 1.1)
+  box(root, f.edgeStone, 0, 3.8, z0 - .04, 1.36, .8, .08)
+  const mon = new T.Mesh(new T.PlaneGeometry(1.28, .72), monitor)
+  mon.position.set(0, 3.8, z0 - .085); mon.rotation.y = Math.PI; root.add(mon)
+  const exitSign = label(512, 128, c => {
+    c.fillStyle = '#0d6b3a'; c.fillRect(0, 0, 512, 128)
     c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'middle'
-    c.font = '700 62px Arial, sans-serif'; c.fillText('ÇIXIŞ · S.S. Axundov küç.', 512, 82)
-  }, 1.4)
-  box(root, bronze, 0, 3.45, z0 - .05, 4.3, .62, .08)
-  const eb = new T.Mesh(new T.PlaneGeometry(4.1, .50), exitBanner)
-  eb.position.set(0, 3.45, z0 - .10); eb.rotation.y = Math.PI; root.add(eb)
-  // Clean stair flight rising inside exit opening.
-  for (let i = 0; i < 16; i++) {
-    const t = i / 16
-    box(root, f.edgeStone, 0, t * 3.2 + .1, z0 + 1.0 + i * .42, w - .4, .2, .44)
-  }
+    c.font = '700 54px Arial'; c.fillText('ŞƏHƏRƏ ÇIXIŞ', 256, 66)
+  }, 1.2)
   for (const s of [-1, 1]) {
-    box(root, f.marble, s * (hw + .2), 2.0, exitZ + .5, .4, 4.0, depth + 1)
-    rod(root, goldTrim, s * (hw - .2), 1.0, z0 + .8, s * (hw - .2), 4.0, z0 + 7.6, .035, 8)
+    const e = new T.Mesh(new T.PlaneGeometry(1.5, .375), exitSign)
+    e.position.set(s * 2.45, 3.8, z0 - .02); e.rotation.y = Math.PI; root.add(e)
   }
-  box(root, f.marble, 0, 2.6, z0 + depth + .2, w + 1.2, 5.2, .4)
+
+  const steps = 16, tread = .42, riser = .2
+  const zs = z0 + .9, zTop = zs + steps * tread, yTop = steps * riser
+  const slope = Math.atan2(yTop, zTop - zs)
+  const sloped = (mat: T.Material, x: number, y: number, z: number, sx: number, sy: number, len: number) => {
+    const m = new T.Mesh(new T.BoxGeometry(sx, sy, len), mat)
+    m.position.set(x, y, z); m.rotation.x = -slope; root.add(m)
+  }
+  const stairStone = paint(0xd9d2c4, .45, .04)
+  const nosing = paint(0x3a3430, .7, .05)
+  for (let i = 0; i < steps; i++) {
+    const top = (i + 1) * riser, z = zs + (i + .5) * tread
+    box(root, stairStone, 0, top / 2, z, w - .5, top, tread)
+    box(root, nosing, 0, top - .004, z - tread / 2 + .04, w - .5, .012, .05)
+  }
+  block(0, zs + .3, w, .6, 4)
+  const zEnd = 73
+  const landingEnd = 57.5
+  const escZ0 = 58.5, escRise = 7, escLen = escRise / Math.tan(Math.PI / 6)
+  const yUp = yTop + escRise
+  box(root, stairStone, 0, yTop / 2, (zTop + landingEnd) / 2, w, yTop, landingEnd - zTop)
+  box(root, stairStone, 0, yTop / 2, (landingEnd + escZ0 + 1) / 2, w, yTop, escZ0 + 1 - landingEnd)
+  box(root, stairStone, 0, yUp / 2, (escZ0 + escLen + zEnd) / 2, w, yUp, zEnd - escZ0 - escLen)
+
+  // Granite star rosette on the landing.
+  const rz = (zTop + landingEnd) / 2, ry = yTop + .003
+  const flat = (geo: T.BufferGeometry, mat: T.Material, y: number) => {
+    const m = new T.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.position.set(0, y, rz); root.add(m)
+  }
+  flat(new T.CircleGeometry(3.3, 64), paint(0x8a6c58, .35, .05), ry)
+  flat(new T.RingGeometry(2.35, 2.6, 64), paint(0x3d2e26, .3, .05), ry + .002)
+  const star = new T.Shape()
+  for (let k = 0; k < 16; k++) {
+    const r = k % 2 ? .7 : 2.2, t = k / 16 * Math.PI * 2
+    k ? star.lineTo(Math.cos(t) * r, Math.sin(t) * r) : star.moveTo(r, 0)
+  }
+  flat(new T.ShapeGeometry(star), paint(0xece6da, .3, .04), ry + .004)
+
+  // Side walls: marble, dark plinth following the flight, brown arcs, rails.
+  const wallH = yUp + 4
+  const arcMat = paint(0x6d4a34, .35, .1)
+  for (const s of [-1, 1]) {
+    const x = s * (hw + .15)
+    box(root, f.marble, x, wallH / 2, (z0 + zEnd) / 2, .3, wallH, zEnd - z0)
+    sloped(darkEspresso, s * (hw - .02), yTop / 2 + .2, (zs + zTop) / 2, .06, .4, Math.hypot(yTop, zTop - zs) + .2)
+    box(root, darkEspresso, s * (hw - .02), yTop + .2, (zTop + escZ0) / 2, .06, .4, escZ0 - zTop)
+    const pts: T.Vector3[] = []
+    for (let k = 0; k <= 40; k++) {
+      const t = Math.PI * k / 40, zz = (zs + zTop) / 2 - Math.cos(t) * 3.6
+      const base = Math.max(0, Math.min(yTop, (zz - zs) * Math.tan(slope)))
+      pts.push(new T.Vector3(s * (hw - .01), base + .45 + Math.sin(t) * 2.9, zz))
+    }
+    root.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 60, .045, 6, false), arcMat))
+    const lp: T.Vector3[] = []
+    for (let k = 0; k <= 30; k++) {
+      const t = Math.PI * k / 30
+      lp.push(new T.Vector3(s * (hw - .01), yTop + .45 + Math.sin(t) * 2.6, rz - Math.cos(t) * 3.2))
+    }
+    root.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(lp), 40, .045, 6, false), arcMat))
+    // Steel handrail on short posts along the flight.
+    const rx = s * (hw - .32)
+    rod(root, steel, rx, .9, zs - .3, rx, yTop + .9, zTop, .028, 10)
+    rod(root, steel, rx, yTop + .9, zTop, rx, yTop + .9, zTop + 1.2, .028, 10)
+    for (let k = 0; k <= 4; k++) {
+      const zz = zs + k / 4 * (zTop - zs)
+      const yy = (zz - zs) * Math.tan(slope)
+      rod(root, steel, rx, yy, zz, rx, yy + .9, zz, .018, 8)
+    }
+    // Info screens on the landing walls.
+    box(root, darkEspresso, s * (hw - .03), yTop + 2.2, rz, .04, .7, 1.2)
+    const sc = new T.Mesh(new T.PlaneGeometry(1.1, .6), paint(0x6fb4ff, .3, 0, 1.2))
+    sc.position.set(s * (hw - .055), yTop + 2.2, rz); sc.rotation.y = -s * Math.PI / 2; root.add(sc)
+  }
+
+  // White ceiling stepping up with the flight, a lit slot in every riser.
+  const ceilBase = 4.3
+  for (let k = 0; k < 7; k++) {
+    const za = z0 + .3 + k, y = ceilBase + k * .42
+    box(root, canopyWhite, 0, y + .06, za + .5, w, .12, 1)
+    box(root, canopyWhite, 0, y + .27, za + 1, w, .42, .06)
+    box(root, diffuserGlow, 0, y + .1, za + .97, w - .2, .04, .02)
+  }
+  const landCeil = ceilBase + 7 * .42
+  box(root, canopyWhite, 0, landCeil + .06, (z0 + 7.3 + escZ0) / 2, w, .12, escZ0 - z0 - 7.3)
+  for (let z = z0 + 8.1; z < escZ0; z += 1.3) box(root, canopyWhite, 0, landCeil - .12, z, w, .24, .22)
+  // Ceiling over the escalators, sloped with them, with light panels.
+  const escCeilY = landCeil + .06
+  const cm = new T.Mesh(new T.BoxGeometry(w, .12, Math.hypot(escRise, escLen) + 2), canopyWhite)
+  cm.position.set(0, escCeilY + escRise / 2 + .6, escZ0 + escLen / 2); cm.rotation.x = -Math.PI / 6; root.add(cm)
+  box(root, canopyWhite, 0, (landCeil + escCeilY + escRise + 1.5) / 2, escZ0 - .05, w, escRise + 1.5 - (landCeil - escCeilY), .1)
+  for (let k = 0; k < 5; k++) {
+    const t = (k + .5) / 5, z = escZ0 + t * escLen
+    const p = new T.Mesh(new T.BoxGeometry(2.6, .03, 1.7), diffuserGlow)
+    p.position.set(0, escCeilY + .6 + t * escRise - .13, z); p.rotation.x = -Math.PI / 6; root.add(p)
+    for (const bx of [-2.4, 2.4]) {
+      const c = new T.Mesh(new T.BoxGeometry(1.9, .03, 1.7), paint(0xe8dcc0, .6, .02))
+      c.position.set(bx, escCeilY + .6 + t * escRise - .1, z); c.rotation.x = -Math.PI / 6; root.add(c)
+    }
+    const beam = new T.Mesh(new T.BoxGeometry(w, .3, .16), canopyWhite)
+    beam.position.set(0, escCeilY + .6 + (t + .1) * escRise - .2, z + .1 * escLen); beam.rotation.x = -Math.PI / 6; root.add(beam)
+  }
+  box(root, f.marble, 0, wallH / 2, zEnd, w + .6, wallH, .3)
+  // Hanging board at the escalator mouth: clock, then the rules as pictograms.
+  const rules = label(640, 360, c => {
+    c.fillStyle = '#f7f7f5'; c.fillRect(0, 0, 640, 360)
+    c.fillStyle = '#1e2a3a'; c.fillRect(0, 0, 640, 46)
+    c.fillStyle = '#fff'; c.font = '700 26px Arial'; c.textBaseline = 'middle'
+    c.fillText('12:40', 20, 24); c.textAlign = 'right'; c.fillText('+12°C', 620, 24)
+    c.textAlign = 'center'; c.fillStyle = '#1e2a3a'; c.font = '600 22px Arial'
+    c.fillText('Eskalatorda davranış qaydaları', 320, 78)
+    for (let r = 0; r < 2; r++) for (let k = 0; k < 5; k++) {
+      const x = 80 + k * 120, y = 160 + r * 110, ban = r === 1 || k > 2
+      c.fillStyle = ban ? '#fff' : '#1f5fae'
+      c.beginPath(); c.arc(x, y, 40, 0, Math.PI * 2); c.fill()
+      c.fillStyle = ban ? '#222' : '#fff'
+      c.beginPath(); c.arc(x, y - 18, 7, 0, Math.PI * 2); c.fill()
+      c.fillRect(x - 6, y - 10, 12, 26); c.fillRect(x - 14, y - 6, 28, 5)
+      if (ban) {
+        c.strokeStyle = '#d42a2a'; c.lineWidth = 7
+        c.beginPath(); c.arc(x, y, 37, 0, Math.PI * 2); c.stroke()
+        c.beginPath(); c.moveTo(x - 26, y - 26); c.lineTo(x + 26, y + 26); c.stroke()
+      }
+    }
+  }, .9)
+  box(root, f.edgeStone, 0, landCeil - 1.05, escZ0 - .4, 2.3, 1.36, .08)
+  const rb = new T.Mesh(new T.PlaneGeometry(2.2, 1.24), rules)
+  rb.position.set(0, landCeil - 1.05, escZ0 - .445); rb.rotation.y = Math.PI; root.add(rb)
+  for (const x of [-.9, .9]) rod(root, steel, x, landCeil - .37, escZ0 - .4, x, landCeil, escZ0 - .4, .012, 6)
+  box(root, diffuserGlow, 0, yUp + 3.2, zEnd - .16, w - 1, .06, .04)
+
+  // Three escalators with blue-lit glass balustrades and steel newels.
+  const blueGlow = new T.MeshStandardMaterial({ color: 0x0a2a66, emissive: 0x1c6dff, emissiveIntensity: 1.6, roughness: .2, metalness: .2 })
+  const tealGlow = new T.MeshStandardMaterial({ color: 0x063d3d, emissive: 0x19e3d6, emissiveIntensity: 2.2 })
+  const stepMat = paint(0x2b2f33, .5, .7)
+  const black = paint(0x101112, .5, .1)
+  const escAng = Math.PI / 6, escMid = escZ0 + escLen / 2, escY = yTop + escRise / 2
+  const slopedEsc = (mat: T.Material, x: number, dy: number, sx: number, sy: number) => {
+    const m = new T.Mesh(new T.BoxGeometry(sx, sy, escLen + .6), mat)
+    m.position.set(x, escY + dy, escMid); m.rotation.x = -escAng; root.add(m)
+  }
+  for (const ex of [-2.25, 0, 2.25]) {
+    slopedEsc(stepMat, ex, .05, 1.0, .1)
+    for (const b of [-1, 1]) {
+      const bx = ex + b * .6
+      slopedEsc(blueGlow, bx, .55, .06, .9)
+      slopedEsc(black, bx, 1.04, .1, .08)
+      slopedEsc(tealGlow, bx - b * .035, .12, .01, .03)
+      for (const [nz, ny] of [[escZ0 - .6, yTop], [escZ0 + escLen + .6, yUp]] as const) {
+        const nw = new T.Mesh(new T.CylinderGeometry(.5, .5, .1, 24, 1, false, 0, Math.PI), steel)
+        nw.rotation.z = Math.PI / 2; nw.position.set(bx, ny + .5, nz); root.add(nw)
+      }
+    }
+    for (const [nz, ny] of [[escZ0 - .55, yTop], [escZ0 + escLen + .55, yUp]] as const)
+      box(root, steel, ex, ny + .01, nz, 1.0, .02, 1.0)
+  }
+  // Steel deck between the units with white lamp boxes, as in the photos.
+  for (const dx of [-1.125, 1.125]) {
+    slopedEsc(steel, dx, .95, .5, .06)
+    for (let k = 1; k < 5; k++) {
+      const t = k / 5, z = escZ0 + t * escLen, y = yTop + t * escRise + 1.0
+      box(root, diffuserGlow, dx, y, z, .24, .03, .5)
+    }
+  }
+  // Diagonal light lines on the escalator walls.
+  for (const s of [-1, 1]) for (let k = 0; k < 4; k++) {
+    const za = escZ0 - 1 + k * 2.6
+    rod(root, tealGlow, s * (hw - .01), yTop + .6 + k * .4, za, s * (hw - .01), yTop + 3.4 + k * 1.2, za + 3.2, .012, 4)
+  }
 }
 
 export async function buildDarnagul(root: T.Group) {
@@ -327,7 +512,7 @@ export async function buildDarnagul(root: T.Group) {
   // Pure white column-free barrel vault + real 3D curved suspended canopy light bays.
   g.add(new T.Mesh(singleVaultGeometry(2 * L), f.vault))
   addVaultEndLunette(g, f.vault, -L, 1)
-  addVaultEndLunette(g, f.vault, L, -1)
+  addVaultEndLunette(g, f.vault, L, -1, 3.6)
   for (let z = -31; z <= 31; z += 12.4) {
     addCurvedCanopyBay(g, z)
   }

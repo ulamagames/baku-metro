@@ -1266,9 +1266,53 @@ export function sosColumn(root:T.Group, x:number, z:number, ry:number) {
   block(x,z,.5,.5,2)
 }
 
+// Bullet CCTV camera hung from a ceiling plate: round mount, short drop
+// pole, ball joint, rounded housing under a sun hood, glass lens with an
+// IR ring and a small status LED. Looks down the platform (-z), turned a
+// little towards the track on side s.
+const camWhite=paint(0xe9e9e6,.38,.15)
+const camGrey=paint(0x6f7378,.4,.6)
+const camGlass=new T.MeshStandardMaterial({color:0x0b0d10,roughness:.08,metalness:.3})
+const camIr=paint(0x2a1418,.3,.2)
+const camLed=new T.MeshStandardMaterial({color:0x300000,emissive:0xff2a1e,emissiveIntensity:2})
 export function cctv(root:T.Group, x:number, y:number, z:number, s:number) {
-  box(root,paint(0xdedede,.4,.2),x,y,z,.1,.1,.32)
-  box(root,iron,x+s*.08,y+.08,z-.1,.06,.08,.06)
+  const g=new T.Group(); g.position.set(x,y,z); g.name='cctv'; root.add(g)
+  const plate=new T.Mesh(new T.CylinderGeometry(.075,.08,.025,24),camWhite); plate.position.y=.2; g.add(plate)
+  const pole=new T.Mesh(new T.CylinderGeometry(.018,.018,1,12).translate(0,.5,0),camWhite)
+  pole.position.y=.07; pole.scale.y=.12; g.add(pole)
+  g.userData={plate,pole}
+  const joint=new T.Mesh(new T.SphereGeometry(.03,16,12),camGrey); joint.position.y=.06; g.add(joint)
+  const head=new T.Group(); head.position.y=.02; head.rotation.set(-.32,-s*.35,0,'YXZ'); g.add(head)
+  const body=new T.Mesh(new T.CapsuleGeometry(.048,.17,6,20).rotateX(Math.PI/2),camWhite); body.position.z=-.07; head.add(body)
+  const hood=new T.Mesh(new T.CylinderGeometry(.068,.068,.27,24,1,true,-Math.PI*.42,Math.PI*.84).rotateX(Math.PI/2),camWhite)
+  hood.position.set(0,.008,-.1); hood.rotation.z=Math.PI/2; hood.rotateOnAxis(new T.Vector3(0,0,1),-Math.PI/2); head.add(hood)
+  const ring=new T.Mesh(new T.CylinderGeometry(.044,.044,.012,24).rotateX(Math.PI/2),camIr); ring.position.z=-.212; head.add(ring)
+  const lens=new T.Mesh(new T.CircleGeometry(.024,24),camGlass); lens.position.z=-.2185; lens.rotation.y=Math.PI; head.add(lens)
+  const led=new T.Mesh(new T.SphereGeometry(.0045,8,6),camLed); led.position.set(.03,-.02,-.215); head.add(led)
+  const tail=new T.Mesh(new T.CylinderGeometry(.008,.008,.08,8).rotateX(Math.PI/2),camGrey); tail.position.set(0,-.02,.09); head.add(tail)
+}
+
+// Hang every camera from whatever is above it: a ray straight up finds the
+// ceiling, the plate goes there and the drop pole stretches to meet it.
+export function mountCctv(root:T.Group) {
+  root.updateMatrixWorld(true)
+  const cams:T.Object3D[]=[], solids:T.Object3D[]=[]
+  root.traverse(o=>{ if(o.name==='cctv')cams.push(o) })
+  const inCam=(o:T.Object3D)=>{ for(let p:T.Object3D|null=o;p;p=p.parent) if(p.name==='cctv')return true; return false }
+  root.traverse(o=>{ if((o as T.Mesh).isMesh && !inCam(o))solids.push(o) })
+  const ray=new T.Raycaster(), up=new T.Vector3(0,1,0), from=new T.Vector3()
+  for (const c of cams) {
+    c.getWorldPosition(from); from.y+=.1
+    ray.set(from,up); ray.far=8
+    const hit=ray.intersectObjects(solids,false)[0]
+    if(!hit)continue
+    // Under a high vault keep the drop short: raise the whole camera.
+    const lift=Math.max(0,hit.distance-.9)
+    c.position.y+=lift
+    const top=hit.distance-lift+.1-.012
+    c.userData.plate.position.y=top
+    c.userData.pole.scale.y=top-.07
+  }
 }
 
 // ---------------------------------------------------------------- entry point
