@@ -1,6 +1,46 @@
+Baku Metro — License
+Copyright (c) 2026 Ulama Games. All rights reserved.
+
+NON-COMMERCIAL USE ONLY
+
+1. Scope. This license covers Baku Metro: its stations, trains, game code,
+   textures, models, images, audio, documentation and all other material in
+   this repository made by Ulama Games ("the Work"), except the parts named in
+   section 6.
+
+2. Permitted use. You may view, run, study and modify the Work, and share it
+   or your modified version, for personal, educational and other
+   non-commercial purposes only, provided you keep this license and credit
+   "Baku Metro by Ulama Games (https://ulamagames.org)".
+
+3. Commercial use is not permitted. You may not, without prior written
+   permission from Ulama Games:
+   - sell, rent or license the Work or any part or derivative of it;
+   - use it in a paid product, service, game, app or website, or in one that
+     carries advertising or in-app purchases;
+   - use it in advertising, marketing or sponsored content;
+   - use it to earn money in any other way.
+   For commercial licensing contact Ulama Games: https://ulamagames.org
+
+4. No trademark rights. The names "Baku Metro" and "Ulama Games" and their
+   logos may not be used to endorse or promote other products.
+
+5. No warranty. The Work is provided "as is", without warranty of any kind.
+   In no event shall Ulama Games be liable for any claim, damages or other
+   liability arising from the Work or its use.
+
+6. Third-party parts. Some parts are not owned by Ulama Games and stay under
+   their own licenses:
+   - the rendering engine code this project grew from, under the MIT License
+     reproduced below;
+   - the photographs, textures, models, sounds and libraries listed in
+     CREDITS.md, under the licenses given there.
+   Nothing in this license restricts the rights those licenses grant.
+
+------------------------------------------------------------------------------
+
 MIT License
 
-Copyright (c) 2026 Ulama Games
 Copyright (c) 2026 norio
 
 Permission is hereby granted, free of charge, to any person obtaining a copy

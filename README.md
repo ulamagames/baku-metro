@@ -13,6 +13,7 @@
 ![Stations](https://img.shields.io/badge/stations-20-c9a24e?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-browser-2b1f4d?style=flat-square)
 ![Price](https://img.shields.io/badge/price-free-2f9e5a?style=flat-square)
+![License](https://img.shields.io/badge/license-non--commercial-b33a3a?style=flat-square)
 
 <img src="docs/walk.gif" alt="Walking through Nizami Gəncəvi station and boarding the 81-765 train" width="640">
 
@@ -124,6 +125,17 @@ and `scripts/ray.mjs` name the mesh at a pixel or along a ray.
 Passenger models (`public/mosaics/Xaliq*.glb`, `npc-*`) are kept out of the repository —
 put them in `public/mosaics/` locally.
 
+## License
+
+**This project may not be used for commercial purposes.**
+
+© 2026 Ulama Games. You may play, study, modify and share Baku Metro for personal,
+educational and other non-commercial purposes, with credit to *Baku Metro by Ulama Games*.
+Selling it, using it in a paid or ad-supported product or service, in advertising, or
+earning money with it in any other way requires written permission from
+[Ulama Games](https://ulamagames.org). See [LICENSE](LICENSE) for the full terms;
+third-party assets keep their own licenses ([CREDITS.md](CREDITS.md)).
+
 ## Deploy
 
 ```sh
@@ -135,21 +147,10 @@ Builds the committed `HEAD` and publishes it to **metro.ulamagames.org** as a ne
 
 ---
 
-## Azərbaycanca
-
-**Baku Metro** — Bakı metrosunun 20 stansiyasını brauzerdə 3D gəzə, qatara minə və
-idarə edə biləcəyin oyundur. Hər stansiya real fotolar əsasında qurulub. Məqsədimiz Bakı
-metrosunu — yeraltı memarlıq və sənət muzeyini — turistlərə və dünyaya tanıtmaq,
-Azərbaycan memarlığını, mozaikalarını və ornamentlərini insanların hər gün gördüyü
-yerlərdə göstərmək və stansiyaları bugünkü halı ilə yaddaşa köçürməkdir.
-Oyunu [Ulama Games](https://ulamagames.org) Bakıda hazırlayır.
-
-**Oyna:** [metro.ulamagames.org](https://metro.ulamagames.org)
-
 ---
 
 <sub>Fan project, not affiliated with Bakı Metropoliteni. Station photographs and textures are credited in
-[CREDITS.md](CREDITS.md). Code under the [MIT License](LICENSE).</sub>
+[CREDITS.md](CREDITS.md).</sub>
 
 <sub>Keywords: Baku Metro, Bakı metrosu, Bakı metropoliteni, metro game, metro simulator, train simulator,
 3D metro, Azerbaijan, Baku, Nizami Gəncəvi, 28 May, İçərişəhər, Sahil, 81-765, WebGPU, browser game.</sub>
