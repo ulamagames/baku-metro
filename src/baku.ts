@@ -674,7 +674,9 @@ export function escalatorUnits(root:T.Group, cfg:EscalatorConfig, opts:{shaft?:T
 // Cabbarlı Street: dark granite floor, white marble, square ceiling lights,
 // turnstiles and a glazed front with shebeke screens.
 export const vestibule={y:23,z0:85.6,z1:104,half:8,height:8}
-export type VestibuleOptions={shift?:T.Vector3,exit?:string,metro?:string,board?:[string,string,string]}
+// stairs: reached by a stair flight instead of escalators, so the floor is
+// closed where the escalator heads would rise and there is no etiquette sign.
+export type VestibuleOptions={shift?:T.Vector3,exit?:string,metro?:string,board?:[string,string,string],stairs?:boolean}
 // The vestibule is built in Nizami's coordinates; another station moves the
 // whole hall (shift) onto the head of its own escalators.
 export function buildVestibule(root:T.Group,f:Finishes,section:(z:number,floor:number,ceil:number)=>T.Vector2[],opts:VestibuleOptions={}) {
@@ -690,6 +692,10 @@ export function buildVestibule(root:T.Group,f:Finishes,section:(z:number,floor:n
   // Floor around the escalator heads, which rise through it.
   floorPlane(v,f.sideFloor,-hw,hw,comb,z1,y,2.2)
   for (const s of [-1,1]) floorPlane(v,f.sideFloor,s>0?3.85:-hw,s>0?hw:-3.85,z0,comb,y,2.2)
+  if(opts.stairs){
+    floorPlane(v,f.sideFloor,-3.85,3.85,z0,comb,y,2.2)
+    box(v,soot,0,y-1.51,(z0+comb)/2,7.7,3,comb-z0)
+  }
   // Back wall cut to the section of the shaft.
   const back=new T.Shape([new T.Vector2(-hw,y-.05),new T.Vector2(hw,y-.05),new T.Vector2(hw,y+height),new T.Vector2(-hw,y+height)])
   back.holes=[new T.Path(section(z0,y+.001,y+height-.001))]
@@ -740,7 +746,7 @@ export function buildVestibule(root:T.Group,f:Finishes,section:(z:number,floor:n
   }
   for (const x of [-7.2,7.2]) box(v,steel,x,y+.5,96,1.6,1,.3)
   // Information boards on the side walls.
-  const boards=[metroBoard(),stationBoard(opts.board)]
+  const boards=[metroBoard(),opts.shift && !opts.board?metroBoard():stationBoard(opts.board)]
   boards.forEach((m,i)=>{
     const s=i?1:-1
     const b=new T.Mesh(new T.PlaneGeometry(3.6,2.2),m)
@@ -752,7 +758,7 @@ export function buildVestibule(root:T.Group,f:Finishes,section:(z:number,floor:n
   sign(v,opts.exit??'ÇIXIŞ · EXIT  →  Cəfər Cabbarlı küç.',0,y+3.6,z1-1.2,Math.PI)
   sign(v,opts.metro??'METRO  ↓  Nizami Gəncəvi',0,y+3.6,z0+1.3,0)
   // Escalator etiquette, at the top and the bottom.
-  sign(v,'Sağ tərəfdə durun · Stand on the right',0,y+2.9,upper+1.2,0)
+  if(!opts.stairs)sign(v,'Sağ tərəfdə durun · Stand on the right',0,y+2.9,upper+1.2,0)
 }
 
 const ADS:[string,string,string,string][]=[

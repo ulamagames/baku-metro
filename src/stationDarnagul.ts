@@ -445,8 +445,11 @@ function buildDarnagulEnds(root: T.Group, f: ReturnType<typeof materialsDarnagul
   const along = esc.speed * Math.cos(esc.angle)
   walk(-hw + .3, hw - .3, 42.6, zs, 0)
   walk(-hw + .3, hw - .3, zs, zTop, 0, yTop)
-  walk(-hw, hw, zTop, lowerZ - 1, yTop)
-  esc.lanes.forEach((x, i) => {
+  // The escalators are for show: the walk ends at the comb plates (true
+  // lets you ride them up to the vestibule).
+  const rideEscalators = false
+  walk(-hw, hw, zTop, rideEscalators ? lowerZ - 1 : lowerZ - .4, yTop)
+  if (rideEscalators) esc.lanes.forEach((x, i) => {
     const v = x === esc.down ? -1 : 1, g: [number, number] = [x - .3, x + .3]
     const fx0 = i === 0 ? -hw : (esc.lanes[i - 1] + x) / 2, fx1 = i === esc.lanes.length - 1 ? hw : (esc.lanes[i + 1] + x) / 2
     walk(fx0, fx1, lowerZ - 1, lowerZ, yTop, yTop, undefined, g)
@@ -458,8 +461,10 @@ function buildDarnagulEnds(root: T.Group, f: ReturnType<typeof materialsDarnagul
   // The vestibule up to the closed turnstiles, with the strips of floor
   // beside the escalator heads.
   const barrier = 95.05 + shift.z
-  walk(-7.7, 7.7, upperZ + 1, barrier, yUp)
-  for (const sx of [-1, 1]) walk(sx * 4.1, sx * 7.7, zEnd + .25, upperZ + 1, yUp)
+  if (rideEscalators) {
+    walk(-7.7, 7.7, upperZ + 1, barrier, yUp)
+    for (const sx of [-1, 1]) walk(sx * 4.1, sx * 7.7, zEnd + .25, upperZ + 1, yUp)
+  }
   buildVestibule(root, f, () => {
     const y0 = vestibule.y + .001, y1 = ceilAt(zEnd) - shift.y
     return [new T.Vector2(-hw, y0), new T.Vector2(hw, y0), new T.Vector2(hw, y1), new T.Vector2(-hw, y1)]

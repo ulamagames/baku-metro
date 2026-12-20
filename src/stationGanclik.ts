@@ -1,12 +1,12 @@
 import * as T from 'three'
-import { box, rod, paint, label, block } from './parts'
+import { box, rod, paint, label, block, walk } from './parts'
 import { concrete } from './surface'
 import {
   hall,
   materials as baseMaterials, type Finishes,
   floorPlane, archOutline, metreUVs,
   servicePlate, sideHalls, track, tunnels, poster, platformEndGates, stationNameplate,
-  steel, doorRed, tube, photo } from './baku'
+  steel, doorRed, tube, photo, buildVestibule, vestibule } from './baku'
 
 // Gənclik, Baku Metro (opened 6 November 1967; architect Konstantin Senchikhin).
 // Built from the real interior photos:
@@ -260,8 +260,22 @@ function columnsAndVaultsGanclik(root:T.Group, f:Finishes) {
   }
 }
 
+// Ticket hall at the head of an exit flight: Nizami's vestibule moved onto
+// the top step, walkable up to its closed turnstiles.
+function stairVestibule(root:T.Group,f:Finishes,hw:number,z2:number,rise:number,stairCeil:number,exitSub:string) {
+  const shift=new T.Vector3(0,rise-vestibule.y,z2-vestibule.z0)
+  walk(-hw,hw,z2,vestibule.z0+shift.z+.5,rise)
+  walk(-7.7,7.7,vestibule.z0+shift.z+.5,95.05+shift.z,rise)
+  buildVestibule(root,f,()=>{
+    const y0=vestibule.y+.001, y1=vestibule.y+stairCeil-rise
+    return [new T.Vector2(-hw,y0),new T.Vector2(hw,y0),new T.Vector2(hw,y1),new T.Vector2(-hw,y1)]
+  },{shift,stairs:true,exit:`ÇIXIŞ · EXIT  →  ${exitSub}`,metro:'METRO  ↓'})
+}
+
 function stairsGanclik(root:T.Group, f:Finishes) {
-  const z0=hall.hallEnd, z1=z0+1.5, z2=z1+8, z3=z2+4.5, rise=3.6
+  const z0=hall.hallEnd, z1=z0+1.5, z2=z1+8, rise=3.6
+  const toVestibule=true
+  const z3=toVestibule?z2+.02:z2+4.5
   const w=6.4, hw=w/2, ceilH=rise+3.3
   floorPlane(root,f.passageFloor,-hw,hw,z0,z1,0,2)
   const steps=20, dz=(z2-z1)/steps, dy=rise/steps
@@ -290,6 +304,10 @@ function stairsGanclik(root:T.Group, f:Finishes) {
     }
     rod(root,steel,x,rise,z2+.8,x,rise+.92,z2+.8,.02,8)
   }
+  walk(-hw,hw,42.6,z1,0)
+  walk(-hw,hw,z1,z2,0,rise)
+  if(toVestibule){stairVestibule(root,f,hw,z2,rise,ceilH,'Fətəli xan Xoyski pr.');return}
+  walk(-hw,hw,z2,z3-.3,rise)
   box(root,f.marble,0,rise+1.7,z3,w+.6,3.4,.3)
   for (const dx of [-1.8,-.6,.6,1.8]) {
     box(root,paint(0x1f2830,.2,.4),dx,rise+1.1,z3-.16,1.05,2.15,.04)
@@ -374,7 +392,11 @@ export function shallowEndBlocksAndStairs(
   const depth=hall.platformEnd-hall.hallEnd
   const deadZ=-(hall.hallEnd+depth/2)
   const exitZ=hall.hallEnd+depth/2
-  const w=6.4, hw=w/2, z0=hall.hallEnd, z1=z0+1.5, z2=z1+8, z3=z2+4.5, rise=3.6, stairCeil=rise+3.3
+  const w=6.4, hw=w/2, z0=hall.hallEnd, z1=z0+1.5, z2=z1+8, rise=3.6, stairCeil=rise+3.3
+  // The flight now leads into a ticket hall (Nizami's vestibule, moved here);
+  // false keeps the old landing closed by doors.
+  const toVestibule=true
+  const z3=toVestibule?z2+.02:z2+4.5
 
   // Dead-end service room block (x = -6.3..+6.3, z = -51..-43, full height to ceiling).
   box(root,f.marble,0,ceilH/2,deadZ,2*hall.pylon,ceilH,depth)
@@ -450,6 +472,12 @@ export function shallowEndBlocksAndStairs(
     }
     rod(root,steel,x,rise,z2+.8,x,rise+.92,z2+.8,.02,8)
   }
+  // Walkable: the foot of the flight, the flight, then the hall up to the
+  // closed turnstiles.
+  walk(-hw,hw,42.6,z1,0)
+  walk(-hw,hw,z1,z2,0,rise)
+  if(toVestibule){stairVestibule(root,f,hw,z2,rise,stairCeil,exitSub);return}
+  walk(-hw,hw,z2,z3-.3,rise)
   box(root,f.marble,0,rise+1.7,z3,w+.6,3.4,.3)
   for (const dx of [-1.8,-.6,.6,1.8]) {
     box(root,paint(0x1f2830,.2,.4),dx,rise+1.1,z3-.16,1.05,2.15,.04)
