@@ -23,7 +23,7 @@ import {
 
 // Speckled grey-brown granite for the base band, doors' frames and floor.
 const darkGranite = (() => { const m = label(256, 256, c => { c.fillStyle = '#857a6d'; c.fillRect(0, 0, 256, 256); const r = random(709); for (let i = 0; i < 3000; i++) { const v = r(); c.fillStyle = v < .5 ? 'rgba(25,22,20,0.35)' : v < .8 ? 'rgba(220,214,205,0.3)' : 'rgba(150,110,80,0.3)'; c.fillRect(r() * 256, r() * 256, 1.5 + r() * 2, 1.5 + r() * 2) } }); m.roughness = .18; if (m.map) { m.map.wrapS = m.map.wrapT = T.RepeatWrapping; m.map.repeat.set(3, 1) } return m })()
-const bronze = new T.MeshStandardMaterial({ color: 0xa8783e, roughness: .38, metalness: .8 })
+const bronze = new T.MeshStandardMaterial({ color: 0x9c7646, roughness: .45, metalness: .75 })
 const darkBronze = new T.MeshStandardMaterial({ color: 0x2e2218, roughness: .45, metalness: .6 })
 const pipe = new T.MeshStandardMaterial({ color: 0xc9cfd4, roughness: .28, metalness: .85, emissive: 0xffffff, emissiveIntensity: .45 })
 const cove = new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0xf6f8ff, emissiveIntensity: 3.2 })
@@ -75,14 +75,14 @@ function graniteMat(hex: string, seed: number, joints = true) {
 
 function beigeStone(seed: number) {
   const m = label(512, 512, c => {
-    c.fillStyle = '#cdb99a'; c.fillRect(0, 0, 512, 512)
+    c.fillStyle = '#dccaa8'; c.fillRect(0, 0, 512, 512)
     const r = random(seed)
-    for (let i = 0; i < 40; i++) {
-      c.strokeStyle = `rgba(${150 + r() * 40},${125 + r() * 30},${95},0.25)`; c.lineWidth = 1 + r() * 3
+    for (let i = 0; i < 12; i++) {
+      c.strokeStyle = `rgba(${150 + r() * 40},${125 + r() * 30},${95},0.12)`; c.lineWidth = 1 + r() * 2
       const y = r() * 512; c.beginPath(); c.moveTo(0, y); c.bezierCurveTo(170, y + (r() - .5) * 40, 340, y + (r() - .5) * 40, 512, y + (r() - .5) * 30); c.stroke()
     }
-    c.strokeStyle = 'rgba(110,90,66,0.35)'; c.lineWidth = 2
-    for (let y = 0; y <= 512; y += 128) { c.beginPath(); c.moveTo(0, y); c.lineTo(512, y); c.stroke() }
+    c.strokeStyle = 'rgba(110,90,66,0.18)'; c.lineWidth = 2
+    for (let y = 0; y <= 512; y += 256) { c.beginPath(); c.moveTo(0, y); c.lineTo(512, y); c.stroke() }
   })
   m.roughness = .35
   return tile(m)
@@ -103,60 +103,101 @@ function materialsXatai(): Finishes {
   }
 }
 
-// A standing figure in the round: robe, arms, head and a tall hat.
-function figure(h: number) {
-  const g = new T.Group()
-  const robe = new T.Mesh(new T.CylinderGeometry(h * .07, h * .13, h * .62, 12), bronze); robe.position.y = h * .31; g.add(robe)
-  const chest = new T.Mesh(new T.CylinderGeometry(h * .085, h * .07, h * .16, 12), bronze); chest.position.y = h * .7; g.add(chest)
+// A standing figure in the round: robe falling to the feet, a short cape,
+// arms, head and a tall hat — golden bronze, about knee-to-head size.
+function figure(h: number, seed = 0) {
+  const g = new T.Group(), r = random(seed + 11)
+  const robe = new T.Mesh(new T.CylinderGeometry(h * .075, h * .14, h * .6, 14), bronze); robe.position.y = h * .3; g.add(robe)
+  const cape = new T.Mesh(new T.CylinderGeometry(h * .1, h * .12, h * .2, 14, 1, true), bronze); cape.position.y = h * .62; g.add(cape)
+  const chest = new T.Mesh(new T.CylinderGeometry(h * .09, h * .075, h * .16, 14), bronze); chest.position.y = h * .7; g.add(chest)
+  const pose = r() * .6 - .3
   for (const sx of [-1, 1]) {
-    const arm = new T.Mesh(new T.CapsuleGeometry(h * .028, h * .22, 4, 8), bronze)
-    arm.position.set(sx * h * .1, h * .6, h * .02); arm.rotation.z = sx * .25; g.add(arm)
+    const arm = new T.Mesh(new T.CapsuleGeometry(h * .03, h * .22, 4, 8), bronze)
+    arm.position.set(sx * h * .11, h * .6, h * .04); arm.rotation.set(-.3, 0, sx * (.2 + (sx > 0 ? pose : 0))); g.add(arm)
   }
-  const head = new T.Mesh(new T.SphereGeometry(h * .065, 14, 10), bronze); head.position.y = h * .84; g.add(head)
-  const hat = new T.Mesh(new T.CylinderGeometry(h * .035, h * .07, h * .12, 12), darkBronze); hat.position.y = h * .94; g.add(hat)
+  const head = new T.Mesh(new T.SphereGeometry(h * .068, 16, 12), bronze); head.position.y = h * .85; g.add(head)
+  const hat = new T.Mesh(new T.CylinderGeometry(h * .04, h * .075, h * .13, 14), bronze); hat.position.y = h * .95; g.add(hat)
+  g.rotation.y = (r() - .5) * .5
   return g
 }
 
-// The composition at the end of the hall, after the photos: a lit cream
-// panel; overlapping dark bronze frames stepped up both sides, each with
-// figures; the bust of Shah Ismail in the middle; a white arch below him.
+// Dark marble frame: a slab with an arched opening, lit cream inside.
+function niche(c: T.Group, x: number, y: number, w: number, h: number, t = .14) {
+  const sh = new T.Shape([new T.Vector2(-w / 2 - t, 0), new T.Vector2(w / 2 + t, 0), new T.Vector2(w / 2 + t, h + t), new T.Vector2(-w / 2 - t, h + t)])
+  sh.holes.push(new T.Path(archOutline(w, h - w / 2, h, 14, 0).reverse()))
+  const frame = new T.Mesh(new T.ExtrudeGeometry(sh, { depth: .06, bevelEnabled: false }), darkMarble)
+  frame.position.set(x, y, .05); c.add(frame)
+  const inside = new T.Mesh(new T.ShapeGeometry(new T.Shape(archOutline(w, h - w / 2, h, 14, 0)), 6), nicheGlow)
+  inside.position.set(x, y, .03); c.add(inside)
+}
+const darkMarble = new T.MeshStandardMaterial({ color: 0x3a3b3d, roughness: .25, metalness: .1 })
+const nicheGlow = new T.MeshStandardMaterial({ color: 0xfff2dc, emissive: 0xffe9c8, emissiveIntensity: .9, roughness: .7 })
+// A painted ceramic plate: blue rim, red and gold figures.
+const plateArt = label(128, 128, c => {
+  c.fillStyle = '#e9dcc0'; c.beginPath(); c.arc(64, 64, 62, 0, Math.PI * 2); c.fill()
+  c.strokeStyle = '#2d5d8a'; c.lineWidth = 10; c.beginPath(); c.arc(64, 64, 56, 0, Math.PI * 2); c.stroke()
+  c.fillStyle = '#b3332a'; c.beginPath(); c.ellipse(64, 70, 18, 30, 0, 0, Math.PI * 2); c.fill()
+  c.fillStyle = '#c99a3e'; c.beginPath(); c.arc(64, 38, 11, 0, Math.PI * 2); c.fill()
+})
+function plate(c: T.Group, x: number, y: number, r: number) {
+  const rim = new T.Mesh(new T.CylinderGeometry(r, r * .9, .04, 32), bronze); rim.rotation.x = Math.PI / 2; rim.position.set(x, y, .07); c.add(rim)
+  const face = new T.Mesh(new T.CircleGeometry(r * .92, 32), plateArt); face.position.set(x, y, .092); c.add(face)
+}
+
+// The composition to Shah Ismail Khatai at the end of the hall, laid out
+// after the station photo: a cream lit backdrop; dark marble frames with
+// arched niches stepped up both sides, figures in them and in front; the
+// tall middle niche with the shah's head in a great Safavid turban; a
+// white arch below him; painted plates between.
 function khataiComposition(g: T.Group, z: number) {
   const c = new T.Group(); c.position.set(0, 0, z); g.add(c)
-  const glow = new T.MeshStandardMaterial({ color: 0xfff4e2, emissive: 0xffeed4, emissiveIntensity: .6, roughness: .7 })
-  const back = new T.Mesh(new T.PlaneGeometry(3.3, 3.3), glow); back.position.set(0, 2.95, .02); c.add(back)
-  // Frames: [x, y (bottom), w, h], dark bronze borders on both sides.
-  const frames: [number, number, number, number][] = [
-    [-1.25, 1.55, .7, 1.6], [-.8, 2.75, .6, 1.5], [-1.3, 3.4, .5, 1.0],
-    [1.25, 1.55, .7, 1.6], [.8, 2.75, .6, 1.5], [1.3, 3.4, .5, 1.0],
-    [0, 3.75, .9, .75],
+  // Smooth cream stone behind the frames with a soft wash of light.
+  const back = new T.Mesh(new T.PlaneGeometry(4.0, 3.7), new T.MeshStandardMaterial({ color: 0xe6d6b8, emissive: 0xf0dcb8, emissiveIntensity: .12, roughness: .55 }))
+  back.position.set(0, 2.85, .015); c.add(back)
+  // [x, bottom, width, height, figures]
+  const niches: [number, number, number, number, number][] = [
+    [0, 2.05, 1.05, 2.0, 0],
+    [0, 4.05, .62, .55, 0],
+    [-1.18, 3.0, .62, 1.3, 1], [-1.4, 1.35, .58, 1.3, 1], [-.75, 1.55, .5, 1.15, 1],
+    [1.18, 3.15, .62, 1.3, 1], [1.4, 1.35, .58, 1.3, 1], [.78, 1.6, .5, 1.15, 1],
+    [0, 1.1, 1.0, .85, 0],
   ]
-  for (const [x, y, w, h] of frames) {
-    const t = .09
-    for (const [fx, fy, fw, fh] of [[x, y + h - t / 2, w, t], [x, y + t / 2, w, t], [x - w / 2 + t / 2, y + h / 2, t, h], [x + w / 2 - t / 2, y + h / 2, t, h]] as const)
-      box(c, darkBronze, fx, fy, .09, fw, fh, .12)
-    box(c, paint(0xe9dcc4, .6, 0), x, y + h / 2, .04, w - .1, h - .1, .02)
-    const n = w > .55 ? 2 : 1
-    for (let k = 0; k < n; k++) {
-      const f = figure(h * .7); f.position.set(x + (n > 1 ? (k - .5) * w * .42 : 0), y + .08, .16); c.add(f)
-    }
+  niches.forEach(([x, y, w, h, n], i) => {
+    niche(c, x, y, w, h)
+    if (n) { const f = figure(h * .78, i); f.position.set(x, y + .03, .2); c.add(f) }
+  })
+  // Free-standing figures in front at the foot of the composition.
+  for (const [x, i] of [[-1.05, 21], [-.78, 22], [1.0, 23], [1.28, 24]] as const) {
+    const f = figure(.85, i); f.position.set(x, 1.13, .32); c.add(f)
   }
-  // The bust: head with a moustache and beard, a helmet with the red
-  // Qizilbash taj, broad shoulders.
-  const bust = new T.Group(); bust.position.set(0, 2.1, .25); c.add(bust)
-  const sh = new T.Mesh(new T.SphereGeometry(.5, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), bronze); sh.scale.set(1.1, .7, .55); bust.add(sh)
-  const neck = new T.Mesh(new T.CylinderGeometry(.13, .16, .25, 16), bronze); neck.position.y = .42; bust.add(neck)
-  const head = new T.Mesh(new T.SphereGeometry(.27, 24, 18), bronze); head.scale.set(.95, 1.15, .9); head.position.y = .78; bust.add(head)
-  const beard = new T.Mesh(new T.ConeGeometry(.17, .28, 16), bronze); beard.rotation.x = Math.PI; beard.position.set(0, .52, .1); bust.add(beard)
-  for (const sx of [-1, 1]) { const m = new T.Mesh(new T.CapsuleGeometry(.025, .14, 4, 8), darkBronze); m.rotation.z = sx * 1.2; m.position.set(sx * .09, .68, .25); bust.add(m) }
-  const helm = new T.Mesh(new T.SphereGeometry(.3, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), darkBronze); helm.position.y = .9; bust.add(helm)
-  const rim = new T.Mesh(new T.TorusGeometry(.29, .045, 8, 28), bronze); rim.rotation.x = Math.PI / 2; rim.position.y = .92; bust.add(rim)
-  const taj = new T.Mesh(new T.ConeGeometry(.07, .36, 12), paint(0x9b2a22, .5, .1)); taj.position.y = 1.36; bust.add(taj)
-  // White arch below the bust, outlined in bronze.
-  const arch = new T.Mesh(new T.ShapeGeometry(new T.Shape(archOutline(.9, 1.6, 2.0, 12)), 6), paint(0xfaf6ee, .6, 0)); arch.position.set(0, 0, .045); arch.scale.set(1, .52, 1); arch.position.y = 1.3; c.add(arch)
-  // Bronze discs at the foot of the side frames.
-  for (const x of [-1.25, 1.25]) {
-    const d = new T.Mesh(new T.CylinderGeometry(.2, .2, .06, 24), bronze); d.rotation.x = Math.PI / 2; d.position.set(x, 1.4, .1); c.add(d)
+  // Shah Ismail: broad face with moustache and short beard, a tall ribbed
+  // Safavid turban over a wide wrapped band, shoulders.
+  const bust = new T.Group(); bust.position.set(0, 2.2, .22); c.add(bust)
+  const sh = new T.Mesh(new T.SphereGeometry(.42, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), bronze); sh.scale.set(1.05, .55, .5); bust.add(sh)
+  const neck = new T.Mesh(new T.CylinderGeometry(.13, .16, .22, 16), bronze); neck.position.y = .32; bust.add(neck)
+  const face = new T.Mesh(new T.SphereGeometry(.27, 28, 20), bronze); face.scale.set(.92, 1.12, .85); face.position.y = .66; bust.add(face)
+  const nose = new T.Mesh(new T.ConeGeometry(.045, .13, 10), bronze); nose.rotation.x = Math.PI / 2 - .3; nose.position.set(0, .66, .24); bust.add(nose)
+  for (const sx of [-1, 1]) {
+    const m = new T.Mesh(new T.CapsuleGeometry(.028, .14, 4, 8), bronze); m.rotation.z = sx * 1.15; m.position.set(sx * .085, .56, .22); bust.add(m)
+    const brow = new T.Mesh(new T.CapsuleGeometry(.022, .1, 4, 8), bronze); brow.rotation.z = sx * 1.4; brow.position.set(sx * .09, .79, .2); bust.add(brow)
+    const eye = new T.Mesh(new T.SphereGeometry(.025, 10, 8), darkBronze); eye.position.set(sx * .09, .74, .195); bust.add(eye)
   }
+  const beard = new T.Mesh(new T.SphereGeometry(.14, 16, 12), bronze); beard.scale.set(1, .8, .6); beard.position.set(0, .44, .14); bust.add(beard)
+  // The dome carries twelve folds, pressed into the surface itself.
+  const domeGeo = new T.SphereGeometry(.36, 72, 20, 0, Math.PI * 2, 0, Math.PI / 2)
+  const dp = domeGeo.attributes.position, v = new T.Vector3()
+  for (let i = 0; i < dp.count; i++) {
+    v.fromBufferAttribute(dp, i)
+    const k = 1 + .06 * Math.cos(12 * Math.atan2(v.z, v.x)) * Math.min(1, Math.hypot(v.x, v.z) / .2)
+    dp.setXYZ(i, v.x * k, v.y, v.z * k)
+  }
+  domeGeo.computeVertexNormals()
+  const dome = new T.Mesh(domeGeo, bronze); dome.scale.set(1.12, 1.05, 1); dome.position.y = .93; bust.add(dome)
+  for (const [y, r] of [[.9, .37], [.98, .35]] as const) {
+    const wrap = new T.Mesh(new T.TorusGeometry(r, .06, 10, 32), bronze); wrap.rotation.x = Math.PI / 2; wrap.scale.set(1.12, 1, 1); wrap.position.y = y; bust.add(wrap)
+  }
+  // Painted plates.
+  plate(c, .72, 4.2, .2); plate(c, -1.7, 1.15, .18); plate(c, 1.72, 1.15, .18); plate(c, -.35, 1.25, .08)
 }
 
 export async function buildXatai(root: T.Group) {
