@@ -4,7 +4,7 @@ import { pickerPreview } from './pickerPreview'
 import { PMREMGenerator, WebGPURenderer } from 'three/webgpu'
 import { buildStationModel } from './model'
 import { batchScene, setMaxAtlasSize } from './batch'
-import { currentStation, stationState, type StationId } from './stations'
+import { currentStation, isShallowStation, stationState, type StationId } from './stations'
 import { ride } from './train'
 import {
   driver, stepDriver, renderDriverHud, toggleDriverMode, cabClearSwitch,
@@ -34,7 +34,7 @@ import { intervalClocks } from './clock'
 import { visitorNotes } from './info'
 import { createPassport } from './passport'
 import { gfx, wireGraphicsPanel } from './graphics'
-import { movingSteps } from './escalator'
+import { movingSteps, useEscalator } from './escalator'
 import { crowd } from './crowd'
 import { spawnHeroNpc } from './npc'
 import { windAt } from './wind'
@@ -109,7 +109,7 @@ async function boot() {
   await yieldPage()
   lightMaterials(model,probes,false,undefined,stationState.current==='nizami'?undefined:stationState.current)
   scene.add(model)
-  const stationCache=new Map<StationId,{model:T.Group,obstacles:typeof obstacles}>([
+  const stationCache=new Map<StationId,{model:T.Group,obstacles:ReturnType<typeof snapshotStationObstacles>}>([
     [stationState.current,{model,obstacles:snapshotStationObstacles()}],
   ])
   const picker=document.getElementById('stationPicker')!
@@ -249,7 +249,7 @@ async function boot() {
       entry.model.traverse(o=>{if(o instanceof T.Mesh)o.geometry?.dispose()})
     }
   }
-  const preloadPromises=new Map<StationId,Promise<{model:T.Group,obstacles:typeof obstacles}>>()
+  const preloadPromises=new Map<StationId,Promise<{model:T.Group,obstacles:ReturnType<typeof snapshotStationObstacles>}>>()
   const ensureStationCached=(id:StationId)=>{
     const hit=stationCache.get(id)
     if(hit){
@@ -304,6 +304,7 @@ async function boot() {
         scene.add(entry.model)
         model=entry.model
         stationState.current=nextId
+        useEscalator(nextId,!isShallowStation(nextId))
         syncStationUI()
         const u=new URL(location.href)
         u.searchParams.set('station',nextId)
@@ -367,6 +368,7 @@ async function boot() {
   let heroNpc:((dt:number)=>void)=()=>{}
   const clocks=intervalClocks(scene)
   const notes=visitorNotes(KHAMSA)
+  useEscalator(stationState.current,!isShallowStation())
   const steps=movingSteps(scene,probes)
   const particles=dust(scene,sun)
   ui.progress(88)

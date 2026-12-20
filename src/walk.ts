@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { obstacles } from './parts'
+import { obstacles, walkways, walkHeight, type Walkway } from './parts'
 import { Soundscape } from './audio'
 import { waterMargin, splash } from './waterline'
 import { transit, tremor, reveal, collapse } from './transit'
@@ -27,7 +27,42 @@ const isRunKey=(code:string)=>code==='ShiftLeft'||code==='ShiftRight'
 // one (seen from below) comes down. Upstairs is the vestibule floor.
 const lane=(x:number)=>escalator.lanes.reduce((a,b)=>Math.abs(b-x)<Math.abs(a-x)?b:a)
 const decks=3.65
+// Stations that register walkways: the exit is the union of those floors.
+let lastRise=0
+const inside=(w:Walkway,p:T.Vector2)=>p.x>=w.x0 && p.x<=w.x1 && p.y>=w.z0 && p.y<=w.z1
+// The floor under you: of the walkways here, the one nearest your height.
+function walkwayAt(p:T.Vector2){
+  let best:Walkway|undefined, gap=Infinity
+  for(const w of walkways){
+    if(!inside(w,p))continue
+    const d=Math.abs(walkHeight(w,p.y)-lastRise)
+    if(d<gap){gap=d;best=w}
+  }
+  return best
+}
+function constrainWalkways(p:T.Vector2,r:number){
+  // Stay on a floor at your level: of the walkways spanning this z, slide
+  // sideways into the nearest; past the last one, stop at its end.
+  let best:Walkway|undefined, cost=Infinity
+  for(const w of walkways){
+    const dz=p.y<w.z0?w.z0-p.y:p.y>w.z1?p.y-w.z1:0
+    const dx=Math.max(0,w.x0+r-p.x,p.x-(w.x1-r))
+    const dy=Math.abs(walkHeight(w,p.y)-lastRise)
+    const c=dx+dz*20+(dy>.6?100:dy)
+    if(c<cost){cost=c;best=w}
+  }
+  if(!best)return
+  p.x=clamp(p.x,best.x0+r,best.x1-r)
+  if(p.y>best.z1)p.y=best.z1
+  for(const {x,z,w,d} of obstacles){
+    const dx=p.x-clamp(p.x,x-w,x+w), dz=p.y-clamp(p.y,z-d,z+d), dist=dx*dx+dz*dz
+    if(dist>=r*r || dist===0)continue
+    const push=r/Math.sqrt(dist)-1
+    p.x+=dx*push; p.y+=dz*push
+  }
+}
 function inShaft(p:T.Vector2){
+  if(walkways.length)return p.y>42.6 && walkways.some(w=>inside(w,p)||(p.y>w.z0 && p.y<=w.z1+.3 && p.x>w.x0-.6 && p.x<w.x1+.6))
   if(isShallowStation())return Math.abs(p.x)<3.2 && p.y>42.6 && p.y<57.1
   // The landing and shaft between the end walls, then the vestibule upstairs.
   return Math.abs(p.x)<4.6 && p.y>42.6 && (Math.abs(p.x)<3 || p.y>43.3) || Math.abs(p.x)<8.1 && p.y>85.5
@@ -38,6 +73,7 @@ function onSteps(p:T.Vector2,upstairs:boolean){
 }
 function elevation(p:T.Vector2,upstairs:boolean){
   if(ride.aboard>=0 || !inShaft(p))return 0
+  if(walkways.length){const w=walkwayAt(p);return w?walkHeight(w,p.y):lastRise}
   if(isShallowStation()){
     if(p.y<=44.5)return 0
     if(p.y>=52.5)return 3.6
@@ -92,6 +128,7 @@ function constrain(p:T.Vector2,upstairs=false) {
     if(Math.abs(p.x)>edgeX+.2)ride.aboard=door
     return
   }
+  if(inShaft(p) && walkways.length){constrainWalkways(p,r);return}
   if(inShaft(p)){
     if(isShallowStation()){
       if(stationState.current==='inshaatchilar'){
@@ -574,8 +611,15 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
     last.copy(pos)
     pos.addScaledVector(velocity,dt)
     const upstairs=rise>escalator.rise/2
-    const riding=inShaft(pos) && onSteps(pos,upstairs) && pos.y>lower+.1 && pos.y<upper-.1
-    if(riding){
+    const belt=walkways.length && ride.aboard<0 ? walkwayAt(pos) : undefined
+    if(belt?.guide)pos.x=damp(pos.x,clamp(pos.x,belt.guide[0],belt.guide[1]),7,dt)
+    if(belt?.speed){
+      // Carried by the escalator; stand on the right when you stop walking.
+      pos.y+=belt.speed*dt
+      if(velocity.lengthSq()<.04)pos.x=damp(pos.x,(belt.x0+belt.x1)/2-Math.sign(belt.speed)*.2,3,dt)
+    }
+    const riding=!!belt?.speed || !walkways.length && inShaft(pos) && onSteps(pos,upstairs) && pos.y>lower+.1 && pos.y<upper-.1
+    if(riding && !belt){
       // Carried along the step path at the escalator's speed.
       const along=escalator.speed*(pos.y>escalator.bottom && pos.y<escalator.top?Math.cos(escalator.angle):1)
       const dir=lane(pos.x)===escalator.down?-1:1
@@ -603,6 +647,7 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
     }else{wasAway=false;ride.hurry=false;document.body.classList.remove('journey')}
     if(velocity.lengthSq()>0 || riding || (ride.aboard>=0 && !seated))constrain(pos,upstairs)
     rise=elevation(pos,upstairs)
+    lastRise=rise
     sitBlend=damp(sitBlend,seated?1:0,10,dt)
     if(sitHint){
       const canTransfer=!seated && !streaming && nearRedTransfer()

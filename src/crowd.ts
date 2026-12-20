@@ -5,7 +5,7 @@ import { obstacles } from './parts'
 import { lightMaterials } from './materials'
 import { trains, seatLayout } from './train'
 import { hall, passageCentres, pylonCentres } from './baku'
-import { escalator, heightAt, lower, upper } from './escalator'
+import { NIZAMI_ESCALATOR as escalator, nizamiHeightAt as heightAt, nizamiLower as lower, nizamiUpper as upper } from './escalator'
 
 // A crowd of passengers, all built from Xaliq.glb: a rigged 1.70 m model
 // with Idle, Walk, SitDown, Seated and StandUp animations. The nearest

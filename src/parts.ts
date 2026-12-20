@@ -84,17 +84,37 @@ export function block(x: number, z: number, width: number, depth: number,height=
   obstacles.push({x,z,w:width/2,d:depth/2,height,station:true})
 }
 
+// Floors you can walk on beyond the platform: stair flights, landings and
+// escalator lanes, each a rectangle in plan whose height runs linearly from
+// y0 at z0 to y1 at z1. A lane with speed carries you along z (negative
+// runs towards -z). A station that registers any takes over the exit walk.
+// A floor with guide eases you sideways into [guide0, guide1] as you cross it
+// (the comb plate in front of an escalator funnels you onto the steps).
+export type Walkway = {x0:number,x1:number,z0:number,z1:number,y0:number,y1:number,speed?:number,guide?:[number,number]}
+export const walkways: Walkway[] = []
+
+export function walk(x0:number, x1:number, z0:number, z1:number, y0:number, y1=y0, speed?:number, guide?:[number,number]) {
+  walkways.push({x0:Math.min(x0,x1),x1:Math.max(x0,x1),z0:Math.min(z0,z1),z1:Math.max(z0,z1),
+    y0:z0<=z1?y0:y1,y1:z0<=z1?y1:y0,speed,guide})
+}
+
+export function walkHeight(w:Walkway, z:number) {
+  return w.y0+(w.y1-w.y0)*T.MathUtils.clamp((z-w.z0)/(w.z1-w.z0||1),0,1)
+}
+
 export function clearStationObstacles() {
   for (let i=obstacles.length-1;i>=0;i--) if (obstacles[i].station) obstacles.splice(i,1)
+  walkways.length=0
 }
 
 export function snapshotStationObstacles() {
-  return obstacles.filter(o=>o.station).map(o=>({...o}))
+  return {list:obstacles.filter(o=>o.station).map(o=>({...o})),walk:walkways.map(w=>({...w}))}
 }
 
-export function restoreStationObstacles(list:typeof obstacles) {
+export function restoreStationObstacles(saved:ReturnType<typeof snapshotStationObstacles>) {
   clearStationObstacles()
-  obstacles.push(...list.map(o=>({...o})))
+  obstacles.push(...saved.list.map(o=>({...o})))
+  walkways.push(...saved.walk.map(w=>({...w})))
 }
 
 export function random(seed: number) {

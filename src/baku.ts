@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { box, block, rod, ball, paint, label, random, slab } from './parts'
 import { concrete } from './surface'
-import { escalator, lower, upper } from './escalator'
+import { NIZAMI_ESCALATOR as escalator, nizamiLower as lower, nizamiUpper as upper, type EscalatorConfig } from './escalator'
 
 // Nizami Gəncəvi, Baku Metro (1976): a deep three-vault pylon station with
 // one island platform. Axes match the rest of the scene: x across the hall,
@@ -561,42 +561,7 @@ export function escalators(root:T.Group, f:Finishes, w:number) {
     shaft.add(m)
   }
   box(shaft,paint(0x4a4643,.8,.1),0,-.32,inc/2,2*r,.06,inc+.2)
-  // Polished dark balustrade panels with stainless trims, black handrails.
-  const panelMat=paint(0x2b221c,.22,.35)
-  const marbleDeck=paint(0xe6dccb,.28,.05)
-  for (const x of escalator.lanes) {
-    for (const e of [-1,1]) {
-      box(shaft,steel,x+e*.52,.12,inc/2,.03,.26,inc)
-      box(shaft,panelMat,x+e*.57,.58,inc/2,.04,.86,inc)
-      box(shaft,steel,x+e*.58,.98,inc/2,.07,.03,inc)
-      box(shaft,rubber,x+e*.59,1.03,inc/2,.1,.07,inc)
-    }
-  }
-  // Marble decks between and beside the escalators.
-  const deckSpans=[[-3.85,-2.66],[-1.54,-.56],[.56,1.54],[2.66,3.85]]
-  for (const [a,b] of deckSpans) {
-    box(shaft,marbleDeck,(a+b)/2,.95,inc/2,b-a,.05,inc)
-    box(shaft,panelMat,(a+b)/2,.45,inc/2,b-a-.1,.9,inc)
-  }
-  // Torch lamps on the middle decks: frosted glass on a bronze base under a
-  // bronze lotus crown.
-  const crown=new T.CylinderGeometry(.16,.09,.12,10,1,true)
-  for (let i=0;i<inc/4;i++) {
-    const e=2+i*4
-    for (const x of [-1.05,1.05]) {
-      // Lamps stand upright, so undo the shaft's tilt locally.
-      const lamp=new T.Group()
-      lamp.position.set(x,.97,e)
-      lamp.rotation.x=angle
-      rod(lamp,darkBronze,0,0,0,0,.2,0,.075,10)
-      rod(lamp,bronze,0,.2,0,0,.24,0,.05,10)
-      rod(lamp,paint(0xfff6e6,.3,0,4),0,.24,0,0,.78,0,.085,14)
-      const c=new T.Mesh(crown,bronze)
-      c.position.y=.84
-      lamp.add(c)
-      shaft.add(lamp)
-    }
-  }
+  escalatorUnits(root,escalator,{shaft})
   // Lit advertising boxes along both walls, as in Baku's escalator tunnels.
   const ads=[advert(0),advert(1),advert(2),advert(3),advert(4)]
   for (let k=0,e=3.2;e<inc-2;e+=5.5,k++) for (const s of [-1,1]) {
@@ -614,8 +579,66 @@ export function escalators(root:T.Group, f:Finishes, w:number) {
   }
   root.add(shaft)
 
+  void w
+  sign(root,'Sağ tərəfdə durun · Stand on the right',0,5.9,lower-.6,Math.PI)
+  buildVestibule(root,f,section)
+}
+
+// The escalators themselves, from any bank's numbers: inclined balustrades
+// (dark polished panels, stainless trims, black handrails), marble decks
+// between the units with torch lamps, and at both ends the flat runs, newels
+// and comb plates. The moving steps are animated separately (movingSteps).
+export function escalatorUnits(root:T.Group, cfg:EscalatorConfig, opts:{shaft?:T.Group,panel?:T.Material,lamps?:boolean}={}) {
+  const angle=cfg.angle, sin=Math.sin(angle), cos=Math.cos(angle)
+  const inc=(cfg.top-cfg.bottom)/cos, lower=cfg.bottom-cfg.flat, upper=cfg.top+cfg.flat
+  let shaft=opts.shaft
+  if(!shaft){
+    shaft=new T.Group()
+    shaft.position.set(0,cfg.base,cfg.bottom)
+    shaft.rotation.x=-angle
+    root.add(shaft)
+  }
+  void sin
+  const escalator={...cfg,rise:cfg.rise}
+  const l=cfg.lanes
+  const deckSpans=[[l[0]-1.75,l[0]-.56],...l.slice(1).map((x,i)=>[l[i]+.56,x-.56]),[l[l.length-1]+.56,l[l.length-1]+1.75]]
+  const panelMat=opts.panel??paint(0x2b221c,.22,.35)
+  const marbleDeck=paint(0xe6dccb,.28,.05)
+  // Polished dark balustrade panels with stainless trims, black handrails.
+  for (const x of escalator.lanes) {
+    for (const e of [-1,1]) {
+      box(shaft,steel,x+e*.52,.12,inc/2,.03,.26,inc)
+      box(shaft,panelMat,x+e*.57,.58,inc/2,.04,.86,inc)
+      box(shaft,steel,x+e*.58,.98,inc/2,.07,.03,inc)
+      box(shaft,rubber,x+e*.59,1.03,inc/2,.1,.07,inc)
+    }
+  }
+  // Marble decks between and beside the escalators.
+  for (const [a,b] of deckSpans) {
+    box(shaft,marbleDeck,(a+b)/2,.95,inc/2,b-a,.05,inc)
+    box(shaft,panelMat,(a+b)/2,.45,inc/2,b-a-.1,.9,inc)
+  }
+  // Torch lamps on the middle decks: frosted glass on a bronze base under a
+  // bronze lotus crown.
+  const crown=new T.CylinderGeometry(.16,.09,.12,10,1,true)
+  for (let i=0;opts.lamps!==false && i<inc/4;i++) {
+    const e=2+i*4
+    for (const x of l.slice(1).map((v,k)=>(v+l[k])/2)) {
+      // Lamps stand upright, so undo the shaft's tilt locally.
+      const lamp=new T.Group()
+      lamp.position.set(x,.97,e)
+      lamp.rotation.x=angle
+      rod(lamp,darkBronze,0,0,0,0,.2,0,.075,10)
+      rod(lamp,bronze,0,.2,0,0,.24,0,.05,10)
+      rod(lamp,paint(0xfff6e6,.3,0,4),0,.24,0,0,.78,0,.085,14)
+      const c=new T.Mesh(crown,bronze)
+      c.position.y=.84
+      lamp.add(c)
+      shaft.add(lamp)
+    }
+  }
   // Flat runs, comb plates and newel ends at the bottom and the top.
-  for (const [zFlat0,zFlat1,y,dir] of [[lower,escalator.bottom,0,-1],[escalator.top,upper,escalator.rise,1]] as const) {
+  for (const [zFlat0,zFlat1,y,dir] of [[lower,escalator.bottom,cfg.base,-1],[escalator.top,upper,cfg.base+escalator.rise,1]] as const) {
     const zc=(zFlat0+zFlat1)/2, len=zFlat1-zFlat0
     for (const x of escalator.lanes) {
       for (const e of [-1,1]) {
@@ -645,18 +668,19 @@ export function escalators(root:T.Group, f:Finishes, w:number) {
       slab(root,panelMat,(a+b)/2,y+.46,zc,b-a-.1,.92,len,.04)
     }
   }
-  void w
-  sign(root,'Sağ tərəfdə durun · Stand on the right',0,5.9,lower-.6,Math.PI)
-  buildVestibule(root,f,section)
 }
 
 // The street-level vestibule at the top of the escalators, on Cəfər
 // Cabbarlı Street: dark granite floor, white marble, square ceiling lights,
 // turnstiles and a glazed front with shebeke screens.
 export const vestibule={y:23,z0:85.6,z1:104,half:8,height:8}
-function buildVestibule(root:T.Group,f:Finishes,section:(z:number,floor:number,ceil:number)=>T.Vector2[]) {
+export type VestibuleOptions={shift?:T.Vector3,exit?:string,metro?:string,board?:[string,string,string]}
+// The vestibule is built in Nizami's coordinates; another station moves the
+// whole hall (shift) onto the head of its own escalators.
+export function buildVestibule(root:T.Group,f:Finishes,section:(z:number,floor:number,ceil:number)=>T.Vector2[],opts:VestibuleOptions={}) {
   const {y,z0,z1,half:hw,height}=vestibule
   const v=new T.Group()
+  if(opts.shift)v.position.copy(opts.shift)
   root.add(v)
   // Solid ground under the vestibule floor, cut around the escalator heads so
   // nothing blocks the top of the escalators.
@@ -716,7 +740,7 @@ function buildVestibule(root:T.Group,f:Finishes,section:(z:number,floor:number,c
   }
   for (const x of [-7.2,7.2]) box(v,steel,x,y+.5,96,1.6,1,.3)
   // Information boards on the side walls.
-  const boards=[metroBoard(),stationBoard()]
+  const boards=[metroBoard(),stationBoard(opts.board)]
   boards.forEach((m,i)=>{
     const s=i?1:-1
     const b=new T.Mesh(new T.PlaneGeometry(3.6,2.2),m)
@@ -725,8 +749,8 @@ function buildVestibule(root:T.Group,f:Finishes,section:(z:number,floor:number,c
     v.add(b)
     box(v,steel,s*(hw-.02),y+1.9,z0+5,.03,2.3,3.7)
   })
-  sign(v,'ÇIXIŞ · EXIT  →  Cəfər Cabbarlı küç.',0,y+3.6,z1-1.2,Math.PI)
-  sign(v,'METRO  ↓  Nizami Gəncəvi',0,y+3.6,z0+1.3,0)
+  sign(v,opts.exit??'ÇIXIŞ · EXIT  →  Cəfər Cabbarlı küç.',0,y+3.6,z1-1.2,Math.PI)
+  sign(v,opts.metro??'METRO  ↓  Nizami Gəncəvi',0,y+3.6,z0+1.3,0)
   // Escalator etiquette, at the top and the bottom.
   sign(v,'Sağ tərəfdə durun · Stand on the right',0,y+2.9,upper+1.2,0)
 }
@@ -796,14 +820,16 @@ function metroBoard() {
   })
 }
 const LINES_KEY:[string,string][]=[['#d4202a','Qırmızı · Red'],['#1f9a48','Yaşıl · Green'],['#8a2d9c','Bənövşəyi · Purple']]
-function stationBoard() {
+const NIZAMI_BOARD:[string,string,string]=['Nizami Gəncəvi','Opened 31 December 1976',
+  'Architect Mikayil Useynov. Smalt mosaics by Mikayil Abdullayev: eighteen panels from the Khamsa '+
+  'of Nizami Ganjavi (c. 1141–1209), the great poet of Ganja, and his portrait at the end of the hall. '+
+  'The chandeliers are stylised muqarnas. Restored in 2017.']
+function stationBoard([name,opened,text]=NIZAMI_BOARD) {
   return boardCanvas(c=>{
-    c.font='700 84px Georgia, serif'; c.fillText('Nizami Gəncəvi',80,150)
-    c.font='italic 50px Georgia, serif'; c.fillStyle='#5a5f6b'; c.fillText('Opened 31 December 1976',80,220)
+    c.font='700 84px Georgia, serif'; c.fillText(name,80,150)
+    c.font='italic 50px Georgia, serif'; c.fillStyle='#5a5f6b'; c.fillText(opened,80,220)
     c.fillStyle='#1d2230'
-    paragraph(c,'Architect Mikayil Useynov. Smalt mosaics by Mikayil Abdullayev: eighteen panels from the Khamsa '+
-      'of Nizami Ganjavi (c. 1141–1209), the great poet of Ganja, and his portrait at the end of the hall. '+
-      'The chandeliers are stylised muqarnas. Restored in 2017.',80,320,1280,44)
+    paragraph(c,text,80,320,1280,44)
   })
 }
 

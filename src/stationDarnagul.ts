@@ -1,8 +1,9 @@
 import * as T from 'three'
-import { box, rod, paint, label, block, random } from './parts'
+import { box, rod, paint, label, block, random, walk } from './parts'
 import {
   hall, materials as baseMaterials,
-  floorPlane, sideHalls, track, tunnels, poster, platformEndGates, stationNameplate, doorRed, steel, servicePlate } from './baku'
+  floorPlane, sideHalls, track, tunnels, poster, platformEndGates, stationNameplate, doorRed, steel, servicePlate, escalatorUnits, buildVestibule, vestibule } from './baku'
+import { NIZAMI_ESCALATOR, nizamiUpper, registerEscalator, type EscalatorConfig } from './escalator'
 
 // Dərnəgül, Baku Metro (opened 29 June 2011; northern terminus of the Green Line).
 // Built 1:1 from real Wikimedia Commons station photography (Dernegul_metro_station.jpg):
@@ -262,7 +263,7 @@ function buildDarnagulEnds(root: T.Group, f: ReturnType<typeof materialsDarnagul
   // walls with brown arcs and steel handrails, under a white ceiling that
   // steps up with the flight; a landing with a granite star rosette; then a
   // bank of three escalators with blue-lit balustrades rising to the hall.
-  const w = 7.2, hw = w / 2, z0 = hall.hallEnd
+  const w = 7.8, hw = w / 2, z0 = hall.hallEnd
   const flankW = hall.pylon - hw
   for (const s of [-1, 1]) {
     const cx = s * (hw + flankW / 2)
@@ -316,14 +317,14 @@ function buildDarnagulEnds(root: T.Group, f: ReturnType<typeof materialsDarnagul
     box(root, stairStone, 0, top / 2, z, w - .5, top, tread)
     box(root, nosing, 0, top - .004, z - tread / 2 + .04, w - .5, .012, .05)
   }
-  block(0, zs + .3, w, .6, 4)
-  const zEnd = 73
   const landingEnd = 57.5
   const escZ0 = 58.5, escRise = 7, escLen = escRise / Math.tan(Math.PI / 6)
   const yUp = yTop + escRise
+  // Nizami's vestibule, moved onto the head of these escalators.
+  const shift = new T.Vector3(0, yUp - vestibule.y, escZ0 + escLen + NIZAMI_ESCALATOR.flat - nizamiUpper)
+  const zEnd = vestibule.z0 + shift.z
   box(root, stairStone, 0, yTop / 2, (zTop + landingEnd) / 2, w, yTop, landingEnd - zTop)
   box(root, stairStone, 0, yTop / 2, (landingEnd + escZ0 + 1) / 2, w, yTop, escZ0 + 1 - landingEnd)
-  box(root, stairStone, 0, yUp / 2, (escZ0 + escLen + zEnd) / 2, w, yUp, zEnd - escZ0 - escLen)
 
   // Granite star rosette on the landing.
   const rz = (zTop + landingEnd) / 2, ry = yTop + .003
@@ -388,8 +389,11 @@ function buildDarnagulEnds(root: T.Group, f: ReturnType<typeof materialsDarnagul
   for (let z = z0 + 8.1; z < escZ0; z += 1.3) box(root, canopyWhite, 0, landCeil - .12, z, w, .24, .22)
   // Ceiling over the escalators, sloped with them, with light panels.
   const escCeilY = landCeil + .06
-  const cm = new T.Mesh(new T.BoxGeometry(w, .12, Math.hypot(escRise, escLen) + 2), canopyWhite)
-  cm.position.set(0, escCeilY + escRise / 2 + .6, escZ0 + escLen / 2); cm.rotation.x = -Math.PI / 6; root.add(cm)
+  // Sloped ceiling from just before the incline to the vestibule wall.
+  const ceilAt = (z: number) => escCeilY + .6 + (z - escZ0) * Math.tan(Math.PI / 6) - .06
+  const c0 = escZ0 - 1, cLen = (zEnd - c0) / Math.cos(Math.PI / 6)
+  const cm = new T.Mesh(new T.BoxGeometry(w, .12, cLen), canopyWhite)
+  cm.position.set(0, (ceilAt(c0) + ceilAt(zEnd)) / 2 + .06, (c0 + zEnd) / 2); cm.rotation.x = -Math.PI / 6; root.add(cm)
   box(root, canopyWhite, 0, (landCeil + escCeilY + escRise + 1.5) / 2, escZ0 - .05, w, escRise + 1.5 - (landCeil - escCeilY), .1)
   for (let k = 0; k < 5; k++) {
     const t = (k + .5) / 5, z = escZ0 + t * escLen
@@ -402,7 +406,6 @@ function buildDarnagulEnds(root: T.Group, f: ReturnType<typeof materialsDarnagul
     const beam = new T.Mesh(new T.BoxGeometry(w, .3, .16), canopyWhite)
     beam.position.set(0, escCeilY + .6 + (t + .1) * escRise - .2, z + .1 * escLen); beam.rotation.x = -Math.PI / 6; root.add(beam)
   }
-  box(root, f.marble, 0, wallH / 2, zEnd, w + .6, wallH, .3)
   // Hanging board at the escalator mouth: clock, then the rules as pictograms.
   const rules = label(640, 360, c => {
     c.fillStyle = '#f7f7f5'; c.fillRect(0, 0, 640, 360)
@@ -429,46 +432,43 @@ function buildDarnagulEnds(root: T.Group, f: ReturnType<typeof materialsDarnagul
   const rb = new T.Mesh(new T.PlaneGeometry(2.2, 1.24), rules)
   rb.position.set(0, landCeil - 1.05, escZ0 - .445); rb.rotation.y = Math.PI; root.add(rb)
   for (const x of [-.9, .9]) rod(root, steel, x, landCeil - .37, escZ0 - .4, x, landCeil, escZ0 - .4, .012, 6)
-  box(root, diffuserGlow, 0, yUp + 3.2, zEnd - .16, w - 1, .06, .04)
 
-  // Three escalators with blue-lit glass balustrades and steel newels.
-  const blueGlow = new T.MeshStandardMaterial({ color: 0x0a2a66, emissive: 0x1c6dff, emissiveIntensity: 1.6, roughness: .2, metalness: .2 })
-  const tealGlow = new T.MeshStandardMaterial({ color: 0x063d3d, emissive: 0x19e3d6, emissiveIntensity: 2.2 })
-  const stepMat = paint(0x2b2f33, .5, .7)
-  const black = paint(0x101112, .5, .1)
-  const escAng = Math.PI / 6, escMid = escZ0 + escLen / 2, escY = yTop + escRise / 2
-  const slopedEsc = (mat: T.Material, x: number, dy: number, sx: number, sy: number) => {
-    const m = new T.Mesh(new T.BoxGeometry(sx, sy, escLen + .6), mat)
-    m.position.set(x, escY + dy, escMid); m.rotation.x = -escAng; root.add(m)
-  }
-  for (const ex of [-2.25, 0, 2.25]) {
-    slopedEsc(stepMat, ex, .05, 1.0, .1)
-    for (const b of [-1, 1]) {
-      const bx = ex + b * .6
-      slopedEsc(blueGlow, bx, .55, .06, .9)
-      slopedEsc(black, bx, 1.04, .1, .08)
-      slopedEsc(tealGlow, bx - b * .035, .12, .01, .03)
-      for (const [nz, ny] of [[escZ0 - .6, yTop], [escZ0 + escLen + .6, yUp]] as const) {
-        const nw = new T.Mesh(new T.CylinderGeometry(.5, .5, .1, 24, 1, false, 0, Math.PI), steel)
-        nw.rotation.z = Math.PI / 2; nw.position.set(bx, ny + .5, nz); root.add(nw)
-      }
-    }
-    for (const [nz, ny] of [[escZ0 - .55, yTop], [escZ0 + escLen + .55, yUp]] as const)
-      box(root, steel, ex, ny + .01, nz, 1.0, .02, 1.0)
-  }
-  // Steel deck between the units with white lamp boxes, as in the photos.
-  for (const dx of [-1.125, 1.125]) {
-    slopedEsc(steel, dx, .95, .5, .06)
-    for (let k = 1; k < 5; k++) {
-      const t = k / 5, z = escZ0 + t * escLen, y = yTop + t * escRise + 1.0
-      box(root, diffuserGlow, dx, y, z, .24, .03, .5)
-    }
-  }
-  // Diagonal light lines on the escalator walls.
-  for (const s of [-1, 1]) for (let k = 0; k < 4; k++) {
-    const za = escZ0 - 1 + k * 2.6
-    rod(root, tealGlow, s * (hw - .01), yTop + .6 + k * .4, za, s * (hw - .01), yTop + 3.4 + k * 1.2, za + 3.2, .012, 4)
-  }
+  // The escalators are Nizami's units on this bank's numbers.
+  const esc: EscalatorConfig = { ...NIZAMI_ESCALATOR, bottom: escZ0, top: escZ0 + escLen, rise: escRise, base: yTop }
+  registerEscalator('darnagul', esc)
+  escalatorUnits(root, esc)
+
+  // Walkable: the flight between its handrails, the landing, the escalator
+  // lanes (comb plates funnel you onto the steps, which carry you) and the
+  // hall at the top.
+  const lowerZ = esc.bottom - esc.flat, upperZ = esc.top + esc.flat
+  const along = esc.speed * Math.cos(esc.angle)
+  walk(-hw + .3, hw - .3, 42.6, zs, 0)
+  walk(-hw + .3, hw - .3, zs, zTop, 0, yTop)
+  walk(-hw, hw, zTop, lowerZ - 1, yTop)
+  esc.lanes.forEach((x, i) => {
+    const v = x === esc.down ? -1 : 1, g: [number, number] = [x - .3, x + .3]
+    const fx0 = i === 0 ? -hw : (esc.lanes[i - 1] + x) / 2, fx1 = i === esc.lanes.length - 1 ? hw : (esc.lanes[i + 1] + x) / 2
+    walk(fx0, fx1, lowerZ - 1, lowerZ, yTop, yTop, undefined, g)
+    walk(x - .48, x + .48, lowerZ, esc.bottom, yTop, yTop, esc.speed * v, g)
+    walk(x - .48, x + .48, esc.bottom, esc.top, yTop, yUp, along * v)
+    walk(x - .48, x + .48, esc.top, upperZ, yUp, yUp, esc.speed * v, g)
+    walk(fx0, fx1, upperZ, upperZ + 1, yUp, yUp, undefined, g)
+  })
+  // The vestibule up to the closed turnstiles, with the strips of floor
+  // beside the escalator heads.
+  const barrier = 95.05 + shift.z
+  walk(-7.7, 7.7, upperZ + 1, barrier, yUp)
+  for (const sx of [-1, 1]) walk(sx * 4.1, sx * 7.7, zEnd + .25, upperZ + 1, yUp)
+  buildVestibule(root, f, () => {
+    const y0 = vestibule.y + .001, y1 = ceilAt(zEnd) - shift.y
+    return [new T.Vector2(-hw, y0), new T.Vector2(hw, y0), new T.Vector2(hw, y1), new T.Vector2(-hw, y1)]
+  }, {
+    shift, exit: 'ÇIXIŞ · EXIT  →  S.S. Axundov küç.', metro: 'METRO  ↓  Dərnəgül',
+    board: ['Dərnəgül', 'Opened 29 June 2011', 'Architects J. Sadigov, K. Sultanov and Z. Gurbanaliyev. A single-vault '+
+      'shallow station: cream marble and granite from Ukraine, Turkey and India, floors patterned after traditional '+
+      'Azerbaijani ornament, benches with buta sides, and lamps made in Germany. A park was laid out above it.'],
+  })
 }
 
 export async function buildDarnagul(root: T.Group) {
@@ -512,7 +512,7 @@ export async function buildDarnagul(root: T.Group) {
   // Pure white column-free barrel vault + real 3D curved suspended canopy light bays.
   g.add(new T.Mesh(singleVaultGeometry(2 * L), f.vault))
   addVaultEndLunette(g, f.vault, -L, 1)
-  addVaultEndLunette(g, f.vault, L, -1, 3.6)
+  addVaultEndLunette(g, f.vault, L, -1, 3.9)
   for (let z = -31; z <= 31; z += 12.4) {
     addCurvedCanopyBay(g, z)
   }
