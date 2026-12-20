@@ -99,7 +99,7 @@ function blueGreyMarbleMat() {
 // Warm cream-beige marble for the tapered columns (matching real hall photo).
 function creamPillarMat() {
   const m = label(512, 512, c => {
-    c.fillStyle = '#ddd3c5'; c.fillRect(0, 0, 512, 512)
+    c.fillStyle = '#d9c7a4'; c.fillRect(0, 0, 512, 512)
     const r = random(54)
     for (let row = 0; row < 4; row++) for (let col = 0; col < 2; col++) {
       const off = (row % 2) * 128
@@ -107,15 +107,15 @@ function creamPillarMat() {
       const drawSlab = (x0: number) => {
         const y0 = row * 128
         c.save(); c.beginPath(); c.rect(x0, y0, 256, 128); c.clip()
-        c.fillStyle = `rgb(${221 + d},${211 + d},${197 + d})`; c.fillRect(x0, y0, 256, 128)
+        c.fillStyle = `rgb(${216 + d},${198 + d},${162 + d})`; c.fillRect(x0, y0, 256, 128)
         for (let v = 0; v < 5; v++) {
           const sx = x0 + r() * 256, sy = y0 + r() * 128
           const ang = -0.3 + (r() - .5) * .45, len = 65 + r() * 110
-          c.strokeStyle = v === 0 ? 'rgba(154,136,118,0.14)' : 'rgba(250,245,238,0.22)'
+          c.strokeStyle = v < 2 ? 'rgba(120,98,70,0.22)' : 'rgba(248,238,215,0.25)'
           c.lineWidth = 1.2 + r() * 2.6
           c.beginPath(); c.moveTo(sx, sy); c.quadraticCurveTo(sx + Math.cos(ang) * len * .5, sy + Math.sin(ang) * len * .5 + (r() - .5) * 14, sx + Math.cos(ang) * len, sy + Math.sin(ang) * len); c.stroke()
         }
-        c.strokeStyle = 'rgba(110,98,84,0.22)'; c.lineWidth = 2; c.strokeRect(x0, y0, 256, 128)
+        c.strokeStyle = 'rgba(96,82,62,0.42)'; c.lineWidth = 3; c.strokeRect(x0, y0, 256, 128)
         c.restore()
       }
       const base = (col * 256 + off) % 512
@@ -123,7 +123,7 @@ function creamPillarMat() {
     }
   })
   m.roughness = .36; m.metalness = .04; m.envMapIntensity = .08
-  return tileRepeat(m, 1, 1)
+  return tileRepeat(m, 2, 3)
 }
 
 // Dark grey-brown polished marble for the exit flank walls & staircase parapet.
@@ -375,28 +375,34 @@ export async function buildInshaatchilar(root: T.Group) {
   g.add(ceil)
   for (let z = -37.2; z <= 37.2; z += step) {
     box(g, f.ribs, 0, CEIL - .18, z, 2 * hall.wall, .36, .58)
-    // Ornate warm bronze octagonal pendant chandelier down the centre bay.
-    const y = CEIL - .55
-    rod(g, bronze, 0, CEIL - .36, z, 0, y + .18, z, .025, 8)
-    const body = new T.Mesh(new T.CylinderGeometry(.68, .42, .32, 8), chandelierGlow)
-    body.position.set(0, y, z); g.add(body)
-    const frame = new T.Mesh(new T.CylinderGeometry(.72, .45, .08, 8), bronze)
-    frame.position.set(0, y + .14, z); g.add(frame)
-    ball(g, bronze, 0, y - .2, z, .12, .08, .12)
+    // First-pass flat octagonal pendants, kept but off: the photos show
+    // spherical crystal lanterns hung in the middle of each bay.
+    if (false) {
+      const y = CEIL - .55
+      rod(g, bronze, 0, CEIL - .36, z, 0, y + .18, z, .025, 8)
+      const body = new T.Mesh(new T.CylinderGeometry(.68, .42, .32, 8), chandelierGlow)
+      body.position.set(0, y, z); g.add(body)
+      const frame = new T.Mesh(new T.CylinderGeometry(.72, .45, .08, 8), bronze)
+      frame.position.set(0, y + .14, z); g.add(frame)
+      ball(g, bronze, 0, y - .2, z, .12, .08, .12)
+    }
+    if (z + step <= 37.3) crystalLantern(g, z + step / 2)
   }
+  naveVaults(g, f.vault, step)
 
   // Tapered wider-at-the-top cream marble pillars (iconic İnşaatçılar silhouette).
   for (const s of [-1, 1]) {
     box(g, f.ribs, s * COL_X, CEIL - .18, 0, .78, .36, 2 * L)
     for (let z = -37.2; z <= 37.2; z += step) {
       const cx = s * COL_X
-      const shaft = new T.Mesh(new T.CylinderGeometry(.68, .36, 4.74, 8), f.pylonMarble)
+      // Square in section, widening towards the top, as in the photos.
+      const shaft = new T.Mesh(new T.CylinderGeometry(.66, .43, 4.74, 4, 1), f.pylonMarble)
       shaft.position.set(cx, 2.37, z)
-      shaft.rotation.y = Math.PI / 8
+      shaft.rotation.y = Math.PI / 4
       g.add(shaft)
-      const plinth = new T.Mesh(new T.CylinderGeometry(.4, .42, .18, 8), darkPlinth)
+      const plinth = new T.Mesh(new T.CylinderGeometry(.47, .48, .18, 4), darkPlinth)
       plinth.position.set(cx, .09, z)
-      plinth.rotation.y = Math.PI / 8
+      plinth.rotation.y = Math.PI / 4
       g.add(plinth)
       block(cx, z, .88, .88, 4)
     }
@@ -412,4 +418,46 @@ export async function buildInshaatchilar(root: T.Group) {
   track(g, f)
   tunnels(g, f, CEIL)
   platformEndGates(g)
+}
+
+// Over the nave between the column rows: a transverse arch from column head
+// to column head at every column pair, and a shallow vault across each bay
+// between them, all white, under the flat ceiling.
+function naveVaults(g: T.Group, mat: T.Material, step: number) {
+  const springY = 4.72, rise = .32, span = COL_X - .3
+  const archY = (x: number) => springY + rise * Math.sqrt(Math.max(0, 1 - (x / span) ** 2))
+  // Arch band in the x-y plane, extruded along z.
+  const archShape = (depth: number) => {
+    const sh = new T.Shape()
+    sh.moveTo(-span, springY - depth)
+    for (let i = 0; i <= 32; i++) { const x = -span + 2 * span * i / 32; sh.lineTo(x, archY(x) - depth) }
+    for (let i = 32; i >= 0; i--) { const x = -span + 2 * span * i / 32; sh.lineTo(x, CEIL + .01) }
+    sh.closePath(); return sh
+  }
+  const ribGeo = new T.ExtrudeGeometry(archShape(.28), { depth: .5, bevelEnabled: false })
+  const shellGeo = new T.ExtrudeGeometry(archShape(0), { depth: step, bevelEnabled: false })
+  for (let z = -37.2; z <= 37.2; z += step) {
+    const r = new T.Mesh(ribGeo, mat); r.position.z = z - .25; g.add(r)
+    if (z + step <= 37.3) { const v = new T.Mesh(shellGeo, mat); v.position.z = z; g.add(v) }
+  }
+}
+
+// Spherical crystal lantern: a glowing globe inside a cage of brass rings
+// with a crown and a finial, on a chain.
+const lanternGlow = new T.MeshStandardMaterial({ color: 0xfffaf0, emissive: 0xfff2dc, emissiveIntensity: 3.2, roughness: .2 })
+function crystalLantern(g: T.Group, z: number) {
+  const y = CEIL - 1.35
+  rod(g, bronze, 0, CEIL - .05, z, 0, y + .62, z, .018, 6)
+  const globe = new T.Mesh(new T.IcosahedronGeometry(.44, 2), lanternGlow); globe.position.set(0, y, z); g.add(globe)
+  for (let k = 0; k < 6; k++) {
+    const r = new T.Mesh(new T.TorusGeometry(.5, .012, 6, 40), bronze)
+    r.position.set(0, y, z); r.rotation.y = k * Math.PI / 6; g.add(r)
+  }
+  for (const h of [-.25, 0, .25]) {
+    const rr = Math.sqrt(.25 - h * h)
+    const r = new T.Mesh(new T.TorusGeometry(rr, .012, 6, 40), bronze)
+    r.rotation.x = Math.PI / 2; r.position.set(0, y + h, z); g.add(r)
+  }
+  const crown = new T.Mesh(new T.CylinderGeometry(.16, .26, .14, 12), bronze); crown.position.set(0, y + .55, z); g.add(crown)
+  const fin = new T.Mesh(new T.ConeGeometry(.06, .2, 10), bronze); fin.rotation.x = Math.PI; fin.position.set(0, y - .6, z); g.add(fin)
 }
