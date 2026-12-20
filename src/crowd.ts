@@ -22,6 +22,26 @@ const LOOP:Record<Clip,boolean>={Idle:true,Walk:true,SitDown:false,Seated:true,S
 const STRIDE=.69, SEAT_H=.40, SEAT_BACK=.32, SIT_TIME=1.5
 const FPS=30, NEAR=8
 
+// Everyone is built from one model, so dress each passenger differently:
+// a top, trousers and shoes from what people wear on the Baku Metro.
+const TOPS=['#1c1c1f','#f1efe9','#2d4a7a','#7a1f2b','#3f5a3a','#c9b48c','#5b5f66','#1f3d5c','#d97b3a','#8a8fa0','#ece0c8','#4a2f45','#2a6f73','#b23a3a']
+const BOTTOMS=['#2b2e33','#1d2a44','#3b4a68','#5a5048','#1a1a1c','#7a7468','#2f3b2e','#c9bda4']
+const SHOES=['#f2f2ef','#1b1b1c','#6b4a32','#d9d6cf','#2f3542']
+type Outfit={top:T.Color,bottom:T.Color,shoe:T.Color}
+const part=(name:string)=>/^(Tee|Sleeve)/.test(name)?'top':/^Joggers/.test(name)?'bottom':/^(Sneaker|Lace)/.test(name)?'shoe':null
+function outfitFor(k:number):Outfit{
+  const r=(n:number)=>((Math.sin(k*12.9898+n*78.233)*43758.5453)%1+1)%1
+  const pick=(list:string[],n:number)=>new T.Color(list[Math.floor(r(n)*list.length)])
+  return {top:pick(TOPS,1),bottom:pick(BOTTOMS,2),shoe:pick(SHOES,3)}
+}
+// Plain cloth: the texture would multiply the colour back to the model's own.
+function dressable(m:T.Material, key:string){
+  const mat=m as T.MeshStandardMaterial
+  if(key==='top'){mat.map=null;mat.color.set('#ffffff');mat.roughness=.85}
+  else mat.color.set('#ffffff')
+  mat.needsUpdate=true
+}
+
 type Piece={geometry:T.BufferGeometry,material:T.Material,bone:number,pre:T.Matrix4}
 // Split each skinned mesh by triangle into rigid pieces that follow the
 // bone with the most weight, with geometry in bind space.
@@ -140,8 +160,12 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
   const tables=sampleClips(far.scene,far.animations,bones,inverses)
   const group=new T.Group()
   const draw:{piece:Piece,mesh:T.InstancedMesh}[]=[]
+  const outfits=Array.from({length:N},(_,k)=>outfitFor(k))
   for (const piece of rigidPieces(far.scene,bones)) {
+    const key=part(piece.material.name)
+    if(key){piece.material=piece.material.clone();dressable(piece.material,key)}
     const mesh=new T.InstancedMesh(piece.geometry,piece.material,N)
+    if(key) for (let k=0;k<N;k++) mesh.setColorAt(k,outfits[k][key as keyof Outfit])
     mesh.frustumCulled=false
     mesh.castShadow=false
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -154,7 +178,10 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
   const slots=Array.from({length:NEAR},()=>{
     const root=cloneSkinned(near.scene)
     root.visible=false
-    root.traverse(o=>{if(o instanceof T.Mesh){o.frustumCulled=false;o.castShadow=false}})
+    const clothMeshes:{mesh:T.Mesh,key:keyof Outfit}[]=[]
+    root.traverse(o=>{if(o instanceof T.Mesh){o.frustumCulled=false;o.castShadow=false
+      const key=part((o.material as T.Material).name)
+      if(key){o.material=(o.material as T.Material).clone();dressable(o.material,key);clothMeshes.push({mesh:o,key:key as keyof Outfit})}}})
     scene.add(root)
     lightMaterials(root as T.Group,probes,true)
     const mixer=new T.AnimationMixer(root)
@@ -166,7 +193,9 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
       action.play(); action.setEffectiveWeight(0)
       actions[c]=action
     }
-    return {root,mixer,actions,agent:-1}
+    // The station lighting swaps in its own materials: colour those.
+    const cloth=clothMeshes.map(({mesh,key})=>({mat:mesh.material as T.MeshStandardMaterial,key}))
+    return {root,mixer,actions,agent:-1,cloth,dressed:-1}
   })
 
   const agents:Agent[]=Array.from({length:N},()=>({
@@ -439,6 +468,7 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     for (const s of slots) {
       if (s.agent<0) continue
       const a=agents[s.agent]
+      if(s.dressed!==s.agent){s.dressed=s.agent;const o=outfits[s.agent];for(const c of s.cloth)c.mat.color.copy(o[c.key])}
       s.root.visible=true
       s.root.position.set(a.x,a.y,a.z)
       s.root.rotation.y=a.heading
