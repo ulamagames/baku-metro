@@ -6,7 +6,7 @@ import {
   materialMetalness, materialReference, materialRoughness, max, min, mix, mod, normalView, normalWorld,
   normalWorldGeometry, normalize, pmremTexture, positionViewDirection, positionWorld,
   pow4, roughness, select, sign, sin, smoothstep, step, texture, texture3D, uv, vec2, vec3, vec4,
-  uniform, positionLocal, modelWorldMatrix, modelWorldMatrixInverse
+  uniform, positionLocal, positionPrevious, modelWorldMatrix, modelWorldMatrixInverse
 } from 'three/tsl'
 
 // Curves in the running tunnels, drawn by bending the world around the
@@ -18,11 +18,18 @@ export const bend={k:uniform(0), g:uniform(0), z:uniform(0)}
 // there, so curves never carry a surface out of its light field.
 const straightD=positionWorld.z.sub(bend.z)
 export const straightWorld=positionWorld.sub(vec3(bend.k.mul(straightD.mul(straightD)),bend.g.mul(straightD.mul(straightD)).negate(),0))
+// Last frame's bend: temporal AA reprojects each pixel to where it was a
+// frame ago, so the previous position must be bent the way it was then.
+export const bendPrev={k:uniform(0), g:uniform(0), z:uniform(0)}
+const bendOffset=(p:any,b:typeof bend)=>{
+  const dz=modelWorldMatrix.mul(vec4(p,1)).z.sub(b.z), d2=dz.mul(dz)
+  return modelWorldMatrixInverse.mul(vec4(b.k.mul(d2),b.g.mul(d2).negate(),0,0)).xyz
+}
 export function bentPosition() {
-  const wp=modelWorldMatrix.mul(vec4(positionLocal,1)).xyz
-  const dz=wp.z.sub(bend.z), d2=dz.mul(dz)
-  const off=vec3(bend.k.mul(d2),bend.g.mul(d2).negate(),0)
-  return positionLocal.add(modelWorldMatrixInverse.mul(vec4(off,0)).xyz)
+  return Fn(()=>{
+    positionPrevious.assign(positionPrevious.add(bendOffset(positionPrevious,bendPrev)))
+    return positionLocal.add(bendOffset(positionLocal,bend))
+  })()
 }
 import { cells, origin, pitch, trainLength, nose, sunDir, summerSun } from './daylight'
 import { reflectionFloor } from './waterline'

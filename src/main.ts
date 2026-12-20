@@ -24,7 +24,7 @@ import { checkTextureSupport, readTexture } from './ktx'
 import { loadSurfaces, scuffMap, setScuffMap, sharedSurfaceSources } from './surface'
 import { compressCanvases, prewarmCompression, releaseCompression, releaseUploadedCpuMemory } from './compress'
 import { perfMonitor } from './perf'
-import { bend, lightMaterials, loadProbes } from './materials'
+import { bend, bendPrev, lightMaterials, loadProbes } from './materials'
 import { optics } from './optics'
 import { walker } from './walk'
 import { passingTrain } from './train'
@@ -469,6 +469,7 @@ async function boot() {
     if(noBend)return
     // Only on a train: on foot the far ends of the station (escalators, vestibule) stay straight.
     const z=camera.position.z, fade=driver.active||ride.aboard>=0?T.MathUtils.smoothstep(Math.abs(z),62,115):0
+    bendPrev.k.value=bend.k.value; bendPrev.g.value=bend.g.value; bendPrev.z.value=bend.z.value
     bend.z.value=z
     bend.k.value=3.2e-4*Math.sin(z*Math.PI*2/330+.8)*fade
     bend.g.value=1.5e-5*Math.sin(z*Math.PI*2/520)*fade
