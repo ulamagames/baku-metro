@@ -46,7 +46,7 @@ createServer(async (req, res) => {
     const { on } = await body(req)
     if (on === false) stars.delete(v); else stars.add(v)
     save()
-    return json(res, 200, { stars: stars.size, starred: stars.has(v) })
+    return json(res, 200, { online: online(), stars: stars.size, starred: stars.has(v) })
   }
   json(res, 404, { error: 'not found' })
 }).listen(PORT, '127.0.0.1', () => console.log('metro-live on', PORT))

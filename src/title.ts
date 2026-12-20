@@ -183,8 +183,9 @@ export function titleScreen(): Promise<void> {
 
   const show = (s: Stats | null) => {
     if (!s) return
-    online.querySelector('b')!.textContent = String(Math.max(1, s.online))
-    star.querySelector('b')!.textContent = String(s.stars)
+    // Each reply may carry only some of the numbers; update what came.
+    if (Number.isFinite(s.online)) online.querySelector('b')!.textContent = String(Math.max(1, s.online))
+    if (Number.isFinite(s.stars)) star.querySelector('b')!.textContent = String(s.stars)
     if (s.starred !== undefined) star.setAttribute('aria-pressed', String(s.starred))
   }
   void api('stats').then(show)
