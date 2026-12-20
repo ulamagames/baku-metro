@@ -7,8 +7,7 @@ import {
   panel, floorPlane, archOutline, onWall, metreUVs, archedWall, archFrame, sweep,
   centralVault, escalators, servicePlate,
   sideHalls, track, tunnels, poster, platformEndGates, stationNameplate,
-  steel, doorRed, bronze, darkBronze, bulb, cupGlow, inlay,
-} from './baku'
+  steel, doorRed, bronze, darkBronze, bulb, cupGlow, inlay, photo } from './baku'
 
 // Elmlər Akademiyası, Baku Metro (opened 31 December 1985).
 // Built from real interior photos:
@@ -137,34 +136,7 @@ function pylonsElmler(root:T.Group, f:Finishes) {
   }
 }
 
-function scienceMural() {
-  return label(1024,1024,c=>{
-    const g=c.createLinearGradient(0,0,0,1024)
-    g.addColorStop(0,'#2e261f')
-    g.addColorStop(0.5,'#4a3c2f')
-    g.addColorStop(1,'#241d17')
-    c.fillStyle=g; c.fillRect(0,0,1024,1024)
-    c.strokeStyle='#d4ad5a'; c.lineWidth=14
-    c.strokeRect(36,36,952,952)
-    c.save(); c.translate(512,420)
-    // Stylized atomic/scientific orbital rings + 8-pointed star.
-    c.strokeStyle='#e8c97a'; c.lineWidth=8
-    for (const rot of [0, Math.PI/3, -Math.PI/3]) {
-      c.save(); c.rotate(rot)
-      c.beginPath(); c.ellipse(0,0,220,76,0,0,Math.PI*2); c.stroke()
-      c.restore()
-    }
-    c.fillStyle='#f4dfb0'
-    c.beginPath(); c.arc(0,0,34,0,Math.PI*2); c.fill()
-    c.restore()
-    c.fillStyle='#f6e6c2'; c.textAlign='center'; c.textBaseline='middle'
-    c.font='700 72px Georgia, serif'; c.fillText('ELMLƏR',512,730)
-    c.fillText('AKADEMİYASI',512,820)
-    c.fillStyle='#c9a45c'; c.font='600 38px Arial, sans-serif'; c.fillText('1985',512,900)
-  })
-}
-
-function hallEndsElmler(root:T.Group, f:Finishes) {
+function hallEndsElmler(root:T.Group, f:Finishes, muralMat:T.Material) {
   const outline = (holes:T.Vector2[][]=[])=>{
     const pts=[new T.Vector2(-hall.half,0),new T.Vector2(hall.half,0)]
     for (const p of Array.from({length:37},(_,i)=>{
@@ -178,7 +150,7 @@ function hallEndsElmler(root:T.Group, f:Finishes) {
   const dead = new T.Mesh(outline(),f.marble)
   dead.position.z=-hall.hallEnd
   root.add(dead)
-  const panelMesh = new T.Mesh(new T.PlaneGeometry(3.2,4.2),scienceMural())
+  const panelMesh = new T.Mesh(new T.PlaneGeometry(3.2,4.2),muralMat)
   panelMesh.position.set(0,2.7,-hall.hallEnd+.02)
   root.add(panelMesh)
   box(root,darkPlinth,0,.25,-hall.hallEnd+.04,3.6,.5,.08)
@@ -205,6 +177,7 @@ function hallEndsElmler(root:T.Group, f:Finishes) {
 }
 
 export async function buildElmler(root:T.Group) {
+  const muralMat = await photo('elmler-mural', .38)
   const f = materialsElmler()
   const g = new T.Group()
   g.name = 'Elmlər Akademiyası'
@@ -213,7 +186,7 @@ export async function buildElmler(root:T.Group) {
   centralWallsElmler(g,f)
   centralVault(g,f)
   chandeliersElmler(g)
-  hallEndsElmler(g,f)
+  hallEndsElmler(g,f,muralMat)
   pylonsElmler(g,f)
   sideHalls(g,f,stationNameplate('ELMLƏR AKADEMİYASI'),[poster(0),poster(1),poster(2)],{here:'Elmlər Akademiyası'})
   track(g,f)

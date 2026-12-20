@@ -6,8 +6,7 @@ import {
   materials as baseMaterials, type Finishes,
   floorPlane, archOutline, metreUVs,
   servicePlate, sideHalls, track, tunnels, poster, platformEndGates, stationNameplate,
-  steel, doorRed, tube,
-} from './baku'
+  steel, doorRed, tube, photo } from './baku'
 
 // Gənclik, Baku Metro (opened 6 November 1967; architect Konstantin Senchikhin).
 // Built from the real interior photos:
@@ -261,28 +260,6 @@ function columnsAndVaultsGanclik(root:T.Group, f:Finishes) {
   }
 }
 
-function youthMural() {
-  return label(1024,1024,c=>{
-    const g=c.createLinearGradient(0,0,0,1024)
-    g.addColorStop(0,'#d8c7aa')
-    g.addColorStop(0.5,'#be9f74')
-    g.addColorStop(1,'#8f734e')
-    c.fillStyle=g; c.fillRect(0,0,1024,1024)
-    c.strokeStyle='#5a452c'; c.lineWidth=16
-    c.strokeRect(32,32,960,960)
-    const colors=['#a84b36','#d9a441','#3f6a58','#4a5f7a','#dfd2bc']
-    for (let i=0;i<12;i++) {
-      c.fillStyle=colors[i%colors.length]
-      c.beginPath()
-      c.arc(200+(i%4)*205,220+Math.floor(i/4)*180,64,0,Math.PI*2)
-      c.fill()
-    }
-    c.fillStyle='#2a2016'; c.textAlign='center'; c.textBaseline='middle'
-    c.font='700 104px Georgia, serif'; c.fillText('GƏNCLİK',512,780)
-    c.fillStyle='#4a3826'; c.font='600 44px Arial, sans-serif'; c.fillText('1967',512,880)
-  })
-}
-
 function stairsGanclik(root:T.Group, f:Finishes) {
   const z0=hall.hallEnd, z1=z0+1.5, z2=z1+8, z3=z2+4.5, rise=3.6
   const w=6.4, hw=w/2, ceilH=rise+3.3
@@ -331,7 +308,7 @@ function stairsGanclik(root:T.Group, f:Finishes) {
   root.add(signMesh)
 }
 
-function hallEndsGanclik(root:T.Group, f:Finishes) {
+function hallEndsGanclik(root:T.Group, f:Finishes, muralMat:T.Material) {
   const depth=hall.platformEnd-hall.hallEnd
   const deadZ=-(hall.hallEnd+depth/2)
   const exitZ=hall.hallEnd+depth/2
@@ -340,7 +317,7 @@ function hallEndsGanclik(root:T.Group, f:Finishes) {
   box(root,darkGranite,0,.09,deadZ,2*hall.pylon+.04,.18,depth+.04)
   block(0,deadZ,2*hall.pylon,depth,CEIL)
 
-  const panelMesh=new T.Mesh(new T.PlaneGeometry(3.2,3.8),youthMural())
+  const panelMesh=new T.Mesh(new T.PlaneGeometry(3.2,3.8),muralMat)
   panelMesh.position.set(0,2.5,-hall.hallEnd+.02)
   root.add(panelMesh)
   for (const x of [-2.2,2.2]) {
@@ -492,13 +469,14 @@ export function shallowEndBlocksAndStairs(
 }
 
 export async function buildGanclik(root:T.Group) {
+  const muralMat = await photo('ganclik-mural', .38)
   const f=materialsGanclik()
   const g=new T.Group()
   g.name='Gənclik'
   root.add(g)
   floorGanclik(g,f)
   columnsAndVaultsGanclik(g,f)
-  hallEndsGanclik(g,f)
+  hallEndsGanclik(g,f,muralMat)
   sideHalls(g,f,stationNameplate('GƏNCLİK'),[poster(0),poster(1),poster(2)],{vault:'flat',lamp:false,wallTop:CEIL,here:'Gənclik'})
   track(g,f)
   tunnels(g,f,CEIL)

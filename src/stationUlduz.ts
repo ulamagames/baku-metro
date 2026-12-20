@@ -3,8 +3,7 @@ import { box, paint, label, block } from './parts'
 import { concrete } from './surface'
 import {
   hall, materials as baseMaterials,
-  floorPlane, sideHalls, track, tunnels, poster, platformEndGates, stationNameplate,
-} from './baku'
+  floorPlane, sideHalls, track, tunnels, poster, platformEndGates, stationNameplate, photo } from './baku'
 import { shallowEndBlocksAndStairs } from './stationGanclik'
 
 // Ulduz, Baku Metro (opened 5 May 1970; architect Ənvər Qasımzadə).
@@ -35,29 +34,8 @@ function materialsUlduz() {
   return { ...base, marble, pylonMarble, trackMarble, floor, sideFloor, passageFloor, edgeStone, plinthStone, vault, ribs }
 }
 
-function ulduzMural() {
-  return label(1024,1024,c=>{
-    const g=c.createLinearGradient(0,0,0,1024)
-    g.addColorStop(0,'#1b2738'); g.addColorStop(0.5,'#263850'); g.addColorStop(1,'#141d29')
-    c.fillStyle=g; c.fillRect(0,0,1024,1024)
-    c.strokeStyle='#b8c8dc'; c.lineWidth=14; c.strokeRect(36,36,952,952)
-    // Bright 8-pointed star motif ("Ulduz" = Star).
-    c.save(); c.translate(512,420)
-    c.fillStyle='#dce9f8'
-    c.beginPath()
-    for (let i=0;i<16;i++) {
-      const a=i*Math.PI/8, r=i%2===0?190:78
-      if (i===0) c.moveTo(Math.cos(a)*r,Math.sin(a)*r)
-      else c.lineTo(Math.cos(a)*r,Math.sin(a)*r)
-    }
-    c.closePath(); c.fill(); c.restore()
-    c.fillStyle='#f0f5fa'; c.textAlign='center'; c.textBaseline='middle'
-    c.font='700 108px Georgia, serif'; c.fillText('ULDUZ',512,760)
-    c.fillStyle='#a8bed6'; c.font='600 46px Arial, sans-serif'; c.fillText('1970',512,860)
-  })
-}
-
 export async function buildUlduz(root:T.Group) {
+  const muralMat = await photo('ulduz-mural', .38)
   const f = materialsUlduz()
   const g = new T.Group()
   g.name = 'Ulduz'
@@ -96,7 +74,7 @@ export async function buildUlduz(root:T.Group) {
     }
   }
 
-  shallowEndBlocksAndStairs(g,f,CEIL,darkPlinth,ulduzMural(),'Heydər Əliyev pr.','Ulduz')
+  shallowEndBlocksAndStairs(g,f,CEIL,darkPlinth,muralMat,'Heydər Əliyev pr.','Ulduz')
   sideHalls(g,f,stationNameplate('ULDUZ'),[poster(0),poster(1),poster(2)],{vault:'flat',lamp:false,wallTop:CEIL,here:'Ulduz'})
   track(g,f)
   tunnels(g,f,CEIL)

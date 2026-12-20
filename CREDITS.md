@@ -10,6 +10,23 @@
 - Neftçilər station real Oil Rocks (Neft Daşları) heritage photos (`public/mosaics/neftchilar-*.jpg`), cropped/resized from Wikimedia Commons:
   - [Возле Нефтяные Камни Закат.jpg](https://commons.wikimedia.org/wiki/File:%D0%92%D0%BE%D0%B7%D0%BB%D0%B5_%D0%9D%D0%B5%D1%84%D1%82%D1%8F%D0%BD%D1%8B%D0%B5_%D0%9A%D0%B0%D0%BC%D0%BD%D0%B8_%D0%97%D0%B0%D0%BA%D0%B0%D1%82.jpg) by Mushfiq1124, CC BY-SA 4.0
   - [Oil Rocks estacades.jpg](https://commons.wikimedia.org/wiki/File:Oil_Rocks_estacades.jpg) and [Oil Rocks docks.jpg](https://commons.wikimedia.org/wiki/File:Oil_Rocks_docks.jpg) by Interfase, Public Domain
+- Remaining 17 station heritage/architecture photos (`public/mosaics/*-mural.jpg`), cropped/resized from Wikimedia Commons:
+  - `memarecemi-mural.jpg`: [Momine Khatun Mausoleum in Nakhchivan City](https://commons.wikimedia.org/wiki/File:Momine_Khatun_Mausoleum_in_Nakhchivan_City,_Nakhchivan_Autonomous_Republic,_Azerbaijan.jpg), CC BY-SA 3.0
+  - `azadliq-mural.jpg`: [Azadlıq meydanı - panoramio.jpg](https://commons.wikimedia.org/wiki/File:Azadl%C4%B1q_meydan%C4%B1_-_panoramio.jpg), CC BY-SA 3.0
+  - `nasimi-mural.jpg`: [Monument of Imadaddin Nasimi.jpg](https://commons.wikimedia.org/wiki/File:Monument_of_Imadaddin_Nasimi.jpg), CC BY-SA 4.0
+  - `20yanvar-mural.jpg`: [Shahidlar Monument, Baku 02.jpg](https://commons.wikimedia.org/wiki/File:Shahidlar_Monument,_Baku_02.jpg), CC BY 4.0
+  - `inshaatchilar-mural.jpg`: [Baku panorama (2012).jpg](https://commons.wikimedia.org/wiki/File:Baku_panorama_(2012).jpg), CC BY-SA 4.0
+  - `elmler-mural.jpg`: [Presidium of Azerbaijan National Academy of Sciences.JPG](https://commons.wikimedia.org/wiki/File:Presidium_of_Azerbaijan_National_Academy_of_Sciences.JPG), CC BY-SA 3.0
+  - `28may-mural.jpg`: [Flag of Azerbaijan Republic made by Mammad Amin Rasulzade.jpg](https://commons.wikimedia.org/wiki/File:Flag_of_Azerbaijan_Republic_made_by_Mammad_Amin_Rasulzade.jpg), Public Domain
+  - `ganclik-mural.jpg`: [Баку Станція метро Гянджлік.jpg](https://commons.wikimedia.org/wiki/File:%D0%91%D0%B0%D0%BA%D1%83_%D0%A1%D1%82%D0%B0%D0%BD%D1%86%D1%96%D1%8F_%D0%BC%D0%B5%D1%82%D1%80%D0%BE_%D0%93%D1%8F%D0%BD%D0%B4%D0%B6%D0%BB%D1%96%D0%BA.jpg), CC BY-SA 3.0
+  - `narimanov-mural.jpg`: [Nəriman Nərimanov Heykəli.jpg](https://commons.wikimedia.org/wiki/File:N%C9%99riman_N%C9%99rimanov_Heyk%C9%99li.jpg), CC BY-SA 4.0
+  - `ulduz-mural.jpg`: [Ulduz stations in Baku.jpg](https://commons.wikimedia.org/wiki/File:Ulduz_stations_in_Baku.jpg), CC BY-SA 4.0
+  - `koroglu-mural.jpg`: [Koroglu by A. Hajiyev.jpg](https://commons.wikimedia.org/wiki/File:Koroglu_by_A._Hajiyev.jpg), Public Domain
+  - `qaraqarayev-mural.jpg`: [Composer Gara Garayev.jpg](https://commons.wikimedia.org/wiki/File:Composer_Gara_Garayev.jpg), Public Domain
+  - `xalqlar-mural.jpg`: [Xalqlar dostluğu metrosu 2016.04.15.jpg](https://commons.wikimedia.org/wiki/File:Xalqlar_dostlu%C4%9Fu_metrosu_2016.04.15.jpg), CC BY-SA 4.0
+  - `ahmadli-mural.jpg`: [Əhmədli, Baku.jpg](https://commons.wikimedia.org/wiki/File:%C6%8Fhm%C9%99dli,_Baku.jpg), CC BY-SA 4.0
+  - `haziaslanov-mural.jpg`: [Hazi Aslanov (1944).jpg](https://commons.wikimedia.org/wiki/File:Hazi_Aslanov_(1944).jpg), Public Domain
+  - `sahil-mural.jpg`: [Sahil metro station 4.jpg](https://commons.wikimedia.org/wiki/File:Sahil_metro_station_4.jpg), CC BY-SA 4.0
 - [Poly Haven](https://polyhaven.com/license), CC0: [Marble 01](https://polyhaven.com/a/marble_01), [Terrazzo Tiles](https://polyhaven.com/a/terrazzo_tiles), [Granite Tile 03](https://polyhaven.com/a/granite_tile_03), [White Plaster 02](https://polyhaven.com/a/white_plaster_02).
 - Original project: [norio/tokyo-platform](https://github.com/norio/tokyo-platform), MIT.
 

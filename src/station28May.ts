@@ -7,8 +7,7 @@ import {
   panel, floorPlane, archOutline, onWall, metreUVs, archedWall, archFrame, sweep,
   centralVault, escalators, servicePlate, sideVaultPoint,
   sideHalls, track, tunnels, poster, platformEndGates, stationNameplate,
-  steel, doorRed, bandGlow, darkBronze,
-} from './baku'
+  steel, doorRed, bandGlow, darkBronze, photo } from './baku'
 
 // 28 May, Baku Metro (opened 6 November 1967; renovated 2013-2015).
 // Built to match the real station interior:
@@ -242,41 +241,7 @@ function pylons28May(root:T.Group, f:Finishes) {
   }
 }
 
-function independenceMural() {
-  return label(1024,1024,c=>{
-    const g=c.createLinearGradient(0,0,0,1024)
-    g.addColorStop(0,'#1e2938')
-    g.addColorStop(0.5,'#2b3748')
-    g.addColorStop(1,'#18202c')
-    c.fillStyle=g; c.fillRect(0,0,1024,1024)
-    c.strokeStyle='#c9a24a'; c.lineWidth=16
-    c.strokeRect(36,36,952,952)
-    c.lineWidth=6
-    c.strokeRect(60,60,904,904)
-    c.save()
-    c.translate(512,440)
-    c.fillStyle='#e5c16c'
-    c.beginPath(); c.arc(-20,0,130,0,Math.PI*2); c.fill()
-    c.fillStyle='#243040'
-    c.beginPath(); c.arc(18,0,104,0,Math.PI*2); c.fill()
-    c.fillStyle='#e5c16c'
-    c.save(); c.translate(92,0)
-    c.beginPath()
-    for (let i=0;i<16;i++) {
-      const a=i*Math.PI/8, r=i%2===0?52:24
-      if (i===0) c.moveTo(Math.cos(a)*r,Math.sin(a)*r)
-      else c.lineTo(Math.cos(a)*r,Math.sin(a)*r)
-    }
-    c.closePath(); c.fill(); c.restore()
-    c.restore()
-    c.fillStyle='#f3dfb0'; c.textAlign='center'; c.textBaseline='middle'
-    c.font='700 108px Georgia, serif'; c.fillText('28 MAY',512,720)
-    c.fillStyle='#c9a24a'; c.font='600 54px Georgia, serif'; c.fillText('1918 — 1920',512,820)
-    c.fillStyle='#aeb8c4'; c.font='500 32px Arial, sans-serif'; c.fillText('AZƏRBAYCAN XALQ CÜMHURİYYƏTİ',512,900)
-  })
-}
-
-function hallEnds28May(root:T.Group, f:Finishes) {
+function hallEnds28May(root:T.Group, f:Finishes, muralMat:T.Material) {
   const outline = (holes:T.Vector2[][]=[])=>{
     const pts=[new T.Vector2(-hall.half,0),new T.Vector2(hall.half,0)]
     for (const p of Array.from({length:37},(_,i)=>{
@@ -290,7 +255,7 @@ function hallEnds28May(root:T.Group, f:Finishes) {
   const dead = new T.Mesh(outline(),f.marble)
   dead.position.z=-hall.hallEnd
   root.add(dead)
-  const panelMesh = new T.Mesh(new T.PlaneGeometry(3.2,4.2),independenceMural())
+  const panelMesh = new T.Mesh(new T.PlaneGeometry(3.2,4.2),muralMat)
   panelMesh.position.set(0,2.7,-hall.hallEnd+.02)
   root.add(panelMesh)
   box(root,darkPlinth,0,.25,-hall.hallEnd+.04,3.6,.5,.08)
@@ -343,6 +308,7 @@ function hallEnds28May(root:T.Group, f:Finishes) {
 }
 
 export async function build28May(root:T.Group) {
+  const muralMat = await photo('28may-mural', .38)
   const f = materials28May()
   const g = new T.Group()
   g.name = '28 May'
@@ -351,7 +317,7 @@ export async function build28May(root:T.Group) {
   centralWalls28May(g,f)
   centralVault(g,f)
   ceiling28May(g)
-  hallEnds28May(g,f)
+  hallEnds28May(g,f,muralMat)
   pylons28May(g,f)
   sideHalls(g,f,stationNameplate('28 MAY'),[poster(0),poster(1),poster(2)],{vault:'smooth',lamp:false,here:'28 May'})
   track(g,f)

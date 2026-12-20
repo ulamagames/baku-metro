@@ -1280,7 +1280,7 @@ const PANELS:[string,string][] = [
   ['55','Məcnun və atası'],['56','Yeddi alim'],['57','Fərhad və Şirin'],['58','İsgəndər və çoban'],
   ['59','Nəqqaş Mani'],['60','Xosrov və Şirin'],['61','Fitnə'],['62','Sultan Səncər və qarı'],['75','Fərhad Bisütunda'],
 ]
-async function photo(name:string, roughness=.42) {
+export async function photo(name:string, roughness=.42) {
   const map=await new T.TextureLoader().loadAsync(import.meta.env.BASE_URL+'mosaics/'+name+'.jpg')
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=8

@@ -3,8 +3,7 @@ import { box, paint, label, block } from './parts'
 import { concrete } from './surface'
 import {
   hall, materials as baseMaterials,
-  floorPlane, sideHalls, track, tunnels, poster, platformEndGates, stationNameplate,
-} from './baku'
+  floorPlane, sideHalls, track, tunnels, poster, platformEndGates, stationNameplate, photo } from './baku'
 import { shallowEndBlocksAndStairs } from './stationGanclik'
 
 // Əhmədli, Baku Metro (opened 28 April 1989; architects L. Kochubey & L. Avramenko).
@@ -40,28 +39,8 @@ function materialsAhmadli() {
   return { ...base, marble, pylonMarble, trackMarble, floor, sideFloor, passageFloor, edgeStone, plinthStone, vault, ribs }
 }
 
-function ahmadliMural() {
-  return label(1024, 1024, c => {
-    const g = c.createLinearGradient(0, 0, 0, 1024)
-    g.addColorStop(0, '#3e2c24'); g.addColorStop(0.5, '#5e4236'); g.addColorStop(1, '#2a1d17')
-    c.fillStyle = g; c.fillRect(0, 0, 1024, 1024)
-    c.strokeStyle = '#e6dfd2'; c.lineWidth = 14; c.strokeRect(36, 36, 952, 952)
-    // Stylized hexagonal motif echoing the floor geometry.
-    c.strokeStyle = '#c8aa7e'; c.lineWidth = 10
-    c.beginPath()
-    for (let i = 0; i < 6; i++) {
-      const a = i * Math.PI / 3
-      const x = 512 + Math.cos(a) * 190, y = 390 + Math.sin(a) * 190
-      if (i === 0) c.moveTo(x, y); else c.lineTo(x, y)
-    }
-    c.closePath(); c.stroke()
-    c.fillStyle = '#f6f0e4'; c.textAlign = 'center'; c.textBaseline = 'middle'
-    c.font = '700 104px Georgia, serif'; c.fillText('ƏHMƏDLİ', 512, 740)
-    c.fillStyle = '#d4bca0'; c.font = '600 44px Arial, sans-serif'; c.fillText('1989', 512, 845)
-  })
-}
-
 export async function buildAhmadli(root: T.Group) {
+  const muralMat = await photo('ahmadli-mural', .38)
   const f = materialsAhmadli()
   const g = new T.Group()
   g.name = 'Əhmədli'
@@ -133,7 +112,7 @@ export async function buildAhmadli(root: T.Group) {
     box(g, brownGranite, s * (hall.wall - .025), 3.4, 0, .05, .18, 2 * L)
   }
 
-  shallowEndBlocksAndStairs(g, f, CEIL, darkPlinth, ahmadliMural(), 'Məhəmməd Hadi küç.', 'Sarayevo küç.')
+  shallowEndBlocksAndStairs(g, f, CEIL, darkPlinth, muralMat, 'Məhəmməd Hadi küç.', 'Sarayevo küç.')
   sideHalls(g, f, stationNameplate('ƏHMƏDLİ'), [poster(0), poster(1), poster(2)], { vault: 'flat', lamp: false, wallTop: CEIL, here: 'Əhmədli' })
   track(g, f)
   tunnels(g, f, CEIL)

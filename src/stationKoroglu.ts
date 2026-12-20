@@ -3,8 +3,7 @@ import { box, paint, label, block } from './parts'
 import { concrete } from './surface'
 import {
   hall, materials as baseMaterials,
-  floorPlane, sideHalls, track, tunnels, poster, platformEndGates, stationNameplate,
-} from './baku'
+  floorPlane, sideHalls, track, tunnels, poster, platformEndGates, stationNameplate, photo } from './baku'
 import { shallowEndBlocksAndStairs } from './stationGanclik'
 
 // Koroğlu, Baku Metro (opened 6 November 1972 as "Məşədi Əzizbəyov"; reconstructed 2011).
@@ -56,22 +55,8 @@ function materialsKoroglu() {
   return { ...base, marble, pylonMarble, trackMarble, floor, sideFloor, passageFloor, edgeStone, plinthStone, plaster, vault, ribs }
 }
 
-function korogluMural() {
-  return label(1024, 1024, c => {
-    const g = c.createLinearGradient(0, 0, 0, 1024)
-    g.addColorStop(0, '#182126'); g.addColorStop(0.5, '#26343c'); g.addColorStop(1, '#12181c')
-    c.fillStyle = g; c.fillRect(0, 0, 1024, 1024)
-    c.strokeStyle = '#9aa8b2'; c.lineWidth = 14; c.strokeRect(36, 36, 952, 952)
-    // Stylized geometric arch & light motif matching the reconstructed station.
-    c.strokeStyle = '#4f9c74'; c.lineWidth = 10
-    c.beginPath(); c.moveTo(220, 620); c.lineTo(512, 230); c.lineTo(804, 620); c.stroke()
-    c.fillStyle = '#eef4f6'; c.textAlign = 'center'; c.textBaseline = 'middle'
-    c.font = '700 104px Georgia, serif'; c.fillText('KOROĞLU', 512, 480)
-    c.fillStyle = '#8ec7aa'; c.font = '600 44px Arial, sans-serif'; c.fillText('1972 · 2011', 512, 710)
-  })
-}
-
 export async function buildKoroglu(root: T.Group) {
+  const muralMat = await photo('koroglu-mural', .38)
   const f = materialsKoroglu()
   const g = new T.Group()
   g.name = 'Koroğlu'
@@ -141,7 +126,7 @@ export async function buildKoroglu(root: T.Group) {
     box(g, wallSplit, s * (hall.wall - .02), .34, 0, .04, .08, 2 * L)
   }
 
-  shallowEndBlocksAndStairs(g, f, CEIL, darkPlinth, korogluMural(), 'Heydər Əliyev pr.', 'Nəqliyyat Qovşağı')
+  shallowEndBlocksAndStairs(g, f, CEIL, darkPlinth, muralMat, 'Heydər Əliyev pr.', 'Nəqliyyat Qovşağı')
   sideHalls(g, f, stationNameplate('KOROĞLU'), [poster(0), poster(1), poster(2)], { vault: 'flat', lamp: false, wallTop: CEIL, here: 'Koroğlu' })
   track(g, f)
   tunnels(g, f, CEIL)

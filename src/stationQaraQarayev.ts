@@ -3,8 +3,7 @@ import { box, paint, label, block } from './parts'
 import { concrete } from './surface'
 import {
   hall, materials as baseMaterials,
-  floorPlane, sideHalls, track, tunnels, poster, platformEndGates, stationNameplate,
-} from './baku'
+  floorPlane, sideHalls, track, tunnels, poster, platformEndGates, stationNameplate, photo } from './baku'
 import { shallowEndBlocksAndStairs } from './stationGanclik'
 
 // Qara Qarayev, Baku Metro (opened 6 November 1972 as "Avrora", renamed 1991;
@@ -63,32 +62,8 @@ function materialsQaraQarayev() {
   return { ...base, marble, pylonMarble, trackMarble, floor, sideFloor, passageFloor, edgeStone, plinthStone, vault, ribs }
 }
 
-function composerMural() {
-  return label(1024, 1024, c => {
-    const g = c.createLinearGradient(0, 0, 0, 1024)
-    g.addColorStop(0, '#2e2219'); g.addColorStop(0.5, '#473324'); g.addColorStop(1, '#211812')
-    c.fillStyle = g; c.fillRect(0, 0, 1024, 1024)
-    c.strokeStyle = '#d6b46c'; c.lineWidth = 14; c.strokeRect(36, 36, 952, 952)
-    // Musical staff motif honoring Azerbaijani composer Qara Qarayev.
-    c.strokeStyle = 'rgba(214,180,108,0.45)'; c.lineWidth = 4
-    for (let i = 0; i < 5; i++) {
-      const y = 300 + i * 32
-      c.beginPath(); c.moveTo(140, y); c.lineTo(884, y); c.stroke()
-    }
-    c.fillStyle = '#e6c882'
-    for (const [x, y] of [[280, 396], [420, 364], [560, 332], [700, 396]]) {
-      c.beginPath(); c.ellipse(x, y, 24, 17, -0.3, 0, Math.PI * 2); c.fill()
-      c.fillRect(x + 20, y - 92, 6, 92)
-    }
-    c.fillStyle = '#f8ecd0'; c.textAlign = 'center'; c.textBaseline = 'middle'
-    c.font = '700 84px Georgia, serif'
-    c.fillText('QARA', 512, 600)
-    c.fillText('QARAYEV', 512, 695)
-    c.fillStyle = '#c8aa66'; c.font = '600 44px Arial, sans-serif'; c.fillText('1918–1982', 512, 815)
-  })
-}
-
 export async function buildQaraQarayev(root: T.Group) {
+  const muralMat = await photo('qaraqarayev-mural', .38)
   const f = materialsQaraQarayev()
   const g = new T.Group()
   g.name = 'Qara Qarayev'
@@ -156,7 +131,7 @@ export async function buildQaraQarayev(root: T.Group) {
     box(g, warmFrame, s * (hall.wall - .03), 3.36, 0, .06, .12, 2 * L)
   }
 
-  shallowEndBlocksAndStairs(g, f, CEIL, darkPlinth, composerMural(), 'Qara Qarayev pr.', 'İmran Qasımov küç.')
+  shallowEndBlocksAndStairs(g, f, CEIL, darkPlinth, muralMat, 'Qara Qarayev pr.', 'İmran Qasımov küç.')
   sideHalls(g, f, stationNameplate('QARA QARAYEV'), [poster(0), poster(1), poster(2)], { vault: 'flat', lamp: false, wallTop: CEIL, here: 'Qara Qarayev' })
   track(g, f)
   tunnels(g, f, CEIL)

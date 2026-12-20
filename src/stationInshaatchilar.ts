@@ -3,8 +3,7 @@ import { box, rod, ball, paint, label, block, random } from './parts'
 import {
   hall, materials as baseMaterials,
   floorPlane, sideHalls, track, tunnels, poster, platformEndGates, stationNameplate,
-  doorRed, steel, tube,
-} from './baku'
+  doorRed, steel, tube, photo } from './baku'
 
 // İnşaatçılar, Baku Metro (opened 31 December 1985).
 // Built 1:1 from real interior & exit photographs:
@@ -165,18 +164,6 @@ function materialsInshaatchilar() {
   return { ...base, marble, pylonMarble, trackMarble, floor, sideFloor, passageFloor, edgeStone, plinthStone, plaster, vault, ribs }
 }
 
-function buildersMural() {
-  return label(1024, 1024, c => {
-    const g = c.createLinearGradient(0, 0, 0, 1024)
-    g.addColorStop(0, '#2e353d'); g.addColorStop(0.5, '#45505c'); g.addColorStop(1, '#242a30')
-    c.fillStyle = g; c.fillRect(0, 0, 1024, 1024)
-    c.strokeStyle = '#c9a252'; c.lineWidth = 16; c.strokeRect(36, 36, 952, 952)
-    c.fillStyle = '#f4e6c4'; c.textAlign = 'center'; c.textBaseline = 'middle'
-    c.font = '700 84px Georgia, serif'; c.fillText('İNŞAATÇILAR', 512, 480)
-    c.fillStyle = '#c9a252'; c.font = '600 46px Arial, sans-serif'; c.fillText('1985', 512, 600)
-  })
-}
-
 function servicePlate() {
   return label(256, 96, c => {
     c.fillStyle = '#22262b'; c.fillRect(0, 0, 256, 96)
@@ -212,7 +199,7 @@ function slopedWall(
   return m
 }
 
-function buildInshaatchilarExit(root: T.Group, f: ReturnType<typeof materialsInshaatchilar>) {
+function buildInshaatchilarExit(root: T.Group, f: ReturnType<typeof materialsInshaatchilar>, muralMat: T.Material) {
   const depth = hall.platformEnd - hall.hallEnd
   const deadZ = -(hall.hallEnd + depth / 2)
   const exitZ = hall.hallEnd + depth / 2
@@ -231,7 +218,7 @@ function buildInshaatchilarExit(root: T.Group, f: ReturnType<typeof materialsIns
   box(root, darkWall, 0, CEIL / 2, deadZ, 2 * hall.pylon, CEIL, depth)
   box(root, darkPlinth, 0, .09, deadZ, 2 * hall.pylon + .04, .18, depth + .04)
   block(0, deadZ, 2 * hall.pylon, depth, CEIL)
-  const panelMesh = new T.Mesh(new T.PlaneGeometry(3.2, 3.8), buildersMural())
+  const panelMesh = new T.Mesh(new T.PlaneGeometry(3.2, 3.8), muralMat)
   panelMesh.position.set(0, 2.5, -hall.hallEnd + .02)
   root.add(panelMesh)
   for (const x of [-2.2, 2.2]) {
@@ -355,6 +342,7 @@ function buildInshaatchilarExit(root: T.Group, f: ReturnType<typeof materialsIns
 }
 
 export async function buildInshaatchilar(root: T.Group) {
+  const muralMat = await photo('inshaatchilar-mural', .38)
   const f = materialsInshaatchilar()
   const g = new T.Group()
   g.name = 'İnşaatçılar'
@@ -418,7 +406,7 @@ export async function buildInshaatchilar(root: T.Group) {
     box(g, darkPlinth, s * (hall.wall - .025), 3.36, 0, .04, .06, 2 * L)
   }
 
-  buildInshaatchilarExit(g, f)
+  buildInshaatchilarExit(g, f, muralMat)
   sideHalls(g, f, stationNameplate('İNŞAATÇILAR'), [poster(0), poster(1), poster(2)], { vault: 'flat', lamp: false, wallTop: CEIL, here: 'İnşaatçılar' })
   track(g, f)
   tunnels(g, f, CEIL)

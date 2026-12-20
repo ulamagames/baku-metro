@@ -2,8 +2,7 @@ import * as T from 'three'
 import { box, paint, label, block, random } from './parts'
 import {
   hall, materials as baseMaterials,
-  floorPlane, sideHalls, track, tunnels, poster, platformEndGates, stationNameplate,
-} from './baku'
+  floorPlane, sideHalls, track, tunnels, poster, platformEndGates, stationNameplate, photo } from './baku'
 import { shallowEndBlocksAndStairs } from './stationGanclik'
 
 // Nəsimi, Baku Metro (opened 9 October 2008; named after poet İmadəddin Nəsimi).
@@ -98,26 +97,8 @@ function materialsNasimi() {
   return { ...base, marble, pylonMarble, trackMarble, floor, sideFloor, passageFloor, edgeStone, plinthStone, plaster, vault, ribs }
 }
 
-function nasimiMural() {
-  return label(1024, 1024, c => {
-    const g = c.createLinearGradient(0, 0, 0, 1024)
-    g.addColorStop(0, '#3a1a1d'); g.addColorStop(.5, '#59282d'); g.addColorStop(1, '#261114')
-    c.fillStyle = g; c.fillRect(0, 0, 1024, 1024)
-    c.strokeStyle = '#e6c982'; c.lineWidth = 14; c.strokeRect(36, 36, 952, 952)
-    // Open book / quill geometric tribute to philosopher-poet İmadəddin Nəsimi.
-    c.strokeStyle = '#f4e6c2'; c.lineWidth = 8
-    c.beginPath()
-    c.moveTo(280, 440); c.quadraticCurveTo(400, 380, 512, 430); c.quadraticCurveTo(624, 380, 744, 440)
-    c.lineTo(744, 310); c.quadraticCurveTo(624, 250, 512, 300); c.quadraticCurveTo(400, 250, 280, 310)
-    c.closePath(); c.stroke()
-    c.beginPath(); c.moveTo(512, 300); c.lineTo(512, 430); c.stroke()
-    c.fillStyle = '#faf3e4'; c.textAlign = 'center'; c.textBaseline = 'middle'
-    c.font = '700 108px Georgia, serif'; c.fillText('NƏSİMİ', 512, 650)
-    c.fillStyle = '#e6c982'; c.font = '600 44px Arial, sans-serif'; c.fillText('1369–1417 · 2008', 512, 780)
-  })
-}
-
 export async function buildNasimi(root: T.Group) {
+  const muralMat = await photo('nasimi-mural', .38)
   const f = materialsNasimi()
   const g = new T.Group()
   g.name = 'Nəsimi'
@@ -174,7 +155,7 @@ export async function buildNasimi(root: T.Group) {
     box(g, blackMarble, s * (hall.wall - .025), .36, 0, .05, .12, 2 * L)
   }
 
-  shallowEndBlocksAndStairs(g, f, CEIL, blackMarble, nasimiMural(), 'Svetlana Məmmədova küç.', '6-cı mikrorayon')
+  shallowEndBlocksAndStairs(g, f, CEIL, blackMarble, muralMat, 'Svetlana Məmmədova küç.', '6-cı mikrorayon')
   sideHalls(g, f, stationNameplate('NƏSİMİ'), [poster(0), poster(1), poster(2)], { vault: 'flat', lamp: false, wallTop: CEIL, here: 'Nəsimi' })
   track(g, f)
   tunnels(g, f, CEIL)

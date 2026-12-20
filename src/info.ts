@@ -291,14 +291,14 @@ const STATION_20YANVAR:Note = {
   title:'20 Yanvar',
   english:'Baku Metro · Green line · opened 31 December 1985',
   text:'Originally opened as 11th Red Army Square and renamed in 1992 to honour the victims of Black January 1990. '+
-    'Cream marble columns carry crimson granite bands beneath tricolor memorial ceiling medallions.',
+    'Travertine octagonal columns with stepped capitals rise toward recessed cove lighting and framed geometric ceiling medallions.',
 }
 
 const STATION_MEMARECEMI:Note = {
   title:'Memar Əcəmi',
   english:'Baku Metro · Green line · opened 31 December 1985',
-  text:'Named after the renowned medieval architect Ajami Nakhchivani. Thirty-two yellow-ochre and grey marble '+
-    'columns stand beneath octagonal coffered chandeliers and white-inlaid granite floors; transfers to the Purple line.',
+  text:'Named after the renowned medieval architect Ajami Nakhchivani. Faceted grey-and-cream octagonal marble '+
+    'columns rise beneath a slate-grey coffered ceiling with warm octagonal lights; transfers to the Purple line.',
 }
 
 const STATION_NASIMI:Note = {
@@ -318,8 +318,8 @@ const STATION_AZADLIQ:Note = {
 const STATION_DARNAGUL:Note = {
   title:'Dərnəgül',
   english:'Baku Metro · Green line · opened 29 June 2011',
-  text:'The northern terminus of the Green line and Baku\'s second single-vault station. Linear ceiling lighting '+
-    'and turquoise-gold buta ornamental panels define the wide column-free hall.',
+  text:'The northern terminus of the Green line and Baku\'s second single-vault station. Curved suspended light canopies, '+
+    'cream marble floors with geometric inlays, parabolic wall moldings, and bronze buta benches define the hall.',
 }
 
 const STATION_SAHIL:Note = {

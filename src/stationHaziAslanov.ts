@@ -3,8 +3,7 @@ import { box, rod, paint, label, block } from './parts'
 import { concrete } from './surface'
 import {
   hall, materials as baseMaterials,
-  floorPlane, sideHalls, track, tunnels, poster, platformEndGates,
-} from './baku'
+  floorPlane, sideHalls, track, tunnels, poster, platformEndGates, photo } from './baku'
 import { shallowEndBlocksAndStairs } from './stationGanclik'
 
 // Həzi Aslanov, Baku Metro (opened 10 December 2002; architects Rasim Əliyev & Akif Abdullayev).
@@ -54,32 +53,6 @@ function haziNameplate() {
   })
 }
 
-function haziMural() {
-  return label(1024, 1024, c => {
-    const g = c.createLinearGradient(0, 0, 0, 1024)
-    g.addColorStop(0, '#eae7df'); g.addColorStop(0.5, '#f2efe8'); g.addColorStop(1, '#d8d4ca')
-    c.fillStyle = g; c.fillRect(0, 0, 1024, 1024)
-    c.strokeStyle = '#383c42'; c.lineWidth = 18; c.strokeRect(36, 36, 952, 952)
-    c.strokeStyle = '#b51c22'; c.lineWidth = 8; c.strokeRect(64, 64, 896, 896)
-    // Two gold/red stars honoring twice-Hero of the Soviet Union Həzi Aslanov.
-    const drawStar = (sx: number, sy: number) => {
-      c.save(); c.translate(sx, sy); c.fillStyle = '#b51c22'; c.beginPath()
-      for (let i = 0; i < 10; i++) {
-        const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 === 0 ? 52 : 22
-        if (i === 0) c.moveTo(Math.cos(a) * r, Math.sin(a) * r)
-        else c.lineTo(Math.cos(a) * r, Math.sin(a) * r)
-      }
-      c.closePath(); c.fill(); c.restore()
-    }
-    drawStar(420, 310); drawStar(604, 310)
-    c.fillStyle = '#a8181f'; c.textAlign = 'center'; c.textBaseline = 'middle'
-    c.font = '700 100px Georgia, serif'
-    c.fillText('HƏZİ', 512, 520)
-    c.fillText('ASLANOV', 512, 640)
-    c.fillStyle = '#2d3136'; c.font = '600 44px Arial, sans-serif'; c.fillText('2002', 512, 790)
-  })
-}
-
 function addStalactiteChandelier(root: T.Group, z: number) {
   const topY = CEIL - .08
   // Large tiered crystalline glass-lattice chandelier.
@@ -103,6 +76,7 @@ function addStalactiteChandelier(root: T.Group, z: number) {
 }
 
 export async function buildHaziAslanov(root: T.Group) {
+  const muralMat = await photo('haziaslanov-mural', .38)
   const f = materialsHaziAslanov()
   const g = new T.Group()
   g.name = 'Həzi Aslanov'
@@ -177,7 +151,7 @@ export async function buildHaziAslanov(root: T.Group) {
   nameMat.alphaTest = .5
   nameMat.metalness = .25
   nameMat.roughness = .35
-  shallowEndBlocksAndStairs(g, f, CEIL, darkPlinth, haziMural(), 'Məhəmməd Hadi küç.', 'Xətai rayonu')
+  shallowEndBlocksAndStairs(g, f, CEIL, darkPlinth, muralMat, 'Məhəmməd Hadi küç.', 'Xətai rayonu')
   sideHalls(g, f, nameMat, [poster(0), poster(1), poster(2)], { vault: 'flat', lamp: false, wallTop: CEIL, here: 'Həzi Aslanov' })
   track(g, f)
   tunnels(g, f, CEIL)

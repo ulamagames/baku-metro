@@ -2,8 +2,7 @@ import * as T from 'three'
 import { box, rod, paint, label, random } from './parts'
 import {
   hall, materials as baseMaterials,
-  floorPlane, sideHalls, track, tunnels, poster, platformEndGates, stationNameplate,
-} from './baku'
+  floorPlane, sideHalls, track, tunnels, poster, platformEndGates, stationNameplate, photo } from './baku'
 import { shallowEndBlocksAndStairs } from './stationGanclik'
 
 // Azadlıq prospekti, Baku Metro (opened 30 December 2009).
@@ -60,20 +59,6 @@ function materialsAzadliq() {
   const vault = new T.MeshStandardMaterial({ color: 0xf4f5f7, roughness: .78, side: T.DoubleSide })
   const ribs = paint(0xd8dde2, .42, .08)
   return { ...base, marble, pylonMarble, trackMarble, floor, sideFloor, passageFloor, edgeStone, plinthStone, plaster, vault, ribs }
-}
-
-function azadliqMural() {
-  return label(1024, 1024, c => {
-    const g = c.createLinearGradient(0, 0, 0, 1024)
-    g.addColorStop(0, '#19324a'); g.addColorStop(.5, '#254a6c'); g.addColorStop(1, '#122233')
-    c.fillStyle = g; c.fillRect(0, 0, 1024, 1024)
-    c.strokeStyle = '#d4b264'; c.lineWidth = 14; c.strokeRect(36, 36, 952, 952)
-    c.fillStyle = '#eef4fa'; c.textAlign = 'center'; c.textBaseline = 'middle'
-    c.font = '700 94px Georgia, serif'
-    c.fillText('AZADLIQ', 512, 430)
-    c.fillText('PROSPEKTİ', 512, 540)
-    c.fillStyle = '#d4b264'; c.font = '600 44px Arial, sans-serif'; c.fillText('2009', 512, 680)
-  })
 }
 
 function singleVaultGeometry(length: number, segs = 40) {
@@ -133,6 +118,7 @@ function addHighTechChandelier(root: T.Group, z: number) {
 }
 
 export async function buildAzadliq(root: T.Group) {
+  const muralMat = await photo('azadliq-mural', .38)
   const f = materialsAzadliq()
   const g = new T.Group()
   g.name = 'Azadlıq prospekti'
@@ -175,7 +161,7 @@ export async function buildAzadliq(root: T.Group) {
     box(g, goldTrim, s * (hall.wall - .03), 3.42, 0, .06, .16, 2 * L)
   }
 
-  shallowEndBlocksAndStairs(g, f, SPRING_Y + 1.65, darkPlinth, azadliqMural(), 'Azadlıq prospekti', '7-ci mikrorayon')
+  shallowEndBlocksAndStairs(g, f, SPRING_Y + 1.65, darkPlinth, muralMat, 'Azadlıq prospekti', '7-ci mikrorayon')
   // Keep top of central service/exit blocks sealed cleanly to the high barrel vault.
   for (const z of [-47, 47]) {
     box(g, f.vault, 0, (SPRING_Y + 1.65 + CROWN_Y) / 2, z, 2 * hall.pylon, CROWN_Y - (SPRING_Y + 1.65), 8)

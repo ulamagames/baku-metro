@@ -3,8 +3,7 @@ import { box, paint, label, block } from './parts'
 import { concrete } from './surface'
 import {
   hall, materials as baseMaterials,
-  floorPlane, sideHalls, track, tunnels, poster, platformEndGates, stationNameplate,
-} from './baku'
+  floorPlane, sideHalls, track, tunnels, poster, platformEndGates, stationNameplate, photo } from './baku'
 import { shallowEndBlocksAndStairs } from './stationGanclik'
 
 // Nəriman Nərimanov, Baku Metro (opened 6 November 1967).
@@ -58,20 +57,8 @@ function materialsNarimanov() {
   return { ...base, marble, pylonMarble, trackMarble, floor, sideFloor, passageFloor, edgeStone, plinthStone, vault, ribs }
 }
 
-function narimanovMural() {
-  return label(1024,1024,c=>{
-    const g=c.createLinearGradient(0,0,0,1024)
-    g.addColorStop(0,'#45431c'); g.addColorStop(0.5,'#6b6628'); g.addColorStop(1,'#343214')
-    c.fillStyle=g; c.fillRect(0,0,1024,1024)
-    c.strokeStyle='#d4c272'; c.lineWidth=16; c.strokeRect(36,36,952,952)
-    c.fillStyle='#f0e4b0'; c.textAlign='center'; c.textBaseline='middle'
-    c.font='700 84px Georgia, serif'; c.fillText('NƏRİMAN',512,410)
-    c.fillText('NƏRİMANOV',512,520)
-    c.fillStyle='#c8b868'; c.font='600 48px Arial, sans-serif'; c.fillText('1967',512,670)
-  })
-}
-
 export async function buildNarimanov(root:T.Group) {
+  const muralMat = await photo('narimanov-mural', .38)
   const f = materialsNarimanov()
   const g = new T.Group()
   g.name = 'Nəriman Nərimanov'
@@ -141,7 +128,7 @@ export async function buildNarimanov(root:T.Group) {
     }
   }
 
-  shallowEndBlocksAndStairs(g,f,CEIL,darkPlinth,narimanovMural(),'Təbriz küçəsi','Nərimanov parkı')
+  shallowEndBlocksAndStairs(g,f,CEIL,darkPlinth,muralMat,'Təbriz küçəsi','Nərimanov parkı')
   sideHalls(g,f,stationNameplate('NƏRİMAN NƏRİMANOV'),[poster(0),poster(1),poster(2)],{vault:'flat',lamp:false,wallTop:CEIL,here:'Nəriman Nərimanov'})
   track(g,f)
   tunnels(g,f,CEIL)

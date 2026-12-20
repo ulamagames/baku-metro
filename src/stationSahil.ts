@@ -6,8 +6,7 @@ import {
   panel, floorPlane, archOutline, onWall, metreUVs, archedWall, archFrame, sweep,
   centralVault, escalators, servicePlate,
   sideHalls, track, tunnels, poster, platformEndGates, stationNameplate,
-  steel, doorRed, inlay,
-} from './baku'
+  steel, doorRed, inlay, photo } from './baku'
 
 // Sahil, Baku Metro (opened 6 November 1967; reconstructed 2017–2018).
 // Deep three-vault pylon station ("Sunrise by the Sea" motif, mirmetro.net):
@@ -106,21 +105,8 @@ function materialsSahil(): Finishes {
   return { ...base, marble, pylonMarble, trackMarble, floor, sideFloor, passageFloor, edgeStone, plinthStone, plaster, vault, ribs }
 }
 
-function sahilMural() {
-  return label(1024, 1024, c => {
-    const g = c.createLinearGradient(0, 0, 0, 1024)
-    g.addColorStop(0, '#1e5b7a'); g.addColorStop(.52, '#3a8cae'); g.addColorStop(.53, '#7c242c'); g.addColorStop(1, '#3b1218')
-    c.fillStyle = g; c.fillRect(0, 0, 1024, 1024)
-    c.fillStyle = '#f2b84b'
-    c.beginPath(); c.arc(512, 420, 140, Math.PI, 0); c.closePath(); c.fill()
-    c.strokeStyle = '#e0b868'; c.lineWidth = 14; c.strokeRect(36, 36, 952, 952)
-    c.fillStyle = '#f8f2e4'; c.textAlign = 'center'; c.textBaseline = 'middle'
-    c.font = '700 112px Georgia, serif'; c.fillText('SAHİL', 512, 710)
-    c.fillStyle = '#e8c474'; c.font = '600 44px Arial, sans-serif'; c.fillText('1967 · 2018', 512, 830)
-  })
-}
-
 export async function buildSahil(root: T.Group) {
+  const muralMat = await photo('sahil-mural', .38)
   const f = materialsSahil()
   const g = new T.Group()
   g.name = 'Sahil'
@@ -210,7 +196,7 @@ export async function buildSahil(root: T.Group) {
   }
   const dead = new T.Mesh(outline(), f.marble)
   dead.position.z = -hall.hallEnd; g.add(dead)
-  const mural = new T.Mesh(new T.PlaneGeometry(3.2, 4.2), sahilMural())
+  const mural = new T.Mesh(new T.PlaneGeometry(3.2, 4.2), muralMat)
   mural.position.set(0, 2.7, -hall.hallEnd + .02); g.add(mural)
   for (const x of [-2.05, 2.05]) {
     box(g, doorRed, x, 1.05, -hall.hallEnd + .03, 1, 2.1, .05)

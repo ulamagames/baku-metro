@@ -3,8 +3,7 @@ import { box, paint, label, block } from './parts'
 import { concrete } from './surface'
 import {
   hall, materials as baseMaterials,
-  floorPlane, sideHalls, track, tunnels, poster, platformEndGates, stationNameplate,
-} from './baku'
+  floorPlane, sideHalls, track, tunnels, poster, platformEndGates, stationNameplate, photo } from './baku'
 import { shallowEndBlocksAndStairs } from './stationGanclik'
 
 // Xalqlar dostluğu, Baku Metro (opened 28 April 1989).
@@ -77,21 +76,8 @@ function materialsXalqlar() {
   return { ...base, marble, pylonMarble, trackMarble, floor, sideFloor, passageFloor, edgeStone, plinthStone, vault, ribs }
 }
 
-function xalqlarMural() {
-  return label(1024, 1024, c => {
-    const g = c.createLinearGradient(0, 0, 0, 1024)
-    g.addColorStop(0, '#3a2d1d'); g.addColorStop(0.5, '#59442b'); g.addColorStop(1, '#2a2014')
-    c.fillStyle = g; c.fillRect(0, 0, 1024, 1024)
-    c.strokeStyle = '#d4a84e'; c.lineWidth = 16; c.strokeRect(36, 36, 952, 952)
-    c.fillStyle = '#f6ebd4'; c.textAlign = 'center'; c.textBaseline = 'middle'
-    c.font = '700 92px Georgia, serif'
-    c.fillText('XALQLAR', 512, 430)
-    c.fillText('DOSTLUĞU', 512, 540)
-    c.fillStyle = '#d4a84e'; c.font = '600 46px Arial, sans-serif'; c.fillText('1989', 512, 680)
-  })
-}
-
 export async function buildXalqlar(root: T.Group) {
+  const muralMat = await photo('xalqlar-mural', .38)
   const f = materialsXalqlar()
   const g = new T.Group()
   g.name = 'Xalqlar dostluğu'
@@ -158,7 +144,7 @@ export async function buildXalqlar(root: T.Group) {
     }
   }
 
-  shallowEndBlocksAndStairs(g, f, CEIL, darkPlinth, xalqlarMural(), 'Qara Qarayev pr.', 'Babək pr.')
+  shallowEndBlocksAndStairs(g, f, CEIL, darkPlinth, muralMat, 'Qara Qarayev pr.', 'Babək pr.')
   sideHalls(g, f, stationNameplate('XALQLAR DOSTLUĞU'), [poster(0), poster(1), poster(2)], { vault: 'flat', lamp: false, wallTop: CEIL, here: 'Xalqlar dostluğu' })
   track(g, f)
   tunnels(g, f, CEIL)

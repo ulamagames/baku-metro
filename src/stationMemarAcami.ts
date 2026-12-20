@@ -2,24 +2,28 @@ import * as T from 'three'
 import { box, rod, paint, label, block, random } from './parts'
 import {
   hall, materials as baseMaterials,
-  floorPlane, sideHalls, track, tunnels, poster, platformEndGates, stationNameplate,
+  floorPlane, sideHalls, track, tunnels, poster, platformEndGates, stationNameplate, photo,
 } from './baku'
 import { shallowEndBlocksAndStairs } from './stationGanclik'
 
 // Memar Əcəmi, Baku Metro (opened 31 December 1985; named after Ajami Nakhchivani).
-// Shallow three-span column station (32 columns, 16 per row):
-// - Yellow-ochre & cool grey marble columns & track walls;
-// - Octagonal coffered ceiling recesses housing warm bronze-ringed chandeliers;
-// - Grey polished granite floor inlaid with crisp white marble geometric motifs;
-// - Subtle purple-line transfer sign (Memar Əcəmi-2).
+// Shallow three-span column station matching real station photography:
+// - Cool grey/cream faceted octagonal columns with flared faceted bases & capitals;
+// - Slate-grey ceiling with recessed octagonal warm-glow coffers & small white downlights;
+// - Patchwork multi-tone cream/sand/grey marble track walls;
+// - Dark grey granite floor inlaid with crisp white marble lines;
+// - End wall features Ajami Nakhchivani's Momine Khatun Mausoleum (1186, Nakhchivan).
 
 const CEIL = 5.20
 const COL_X = 4.65
-const darkPlinth = paint(0x2c2b29, .34, .08)
-const bronze = new T.MeshStandardMaterial({ color: 0xc59a42, emissive: 0x2e2208, emissiveIntensity: .3, roughness: .36, metalness: .34 })
+const darkPlinth = paint(0x282b30, .34, .08)
+const bronze = new T.MeshStandardMaterial({ color: 0x9b8a62, emissive: 0x221b0c, emissiveIntensity: .2, roughness: .36, metalness: .38 })
 const purpleBadge = paint(0x6e38a8, .3, .12)
 const lampGlow = new T.MeshStandardMaterial({
-  color: 0xfff8e4, emissive: 0xffdf9e, emissiveIntensity: 3.8, roughness: .32,
+  color: 0xfff8e4, emissive: 0xffdf9e, emissiveIntensity: 3.4, roughness: .32,
+})
+const spotGlow = new T.MeshStandardMaterial({
+  color: 0xeaf6ff, emissive: 0xd0efff, emissiveIntensity: 4.5, roughness: .25,
 })
 
 function tileMat(m: T.MeshStandardMaterial, rx = 1, ry = 1) {
@@ -79,45 +83,23 @@ function greyGraniteMat(hex: string) {
 
 function materialsMemarAcami() {
   const base = baseMaterials()
-  const marble = marbleTone('#e0ca8e', 'rgba(138,112,56,0.26)', 12)
-  const pylonMarble = marbleTone('#d9c282', 'rgba(128,104,52,0.28)', 33)
-  const trackMarble = marbleTone('#cfd4d8', 'rgba(104,110,118,0.28)', 44)
-  const floor = greyGraniteMat('#7a7e84')
-  const sideFloor = greyGraniteMat('#6e7278')
-  const passageFloor = greyGraniteMat('#80848a')
-  const edgeStone = greyGraniteMat('#dedcd4')
-  const plinthStone = greyGraniteMat('#3b3c3f')
-  const plaster = paint(0xeeeae0, .78, 0)
-  const vault = paint(0xf4f2ec, .8, 0)
-  const ribs = paint(0xdad5ca, .42, .05)
+  const marble = marbleTone('#c7c4bc', 'rgba(92,98,108,0.28)', 12)
+  const pylonMarble = marbleTone('#b9c0c6', 'rgba(84,96,108,0.32)', 33)
+  const trackMarble = marbleTone('#cdc3ae', 'rgba(116,102,82,0.28)', 44)
+  const floor = greyGraniteMat('#54585f')
+  const sideFloor = greyGraniteMat('#4d5158')
+  const passageFloor = greyGraniteMat('#5a5e66')
+  const edgeStone = greyGraniteMat('#dad8d2')
+  const plinthStone = greyGraniteMat('#2a2d32')
+  const plaster = paint(0xebe6d8, .78, 0)
+  const vault = paint(0x4c5158, .72, .05)
+  const ribs = paint(0x6a7078, .5, .06)
   return { ...base, marble, pylonMarble, trackMarble, floor, sideFloor, passageFloor, edgeStone, plinthStone, plaster, vault, ribs }
-}
-
-function acamiMural() {
-  return label(1024, 1024, c => {
-    const g = c.createLinearGradient(0, 0, 0, 1024)
-    g.addColorStop(0, '#3a301e'); g.addColorStop(.5, '#594a2e'); g.addColorStop(1, '#261f12')
-    c.fillStyle = g; c.fillRect(0, 0, 1024, 1024)
-    c.strokeStyle = '#dfc076'; c.lineWidth = 14; c.strokeRect(36, 36, 952, 952)
-    // Stylized octagonal Nakhchivan star-arch geometry (homage to Ajami Nakhchivani).
-    c.strokeStyle = '#d4b264'; c.lineWidth = 10
-    c.beginPath()
-    for (let i = 0; i < 8; i++) {
-      const a = i * Math.PI / 4
-      const x = 512 + Math.cos(a) * 185, y = 365 + Math.sin(a) * 185
-      if (i === 0) c.moveTo(x, y); else c.lineTo(x, y)
-    }
-    c.closePath(); c.stroke()
-    c.fillStyle = '#faf0d6'; c.textAlign = 'center'; c.textBaseline = 'middle'
-    c.font = '700 92px Georgia, serif'
-    c.fillText('MEMAR', 512, 660)
-    c.fillText('ƏCƏMİ', 512, 760)
-    c.fillStyle = '#dfc076'; c.font = '600 42px Arial, sans-serif'; c.fillText('1985', 512, 860)
-  })
 }
 
 export async function buildMemarAcami(root: T.Group) {
   const f = materialsMemarAcami()
+  const muralMat = await photo('memarecemi-mural', .38)
   const g = new T.Group()
   g.name = 'Memar Əcəmi'
   root.add(g)
@@ -137,37 +119,49 @@ export async function buildMemarAcami(root: T.Group) {
     }
   }
 
-  // Flat white ceiling with octagonal coffer recesses & warm bronze chandeliers.
+  // Slate-grey flat ceiling with recessed octagonal warm coffers & crisp downlight dots.
   const ceil = new T.Mesh(new T.PlaneGeometry(2 * hall.wall, 2 * L), f.vault)
   ceil.rotation.x = Math.PI / 2
   ceil.position.set(0, CEIL, 0)
   g.add(ceil)
+  const cofferRim = paint(0xdcd6c4, .45, .04)
   for (let z = -39; z <= 39; z += bay) {
     box(g, f.ribs, 0, CEIL - .18, z, 2 * hall.wall, .36, .34)
-    if (z + bay <= 40 && Math.abs(z) % 10.4 < 5.3) {
+    if (z + bay <= 40) {
       const mz = z + bay / 2
-      const ring = new T.Mesh(new T.RingGeometry(1.05, 1.32, 8), f.ribs)
-      ring.rotation.x = Math.PI / 2; ring.rotation.z = Math.PI / 8; ring.position.set(0, CEIL - .03, mz); g.add(ring)
-      const body = new T.Mesh(new T.CylinderGeometry(.72, .48, .28, 8), lampGlow)
-      body.position.set(0, CEIL - .38, mz); g.add(body)
-      const trim = new T.Mesh(new T.CylinderGeometry(.78, .54, .08, 8), bronze)
-      trim.position.set(0, CEIL - .24, mz); g.add(trim)
-      rod(g, bronze, 0, CEIL - .22, mz, 0, CEIL, mz, .025, 8)
+      if (Math.abs(z) % 10.4 < 5.3) {
+        const ring = new T.Mesh(new T.RingGeometry(1.18, 1.55, 8), cofferRim)
+        ring.rotation.x = Math.PI / 2; ring.rotation.z = Math.PI / 8; ring.position.set(0, CEIL - .04, mz); g.add(ring)
+        const glow = new T.Mesh(new T.CircleGeometry(1.18, 8), lampGlow)
+        glow.rotation.x = Math.PI / 2; glow.rotation.z = Math.PI / 8; glow.position.set(0, CEIL - .06, mz); g.add(glow)
+        const trim = new T.Mesh(new T.CylinderGeometry(.56, .42, .12, 8), bronze)
+        trim.position.set(0, CEIL - .16, mz); g.add(trim)
+      }
+      // Small round cyan-white recessed spotlights flanking each column row.
+      for (const sx of [-3.35, -1.75, 1.75, 3.35]) {
+        const spot = new T.Mesh(new T.CircleGeometry(.09, 10), spotGlow)
+        spot.rotation.x = Math.PI / 2; spot.position.set(sx, CEIL - .03, mz); g.add(spot)
+      }
     }
   }
 
-  // 32 columns (16 per row) clad in warm yellow-ochre marble with grey marble bases & capitals.
-  const greyCap = marbleTone('#c6cbd0', 'rgba(92,98,106,0.28)', 55)
+  // Faceted octagonal grey/cream marble columns with flared faceted bases & capitals (1:1 from station photo).
   const count = 16, zStart = -39, zStep = 78 / (count - 1)
   for (const s of [-1, 1]) {
-    box(g, f.ribs, s * COL_X, CEIL - .18, 0, .82, .36, 2 * L)
+    box(g, f.ribs, s * COL_X, CEIL - .18, 0, .86, .36, 2 * L)
     for (let i = 0; i < count; i++) {
       const z = zStart + i * zStep, cx = s * COL_X
-      box(g, darkPlinth, cx, .09, z, .88, .18, .88)
-      box(g, f.pylonMarble, cx, 2.25, z, .76, 4.14, .76)
-      box(g, bronze, cx, 4.38, z, .84, .12, .84)
-      box(g, greyCap, cx, 4.66, z, .98, .44, .98)
-      block(cx, z, .9, .9, 4)
+      const plinth = new T.Mesh(new T.CylinderGeometry(.52, .56, .16, 8), darkPlinth)
+      plinth.rotation.y = Math.PI / 8; plinth.position.set(cx, .08, z); g.add(plinth)
+      const baseFlare = new T.Mesh(new T.CylinderGeometry(.40, .52, .56, 8), f.pylonMarble)
+      baseFlare.rotation.y = Math.PI / 8; baseFlare.position.set(cx, .44, z); g.add(baseFlare)
+      const shaft = new T.Mesh(new T.CylinderGeometry(.40, .40, 2.86, 8), f.marble)
+      shaft.rotation.y = Math.PI / 8; shaft.position.set(cx, 2.15, z); g.add(shaft)
+      const capFlare = new T.Mesh(new T.CylinderGeometry(.58, .40, 1.12, 8), f.pylonMarble)
+      capFlare.rotation.y = Math.PI / 8; capFlare.position.set(cx, 4.14, z); g.add(capFlare)
+      const capRim = new T.Mesh(new T.CylinderGeometry(.62, .58, .12, 8), bronze)
+      capRim.rotation.y = Math.PI / 8; capRim.position.set(cx, 4.76, z); g.add(capRim)
+      block(cx, z, .94, .94, 4)
     }
   }
 
@@ -187,7 +181,7 @@ export async function buildMemarAcami(root: T.Group) {
   tsBack.position.set(0, 3.85, 29.05); g.add(tsBack)
   for (const dx of [-.9, .9]) rod(g, bronze, dx, 4.16, 29.0, dx, CEIL, 29.0, .02, 6)
 
-  shallowEndBlocksAndStairs(g, f, CEIL, darkPlinth, acamiMural(), 'Cavadxan küçəsi', 'Hüseynbala Əliyev küç.')
+  shallowEndBlocksAndStairs(g, f, CEIL, darkPlinth, muralMat, 'Cavadxan küçəsi', 'Hüseynbala Əliyev küç.')
   sideHalls(g, f, stationNameplate('MEMAR ƏCƏMİ'), [poster(0), poster(1), poster(2)], { vault: 'flat', lamp: false, wallTop: CEIL, here: 'Memar Əcəmi' })
   track(g, f)
   tunnels(g, f, CEIL)
