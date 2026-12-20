@@ -6,7 +6,38 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>Nizami Gəncəvi — Baku Metro</title>
+  <title>Baku Metro — walk, ride and drive the Baku Metro in 3D | Ulama Games</title>
+  <meta name="description" content="Walk, ride and drive through 20 stations of the Baku Metro in your browser. A free first-person 3D game made in Baku: Nizami's mosaics, 28 May, İçərişəhər, Sahil and more, modelled after real photographs, with trains you can ride and a driver's cab you can take over.">
+  <meta name="keywords" content="Baku Metro, Bakı metrosu, Bakı metropoliteni, metro game, metro simulator, train simulator, 3D metro, Azerbaijan, Baku, Nizami Gəncəvi, 28 May, İçərişəhər, Sahil, 81-765, WebGPU, browser game, Ulama Games">
+  <meta name="author" content="Ulama Games">
+  <meta name="robots" content="index,follow,max-image-preview:large">
+  <meta name="theme-color" content="#2b1f4d">
+  <link rel="canonical" href="https://metro.ulamagames.org/">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="manifest" href="site.webmanifest">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Ulama Games">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="az_AZ">
+  <meta property="og:url" content="https://metro.ulamagames.org/">
+  <meta property="og:title" content="Baku Metro — walk, ride and drive the Baku Metro in 3D">
+  <meta property="og:description" content="Walk, ride and drive through 20 stations of the Baku Metro in your browser. A free first-person 3D game made in Baku: Nizami's mosaics, 28 May, İçərişəhər, Sahil and more, modelled after real photographs, with trains you can ride and a driver's cab you can take over.">
+  <meta property="og:image" content="https://metro.ulamagames.org/og.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Nizami Gəncəvi station of the Baku Metro: golden vaults, arches and Khamsa mosaics, with the title Baku Metro">
+  <meta property="og:video" content="https://ulamagames.org/media/walk/preview.mp4">
+  <meta property="og:video:type" content="video/mp4">
+  <meta property="og:video:width" content="1280">
+  <meta property="og:video:height" content="720">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Baku Metro — walk, ride and drive the Baku Metro in 3D">
+  <meta name="twitter:description" content="Walk, ride and drive through 20 stations of the Baku Metro in your browser. A free first-person 3D game made in Baku: Nizami's mosaics, 28 May, İçərişəhər, Sahil and more, modelled after real photographs, with trains you can ride and a driver's cab you can take over.">
+  <meta name="twitter:image" content="https://metro.ulamagames.org/og.jpg">
+  <meta name="twitter:image:alt" content="Nizami Gəncəvi station of the Baku Metro in the game">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "VideoGame", "name": "Baku Metro", "url": "https://metro.ulamagames.org/", "description": "Walk, ride and drive through 20 stations of the Baku Metro in your browser. A free first-person 3D game made in Baku: Nizami's mosaics, 28 May, İçərişəhər, Sahil and more, modelled after real photographs, with trains you can ride and a driver's cab you can take over.", "image": "https://metro.ulamagames.org/og.jpg", "inLanguage": ["en", "az"], "genre": ["Simulation", "Exploration", "Train simulator"], "gamePlatform": ["Web browser"], "applicationCategory": "Game", "operatingSystem": "Any (WebGPU browser)", "playMode": "SinglePlayer", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "AZN"}, "author": {"@type": "Organization", "name": "Ulama Games", "url": "https://ulamagames.org/"}, "publisher": {"@type": "Organization", "name": "Ulama Games", "url": "https://ulamagames.org/"}, "contentLocation": {"@type": "Place", "name": "Baku Metro, Baku, Azerbaijan"}, "keywords": "Baku Metro, Bakı metrosu, metro simulator, 3D metro, Azerbaijan, Nizami, train simulator, WebGPU", "trailer": {"@type": "VideoObject", "name": "Baku Metro — walk through Nizami station", "description": "A walk through Nizami Gəncəvi station and a ride on the 81-765 train.", "thumbnailUrl": "https://metro.ulamagames.org/og.jpg", "contentUrl": "https://ulamagames.org/media/walk/preview.mp4", "uploadDate": "2026-12-20", "duration": "PT1M"}}</script>
   <script>
     // Localize the loading sign and controls before the renderer bundle arrives.
     {
@@ -17,7 +48,6 @@
       window.addEventListener('languagechange', setLanguage)
     }
   </script>
-  <link rel="icon" href="data:,">
   <style>
     *{box-sizing:border-box}
     html,body,canvas{margin:0;width:100%;height:100%;height:100dvh;display:block;overflow:hidden;background:#111515;color:#f6f3ed;overscroll-behavior:none}
@@ -524,6 +554,12 @@
   </style>
 </head>
 <body class="help fps">
+<noscript><main style="max-width:720px;margin:40px auto;padding:0 16px;font:16px/1.5 system-ui,sans-serif">
+  <h1>Baku Metro</h1>
+  <p>A free first-person 3D game through 20 stations of the Baku Metro: walk the halls, ride the 81-765 trains between stations and take over the driver's cab. It needs JavaScript and a browser with WebGPU (recent Chrome, Edge or Safari).</p>
+  <p>Stations: Nizami Gəncəvi, 28 May, Elmlər Akademiyası, İçərişəhər, Sahil, Gənclik, Nəriman Nərimanov, Ulduz, Koroğlu, Qara Qarayev, Neftçilər, Xalqlar dostluğu, Əhmədli, Həzi Aslanov, 20 Yanvar, Memar Əcəmi, Nəsimi, Azadlıq prospekti, Dərnəgül, İnşaatçılar.</p>
+  <p>Made in Baku by <a href="https://ulamagames.org/">Ulama Games</a>.</p>
+</main></noscript>
   <canvas tabindex="0"></canvas>
   <div id="loading">
     <div class="sign">

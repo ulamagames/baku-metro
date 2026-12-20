@@ -1,0 +1,14 @@
+{
+  "name": "Baku Metro",
+  "short_name": "Baku Metro",
+  "description": "Walk, ride and drive through 20 stations of the Baku Metro in 3D.",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#111515",
+  "theme_color": "#2b1f4d",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
