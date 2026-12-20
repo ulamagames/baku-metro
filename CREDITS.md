@@ -27,6 +27,7 @@
   - `ahmadli-mural.jpg`: [Əhmədli, Baku.jpg](https://commons.wikimedia.org/wiki/File:%C6%8Fhm%C9%99dli,_Baku.jpg), CC BY-SA 4.0
   - `haziaslanov-mural.jpg`: [Hazi Aslanov (1944).jpg](https://commons.wikimedia.org/wiki/File:Hazi_Aslanov_(1944).jpg), Public Domain
   - `sahil-mural.jpg`: [Sahil metro station 4.jpg](https://commons.wikimedia.org/wiki/File:Sahil_metro_station_4.jpg), CC BY-SA 4.0
+- Şah İsmayıl Xətai station: `public/mosaics/xatai-khatai.jpg` is an AI-generated image of the station's composition to Shah Ismail Khatai (artist Khanlar Ahmadov, 2017), made with reference to [Presidential Press and Information Office photos](https://commons.wikimedia.org/wiki/Category:%C5%9Eah_%C4%B0smail_X%C9%99tai_(Baku_Metro)) (CC BY 4.0). It is a stand-in, not a photograph of the artwork.
 - [Poly Haven](https://polyhaven.com/license), CC0: [Marble 01](https://polyhaven.com/a/marble_01), [Terrazzo Tiles](https://polyhaven.com/a/terrazzo_tiles), [Granite Tile 03](https://polyhaven.com/a/granite_tile_03), [White Plaster 02](https://polyhaven.com/a/white_plaster_02).
 
 ## Avatar

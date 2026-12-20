@@ -276,7 +276,17 @@ export async function buildXatai(root: T.Group) {
   const dead = new T.Mesh(outline(), stone)
   dead.position.z = -hall.hallEnd; g.add(dead)
   box(g, darkGranite, 0, .55, -hall.hallEnd + .03, 2 * hall.half, 1.1, .04)
-  khataiComposition(g, -hall.hallEnd + .02)
+  // The composition as an image made after the station photos; the earlier
+  // modelled version stays in the code but is off (it read as toys).
+  const RELIEF_IMAGE = true
+  if (RELIEF_IMAGE) {
+    const map = await new T.TextureLoader().loadAsync(import.meta.env.BASE_URL + 'mosaics/xatai-khatai.jpg')
+    map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8
+    const relief = new T.MeshStandardMaterial({ map, roughness: .55, metalness: .05, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: .28 })
+    const w = 3.5, h = w * 1285 / 1224
+    const m = new T.Mesh(new T.PlaneGeometry(w, h), relief)
+    m.position.set(0, 1.32 + h / 2, -hall.hallEnd + .03); g.add(m)
+  } else khataiComposition(g, -hall.hallEnd + .02)
   for (const x of [-2.75, 2.75]) {
     const d = new T.Shape(archOutline(1.1, 1.75, 2.3, 12))
     const m = new T.Mesh(new T.ShapeGeometry(d, 6), doorDark); m.position.set(x, 0, -hall.hallEnd + .05); g.add(m)
