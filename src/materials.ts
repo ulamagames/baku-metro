@@ -14,6 +14,10 @@ import {
 // distance along the track from the camera. Near the camera nothing moves, so
 // the car you sit in stays straight while the tunnel ahead turns away.
 export const bend={k:uniform(0), g:uniform(0), z:uniform(0)}
+// Where a bent fragment really is: lighting, probes and grime are looked up
+// there, so curves never carry a surface out of its light field.
+const straightD=positionWorld.z.sub(bend.z)
+export const straightWorld=positionWorld.sub(vec3(bend.k.mul(straightD.mul(straightD)),bend.g.mul(straightD.mul(straightD)).negate(),0))
 export function bentPosition() {
   const wp=modelWorldMatrix.mul(vec4(positionLocal,1)).xyz
   const dz=wp.z.sub(bend.z), d2=dz.mul(dz)
@@ -239,15 +243,15 @@ class StationLightingModel extends PhysicalLightingModel {
           this.leafOpt.transmission,this.leafOpt.opticalDepth)
       )
     }
-    const avatarLight=avatarVisibility(positionWorld)
+    const avatarLight=avatarVisibility(straightWorld)
     reflectedLight.directDiffuse.mulAssign(avatarLight)
     reflectedLight.directSpecular.mulAssign(avatarLight)
     if(!this.opts.moving && !this.opts.weather){
       // The fixed shadow map excludes the moving train. Intersect the key light
       // against the occupied span to shade the track and far platform as it passes.
       const sun=vec3(this.opts.sunVec.x,this.opts.sunVec.y,this.opts.sunVec.z)
-      const a=vec3(-7.42,-.37,nose.sub(trainLength)).sub(positionWorld).div(sun)
-      const b=vec3(-4.56,2.72,nose).sub(positionWorld).div(sun)
+      const a=vec3(-7.42,-.37,nose.sub(trainLength)).sub(straightWorld).div(sun)
+      const b=vec3(-4.56,2.72,nose).sub(straightWorld).div(sun)
       const lo=min(a,b),hi=max(a,b)
       const enter=max(0,max(lo.x,max(lo.y,lo.z)))
       const leave=min(hi.x,min(hi.y,hi.z))
@@ -259,7 +263,7 @@ class StationLightingModel extends PhysicalLightingModel {
 
   indirectSpecular(builder:any){
     const {field,weather,ambientPreset}=this.opts
-    const {front:ibl,back:backside}=stationLightPairTSL(field,positionWorld,normalWorld,!!this.leafOpt,ambientPreset)
+    const {front:ibl,back:backside}=stationLightPairTSL(field,straightWorld,normalWorld,!!this.leafOpt,ambientPreset)
     builder.context.iblIrradiance.assign(weather?ibl.mul(1.28):ibl)
     super.indirectSpecular(builder)
     if(this.leafOpt && backside){
@@ -275,7 +279,7 @@ class StationLightingModel extends PhysicalLightingModel {
     const {reflectedLight,outgoingLight}=builder.context
     const t=transit.field.x
     If(t.greaterThanEqual(0),()=>{
-      const atStation=positionWorld
+      const atStation=straightWorld
       const delay=clamp(atStation.z.sub(transit.field.w).mul(.021),-.53,.61)
       const night=smoothstep(.46,1,t.sub(delay)).mul(smoothstep(collapse,collapse+.46,t.add(delay.mul(.46))).oneMinus())
       const corona=transit.field.z
@@ -351,7 +355,7 @@ export class StationNodeMaterial extends MeshStandardNodeMaterial {
       const baseEm=source.userData.paintEmissive
         ? diffuseColor.rgb.mul(attribute('emissiveGain','float'))
         : materialEmissive
-      this.emissiveNode=baseEm.mul(eclipseElectricalTSL(positionWorld))
+      this.emissiveNode=baseEm.mul(eclipseElectricalTSL(straightWorld))
     }
     if(!opts.weather)this.positionNode=bentPosition()
     if(opts.weather){
@@ -364,7 +368,7 @@ export class StationNodeMaterial extends MeshStandardNodeMaterial {
     if(['groundcover','crown','riverGrass','pond','windfall'].includes(opts.finish)){
       // Sample visibility on the sunward side of the sheet without normalBias.
       const sun=vec3(opts.sunVec.x,opts.sunVec.y,opts.sunVec.z)
-      this.receivedShadowPositionNode=positionWorld.add(sun.mul(.019)).sub(normalWorld.mul(.008))
+      this.receivedShadowPositionNode=straightWorld.add(sun.mul(.019)).sub(normalWorld.mul(.008))
     }
   }
 
@@ -396,7 +400,7 @@ export class StationNodeMaterial extends MeshStandardNodeMaterial {
 
   setupDiffuseColor(builder:any){
     if(this.opts.clipFloor){
-      If(positionWorld.y.lessThan(reflectionFloor),()=>{Discard()})
+      If(straightWorld.y.lessThan(reflectionFloor),()=>{Discard()})
     }
     this.sampledMap=null
     const prevColor=this.colorNode
@@ -409,7 +413,7 @@ export class StationNodeMaterial extends MeshStandardNodeMaterial {
       this.sampledMap=matRef('map','texture').toVar()
       this.colorNode=vec4(matRef('color','color').mul(this.sampledMap.rgb),this.sampledMap.a)
       if(!this.opts.weather && this.userData.atlasEmissive){
-        this.emissiveNode=this.sampledMap.rgb.mul(attribute('emissiveGain','float')).mul(eclipseElectricalTSL(positionWorld))
+        this.emissiveNode=this.sampledMap.rgb.mul(attribute('emissiveGain','float')).mul(eclipseElectricalTSL(straightWorld))
       }
     }
     super.setupDiffuseColor(builder)
@@ -424,7 +428,7 @@ export class StationNodeMaterial extends MeshStandardNodeMaterial {
     this.agedRelief=null
 
     if(isFloor){
-      const st=positionWorld.xz
+      const st=straightWorld.xz
       const tiles=st.div(finish==='edge'?vec2(.32,.45):vec2(.295,.59))
       const square=floor(tiles)
       const g=fract(tiles).sub(.5)
@@ -452,13 +456,13 @@ export class StationNodeMaterial extends MeshStandardNodeMaterial {
       this.pavingSlope=vec3(sign(g.x).mul(bevel.x),0,sign(g.y).mul(bevel.y)).toVar()
     }else if(aged){
       const absN=abs(normalWorldGeometry)
-      const az=moving?positionWorld.z.sub(nose):positionWorld.z
-      const sideUV=select(absN.x.greaterThan(.7),vec2(az,positionWorld.y),vec2(positionWorld.x,positionWorld.y))
-      const uvPaint=select(absN.y.greaterThan(.62),vec2(positionWorld.x,az),sideUV).toVar()
+      const az=moving?straightWorld.z.sub(nose):straightWorld.z
+      const sideUV=select(absN.x.greaterThan(.7),vec2(az,straightWorld.y),vec2(straightWorld.x,straightWorld.y))
+      const uvPaint=select(absN.y.greaterThan(.62),vec2(straightWorld.x,az),sideUV).toVar()
       const fine=texture(aggregate,uvPaint.mul(.78)).g
       const stains=texture(aggregate,uvPaint.mul(vec2(.21,.094))).g
       const cracks=texture(abrasions,uvPaint.mul(.4)).r
-      const baseGrime=smoothstep(.018,.51,abs(positionWorld.y)).oneMinus()
+      const baseGrime=smoothstep(.018,.51,abs(straightWorld.y)).oneMinus()
       const patina=clamp(float(.86).add(min(.31,fine).mul(.84)).add(stains.sub(.11).mul(.66)),.54,1.23)
       const pitting=smoothstep(.21,.52,fine.mul(1.2).add(stains.mul(.3)))
       diffuseColor.rgb.mulAssign(patina.mul(float(.74).add(cracks.mul(.26))))
@@ -468,7 +472,7 @@ export class StationNodeMaterial extends MeshStandardNodeMaterial {
     }
 
     if(finish==='pond' && weather){
-      const leaf=texture(weather.erosion,positionWorld.xz.mul(4.47)).rb
+      const leaf=texture(weather.erosion,straightWorld.xz.mul(4.47)).rb
       const speck=smoothstep(.64,.88,leaf.x.add(leaf.y.mul(.09)))
       diffuseColor.rgb.mulAssign(vec3(float(.69).add(leaf.x.mul(.48)).add(leaf.y.mul(.12))).add(vec3(.37,-.45,-.26).mul(speck)))
       roughVar.assign(float(.37).add(leaf.x.mul(.26)))
@@ -476,7 +480,7 @@ export class StationNodeMaterial extends MeshStandardNodeMaterial {
 
     if(weather && !organic){
       this.agedRelief=agedSurfaceTSL(
-        positionWorld,diffuseColor.rgb,roughVar,metalVar,
+        straightWorld,diffuseColor.rgb,roughVar,metalVar,
         weather,aggregate,isFloor,finish==='enamel'
       ).toVar()
     }

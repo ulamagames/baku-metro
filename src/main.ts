@@ -394,7 +394,9 @@ async function boot() {
     cctvCam.updateMatrixWorld()
     const prev=renderer.getRenderTarget()
     renderer.setRenderTarget(cctvTarget)
+    cullBent(cctvCam)
     renderer.render(scene,cctvCam)
+    uncull()
     renderer.setRenderTarget(prev)
     if(cab.cctv.map!==cctvTarget.texture){
       // Render targets come out upside down on the monitor's UVs.
@@ -463,26 +465,46 @@ async function boot() {
   // Alternating left and right curves along every running tunnel, fading in
   // once the camera is past the platform ends.
   const noBend=params.has('nobend')
-  let cullOff=false, cullCount=0
   const updateBend=()=>{
     if(noBend)return
     // Only on a train: on foot the far ends of the station (escalators, vestibule) stay straight.
     const z=camera.position.z, fade=driver.active||ride.aboard>=0?T.MathUtils.smoothstep(Math.abs(z),62,115):0
     bend.z.value=z
-    // Culling tests the unbent bounds, so while bent nothing is culled
-    // (each mesh's own setting comes back once the camera is in a station).
-    const bent=fade>0
-    if(bent!==cullOff || bent && scene.children.length!==cullCount){
-      cullOff=bent; cullCount=scene.children.length
-      scene.traverse(o=>{
-        // Screens showing a render target must stay culled from their own view.
-        if(!(o as T.Mesh).isMesh || ((o as T.Mesh).material as T.MeshBasicMaterial).map?.isRenderTargetTexture)return
-        if(o.userData.cull===undefined)o.userData.cull=o.frustumCulled
-        o.frustumCulled=bent?false:o.userData.cull
-      })
-    }
     bend.k.value=3.2e-4*Math.sin(z*Math.PI*2/330+.8)*fade
     bend.g.value=1.5e-5*Math.sin(z*Math.PI*2/520)*fade
+  }
+  // Three culls by the unbent bounds, which would drop parts of a curve that
+  // swing into view. While bent, cull by hand: move each bounding sphere as
+  // the shader moves its centre and grow it by how much the bend varies over
+  // it; hide what is outside, never cull what is inside; restore afterwards.
+  const frustum=new T.Frustum(), projView=new T.Matrix4(), sphere=new T.Sphere()
+  const hidden:T.Object3D[]=[], forced:T.Object3D[]=[]
+  const cullBent=(cam:T.Camera)=>{
+    const k=bend.k.value as number, g=bend.g.value as number, z0=bend.z.value as number
+    if(!k && !g)return
+    cam.updateMatrixWorld()
+    projView.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
+    frustum.setFromProjectionMatrix(projView,cam.coordinateSystem)
+    scene.traverseVisible(o=>{
+      const m=o as T.Mesh
+      if(!m.isMesh || !m.frustumCulled)return
+      // Screens showing a render target keep three's own culling.
+      if((m.material as T.MeshBasicMaterial).map?.isRenderTargetTexture)return
+      m.frustumCulled=false; forced.push(m)
+      if((m as T.InstancedMesh).isInstancedMesh || (m as T.SkinnedMesh).isSkinnedMesh)return
+      if(!m.geometry.boundingSphere)m.geometry.computeBoundingSphere()
+      sphere.copy(m.geometry.boundingSphere!).applyMatrix4(m.matrixWorld)
+      const a=sphere.center.z-sphere.radius-z0, b=sphere.center.z+sphere.radius-z0
+      const hi=Math.max(a*a,b*b), lo=a<0&&b>0?0:Math.min(a*a,b*b)
+      sphere.center.x+=k*(hi+lo)/2; sphere.center.y-=g*(hi+lo)/2
+      sphere.radius+=Math.hypot(k,g)*(hi-lo)/2
+      if(!frustum.intersectsSphere(sphere)){m.visible=false;hidden.push(m)}
+    })
+  }
+  const uncull=()=>{
+    for(const o of hidden)o.visible=true
+    for(const o of forced)o.frustumCulled=true
+    hidden.length=0; forced.length=0
   }
   function frame(now:number) {
     const dt=Math.max(0,Math.min((now-prev)*.001,.072))
@@ -525,7 +547,7 @@ async function boot() {
     updateBend()
     const inTunnel=document.body.classList.contains('journey')
     if(inTunnel){ if(!tunnelSince)tunnelSince=now }else tunnelSince=0
-    if(!(inTunnel && now-tunnelSince>1300))film.draw(elapsed,speed)
+    if(!(inTunnel && now-tunnelSince>1300)){cullBent(camera);film.draw(elapsed,speed);uncull()}
     perf.end(now)
     gfxPanel.tick(now)
     requestAnimationFrame(frame)
