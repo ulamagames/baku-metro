@@ -19,7 +19,7 @@ import {
 const SPRING_Y = 3.55
 const CROWN_Y = 6.95
 const darkEspresso = paint(0x281e18, .28, .12)
-const bronze = new T.MeshStandardMaterial({ color: 0x3b3124, roughness: .34, metalness: .68 })
+const bronze = new T.MeshStandardMaterial({ color: 0x6e5232, roughness: .4, metalness: .5 })
 const goldTrim = new T.MeshStandardMaterial({ color: 0xc29c56, roughness: .34, metalness: .55 })
 const warmBeigeBand = paint(0x9d8668, .3, .08)
 const canopyWhite = paint(0xf4f2ec, .62, .02)
@@ -72,7 +72,7 @@ function materialsDarnagul() {
   const sideFloor = creamMarbleMat('#dfd8c6', 'rgba(158,136,100,0.18)', 2014, .24)
   const passageFloor = creamMarbleMat('#e2dccb', 'rgba(162,140,104,0.16)', 2015, .24)
   const edgeStone = creamMarbleMat('#ede8dc', 'rgba(170,155,125,0.12)', 2016, .28)
-  const plinthStone = creamMarbleMat('#2a2019', 'rgba(72,56,42,0.25)', 2017, .26)
+  const plinthStone = creamMarbleMat('#4a3222', 'rgba(110,80,56,0.3)', 2017, .26)
   const plaster = paint(0xf2efe7, .78, 0)
   const vault = new T.MeshStandardMaterial({ color: 0xf4f2eb, roughness: .72, side: T.DoubleSide })
   const ribs = paint(0xdfd9cb, .4, .06)
@@ -128,6 +128,12 @@ function addCurvedCanopyBay(root: T.Group, z: number) {
   for (const s of [-1, 1]) {
     box(grp, canopyWhite, s * 2.15, 6.08, 0, 1.55, .07, 4.6)
   }
+  // Rows of small round downlights set into the flat panels.
+  const dot = new T.CircleGeometry(.07, 12).rotateX(Math.PI / 2)
+  for (const s of [-1, 1]) for (let i = -2; i <= 2; i++) {
+    const a = new T.Mesh(dot, diffuserGlow); a.position.set(s * 2.15, 6.04, i * .95); grp.add(a)
+    const b = new T.Mesh(dot, diffuserGlow); b.position.set(s * 1.0, 6.175, i * 1.2 + .6 * (i < 0 ? 1 : -1) * 0); grp.add(b)
+  }
   // Curved concave glowing white diffuser shell (cylindrical arc!).
   const w = 3.2, d = 3.6, segs = 16
   const pos: number[] = [], idx: number[] = []
@@ -166,41 +172,59 @@ function addCurvedCanopyBay(root: T.Group, z: number) {
   root.add(grp)
 }
 
-// Iconic 3D dark-bronze & gold teardrop "buta" bench from the real Dərnəgül photo.
+// Openwork "buta" (paisley) sculpture-bench, as on the Dərnəgül platform:
+// a tall dark-bronze paisley standing upright with its curled tip at the
+// top, pierced with smaller paisleys and slots, a gold disc low in its
+// belly, and a seat across the lower curve.
+function paisley(scale: number, x = 0, y = 0, flip = 1) {
+  const s = new T.Shape()
+  const p = (px: number, py: number) => [x + flip * px * scale, y + py * scale] as const
+  s.moveTo(...p(0, 0))
+  s.bezierCurveTo(...p(0.62, 0.0), ...p(0.78, 0.55), ...p(0.52, 0.98))
+  s.bezierCurveTo(...p(0.30, 1.32), ...p(0.06, 1.46), ...p(-0.10, 1.70))
+  s.bezierCurveTo(...p(-0.22, 1.86), ...p(-0.06, 1.98), ...p(0.08, 1.90))
+  s.bezierCurveTo(...p(-0.18, 2.02), ...p(-0.40, 1.80), ...p(-0.38, 1.58))
+  s.bezierCurveTo(...p(-0.62, 1.30), ...p(-0.74, 0.72), ...p(-0.56, 0.34))
+  s.bezierCurveTo(...p(-0.44, 0.10), ...p(-0.24, 0.0), ...p(0, 0))
+  return s
+}
 function addButaBench(root: T.Group, z: number) {
   const grp = new T.Group()
   grp.position.set(0, 0, z)
-  const teardrop = new T.Shape()
-  teardrop.moveTo(0, 0.04)
-  teardrop.bezierCurveTo(0.46, 0.02, 0.62, 0.42, 0.42, 0.78)
-  teardrop.bezierCurveTo(0.24, 1.12, -0.02, 1.28, -0.26, 1.48)
-  teardrop.bezierCurveTo(-0.48, 1.32, -0.58, 0.88, -0.52, 0.44)
-  teardrop.bezierCurveTo(-0.46, 0.14, -0.24, 0.05, 0, 0.04)
-  const hole = new T.Path()
-  hole.absarc(-0.04, 0.56, 0.24, 0, Math.PI * 2, true)
-  teardrop.holes.push(hole)
-  const sideGeo = new T.ExtrudeGeometry(teardrop, { depth: 0.07, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 2 })
-  for (const dx of [-.86, .79]) {
-    const side = new T.Mesh(sideGeo, bronze)
-    side.rotation.y = Math.PI / 2
-    side.position.set(dx, 0, 0)
-    grp.add(side)
-    const goldMed = new T.Mesh(new T.CylinderGeometry(.22, .22, .11, 20), goldTrim)
-    goldMed.rotation.z = Math.PI / 2
-    goldMed.position.set(dx + .035, .56, .04)
-    grp.add(goldMed)
+  const outline = paisley(0.86)
+  // Openwork: inner paisleys and slots cut through the bronze.
+  const inner = paisley(0.52, -0.03, 0.30)
+  outline.holes.push(new T.Path(inner.getPoints(24).reverse()))
+  for (const [hx, hy, r] of [[-0.30, 1.30, .07], [-0.12, 1.48, .06], [0.18, 1.18, .06], [0.30, 0.96, .05]] as const) {
+    const h = new T.Path(); h.absarc(hx, hy, r, 0, Math.PI * 2, true); outline.holes.push(h)
   }
-  // Curved dual-sided dark seat slats between the sculpted buta end frames.
-  const seatWood = paint(0x3a2a1e, .36, .06)
-  for (const s of [-1, 1]) {
-    box(grp, seatWood, 0, .46, s * .24, 1.62, .055, .34)
-    box(grp, seatWood, 0, .72, s * .07, 1.62, .38, .055, s * -.12, 0, 0)
-    box(grp, goldTrim, 0, .91, s * .09, 1.64, .025, .04)
+  const geo = new T.ExtrudeGeometry(outline, { depth: 0.10, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2, curveSegments: 18 })
+  geo.translate(0, 0, -0.05)
+  const body = new T.Mesh(geo, bronze)
+  grp.add(body)
+  // Inner filigree: a slimmer paisley ring inside the cut-out, and veins.
+  const ring = paisley(0.44, -0.03, 0.38)
+  ring.holes.push(new T.Path(paisley(0.36, -0.03, 0.46).getPoints(20).reverse()))
+  const ringGeo = new T.ExtrudeGeometry(ring, { depth: 0.06, bevelEnabled: false, curveSegments: 16 })
+  ringGeo.translate(0, 0, -0.03)
+  grp.add(new T.Mesh(ringGeo, bronze))
+  for (let k = 0; k < 7; k++) {
+    const a = -0.4 + k * 0.13
+    rod(grp, bronze, -0.03, 0.70, 0, -0.03 + Math.sin(a) * 0.34, 0.70 + Math.cos(a) * 0.34, 0, .012, 6)
   }
-  // Floor plinth base.
-  box(grp, darkEspresso, 0, .03, 0, 1.78, .06, .96)
+  // Gold disc on both faces of the belly.
+  for (const sz of [-1, 1]) {
+    const disc = new T.Mesh(new T.CylinderGeometry(.15, .15, .02, 28), goldTrim)
+    disc.rotation.x = Math.PI / 2
+    disc.position.set(-0.03, 0.52, sz * 0.07)
+    grp.add(disc)
+  }
+  // Seat across the lower curve, both sides.
+  const seat = paint(0x2a241e, .4, .3)
+  for (const sz of [-1, 1]) box(grp, seat, -0.02, .46, sz * .26, .92, .05, .40)
+  box(grp, darkEspresso, 0, .02, 0, 1.30, .04, 1.10)
   root.add(grp)
-  block(0, z, 1.85, 1.0, 1.2)
+  block(0, z, 1.3, 1.1, 1.8)
 }
 
 function buildDarnagulEnds(root: T.Group, f: ReturnType<typeof materialsDarnagul>) {
@@ -275,20 +299,29 @@ export async function buildDarnagul(root: T.Group) {
     box(g, warmBeigeBand, s * 4.55, .002, 0, .20, .004, 2 * L)
     box(g, warmBeigeBand, s * 2.25, .002, 0, .14, .004, 2 * L)
   }
-  for (let z = -30; z <= 30; z += 15) {
-    // Center circular inlay rings + inner rosette.
-    const outer = new T.Mesh(new T.RingGeometry(2.05, 2.26, 40), warmBeigeBand)
-    outer.rotation.x = -Math.PI / 2; outer.position.set(0, .003, z); g.add(outer)
-    const inner = new T.Mesh(new T.RingGeometry(1.15, 1.32, 32), goldTrim)
-    inner.rotation.x = -Math.PI / 2; inner.position.set(0, .0035, z); g.add(inner)
-    for (const s of [-1, 1]) {
-      const wedge = new T.Mesh(new T.PlaneGeometry(3.2, .22), warmBeigeBand)
-      wedge.rotation.x = -Math.PI / 2; wedge.rotation.z = s * 0.48
-      wedge.position.set(s * 3.1, .003, z + 5.8); g.add(wedge)
-      const wedge2 = new T.Mesh(new T.PlaneGeometry(3.2, .22), warmBeigeBand)
-      wedge2.rotation.x = -Math.PI / 2; wedge2.rotation.z = -s * 0.48
-      wedge2.position.set(s * 3.1, .003, z - 5.8); g.add(wedge2)
+  // Brown granite figures in the cream floor: a ring with a rosette under
+  // each buta, wide arcs between them and large wedges along the edges.
+  const brown = paint(0x8e6e55, .32, .06)
+  const lightBrown = paint(0xb89a80, .30, .05)
+  const flat = (geo: T.BufferGeometry, mat: T.Material, x: number, z: number, y = .003, rz = 0) => {
+    const m = new T.Mesh(geo, mat); m.rotation.set(-Math.PI / 2, 0, rz); m.position.set(x, y, z); g.add(m); return m
+  }
+  for (const z of [-22, -7.5, 7.5, 22]) {
+    flat(new T.RingGeometry(2.05, 2.30, 64), brown, 0, z)
+    flat(new T.RingGeometry(1.30, 1.42, 48), brown, 0, z, .0032)
+    for (let k = 0; k < 8; k++) {
+      const leaf = new T.Shape(); leaf.moveTo(0, 0); leaf.quadraticCurveTo(.28, .55, 0, 1.1); leaf.quadraticCurveTo(-.28, .55, 0, 0)
+      flat(new T.ShapeGeometry(leaf, 8), lightBrown, 0, z, .0034, k * Math.PI / 4)
     }
+  }
+  for (const s of [-1, 1]) for (let z = -45; z <= 45; z += 7.5) {
+    // Wedge pointing in from the platform edge.
+    const w = new T.Shape(); w.moveTo(0, -1.6); w.lineTo(2.6, 0); w.lineTo(0, 1.6); w.closePath()
+    const m = flat(new T.ShapeGeometry(w), lightBrown, s * 4.2, z, .0028)
+    m.rotation.z = s > 0 ? Math.PI : 0
+    // Thin brown outline arcs sweeping between the rings.
+    const arc = new T.RingGeometry(5.6, 5.75, 48, 1, Math.PI * .40, Math.PI * .20)
+    flat(arc, brown, -s * 3.2, z + 3.75, .0031, s > 0 ? 0 : Math.PI)
   }
 
   // Pure white column-free barrel vault + real 3D curved suspended canopy light bays.
@@ -308,18 +341,19 @@ export async function buildDarnagul(root: T.Group) {
   for (const s of [-1, 1]) {
     const wx = s * (hall.wall - .04)
     box(g, goldTrim, wx, 3.42, 0, .07, .12, 2 * L)
-    for (let z = -36; z <= 36; z += 12) {
+    // Swags hanging from the cornice: a wide deep one, then two small ones.
+    const swag = (z0: number, width: number, depth: number) => {
       const pts: T.Vector3[] = []
-      for (let i = 0; i <= 16; i++) {
-        const t = i / 16
-        const zz = z + (t - .5) * 14
-        const yy = 2.46 + Math.pow((t - .5) * 2, 2) * .92
-        pts.push(new T.Vector3(wx - s * .03, yy, zz))
+      for (let i = 0; i <= 24; i++) {
+        const u = i / 24, v = (u - .5) * 2
+        pts.push(new T.Vector3(wx - s * .03, 3.38 - depth * (1 - v * v) * (1 - .12 * v * v), z0 + (u - .5) * width))
       }
-      g.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 24, .055, 8, false), warmBeigeBand))
-      // Fine brass center highlight rib.
-      const pts2 = pts.map(p => new T.Vector3(p.x - s * .018, p.y, p.z))
-      g.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts2), 24, .022, 6, false), goldTrim))
+      g.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 48, .045, 8, false), goldTrim))
+    }
+    for (let z = -42; z <= 42; z += 21) {
+      swag(z, 13, 2.05)
+      swag(z + 10.5 - 3.1, 6, .85)
+      swag(z + 10.5 + 3.1, 6, .85)
     }
   }
 
