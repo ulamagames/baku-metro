@@ -84,16 +84,17 @@ function greyGraniteMat(hex: string) {
 function materialsMemarAcami() {
   const base = baseMaterials()
   const marble = marbleTone('#c7c4bc', 'rgba(92,98,108,0.28)', 12)
-  const pylonMarble = marbleTone('#b9c0c6', 'rgba(84,96,108,0.32)', 33)
-  const trackMarble = marbleTone('#cdc3ae', 'rgba(116,102,82,0.28)', 44)
+  const pylonMarble = marbleTone('#d2c3a6', 'rgba(120,100,76,0.3)', 33)
+  const trackMarble = marbleTone('#d8cbb0', 'rgba(140,116,84,0.34)', 44)
   const floor = greyGraniteMat('#54585f')
   const sideFloor = greyGraniteMat('#4d5158')
   const passageFloor = greyGraniteMat('#5a5e66')
   const edgeStone = greyGraniteMat('#dad8d2')
   const plinthStone = greyGraniteMat('#2a2d32')
   const plaster = paint(0xebe6d8, .78, 0)
-  const vault = paint(0x4c5158, .72, .05)
-  const ribs = paint(0x6a7078, .5, .06)
+  // Light warm ceiling as in the station photo (dark octagon recesses stay).
+  const vault = paint(0xe9e2d4, .72, .03)
+  const ribs = paint(0xd9d1c0, .55, .04)
   return { ...base, marble, pylonMarble, trackMarble, floor, sideFloor, passageFloor, edgeStone, plinthStone, plaster, vault, ribs }
 }
 
