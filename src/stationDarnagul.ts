@@ -106,21 +106,36 @@ function singleVaultGeometry(length: number, segs = 48) {
 }
 
 function addVaultEndLunette(root: T.Group, mat: T.Material, z: number, facingIn: number, opening = 0) {
-  const s = new T.Shape()
-  s.moveTo(-hall.wall, SPRING_Y)
-  for (let i = 0; i <= 36; i++) {
-    const a = Math.PI * (1 - i / 36)
-    s.lineTo(Math.cos(a) * hall.wall, SPRING_Y + Math.sin(a) * (CROWN_Y - SPRING_Y))
+  // With an opening the lunette is two pieces, each ending inside the
+  // stairwell wall, so nothing spans the well under its stepped ceiling.
+  const pieces: T.Shape[] = []
+  const at = (i: number) => {
+    const a = Math.PI * (1 - i / 72)
+    return new T.Vector2(Math.cos(a) * hall.wall, SPRING_Y + Math.sin(a) * (CROWN_Y - SPRING_Y))
   }
-  if (opening) {
-    s.lineTo(opening, SPRING_Y); s.lineTo(opening, 6.7)
-    s.lineTo(-opening, 6.7); s.lineTo(-opening, SPRING_Y)
+  if (!opening) {
+    const s = new T.Shape(); s.moveTo(-hall.wall, SPRING_Y)
+    for (let i = 0; i <= 72; i++) s.lineTo(at(i).x, at(i).y)
+    s.closePath(); pieces.push(s)
+  } else {
+    const cut = opening + .15
+    for (const side of [-1, 1]) {
+      const s = new T.Shape(); s.moveTo(side * hall.wall, SPRING_Y)
+      for (let i = 0; i <= 72; i++) {
+        const p = at(side < 0 ? i : 72 - i)
+        if (Math.abs(p.x) < cut) break
+        s.lineTo(p.x, p.y)
+      }
+      const yc = SPRING_Y + Math.sqrt(1 - (cut / hall.wall) ** 2) * (CROWN_Y - SPRING_Y)
+      s.lineTo(side * cut, yc); s.lineTo(side * cut, SPRING_Y); s.closePath(); pieces.push(s)
+    }
   }
-  s.closePath()
-  const m = new T.Mesh(new T.ShapeGeometry(s, 4), mat)
-  m.position.set(0, 0, z)
-  if (facingIn < 0) m.rotation.y = Math.PI
-  root.add(m)
+  for (const s of pieces) {
+    const m = new T.Mesh(new T.ShapeGeometry(s, 4), mat)
+    m.position.set(0, 0, z)
+    if (facingIn < 0) m.rotation.y = Math.PI
+    root.add(m)
+  }
 }
 
 // 3D curved concave glowing ceiling diffuser + stepped suspended white canopy bay (exact match to photo).
@@ -221,7 +236,7 @@ function addButaBench(root: T.Group, z: number) {
   for (const sz of [-1, 1]) {
     const disc = new T.Mesh(new T.CylinderGeometry(.15, .15, .02, 28), goldTrim)
     disc.rotation.x = Math.PI / 2
-    disc.position.set(-0.03, 0.52, sz * 0.07)
+    disc.position.set(-0.03, 0.52, sz * 0.085)
     grp.add(disc)
   }
   // Seat across the lower curve, both sides.
@@ -509,27 +524,29 @@ export async function buildDarnagul(root: T.Group) {
   }
   // Brown granite figures in the cream floor: a ring with a rosette under
   // each buta, wide arcs between them and large wedges along the edges.
+  // Layered inlays: millimetres apart plus a depth bias, so they never shimmer.
   const brown = paint(0x8e6e55, .32, .06)
   const lightBrown = paint(0xb89a80, .30, .05)
+  for (const m of [brown, lightBrown]) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4 }
   const flat = (geo: T.BufferGeometry, mat: T.Material, x: number, z: number, y = .003, rz = 0) => {
     const m = new T.Mesh(geo, mat); m.rotation.set(-Math.PI / 2, 0, rz); m.position.set(x, y, z); g.add(m); return m
   }
   for (const z of [-22, -7.5, 7.5, 22]) {
-    flat(new T.RingGeometry(2.05, 2.30, 64), brown, 0, z)
-    flat(new T.RingGeometry(1.30, 1.42, 48), brown, 0, z, .0032)
+    flat(new T.RingGeometry(2.05, 2.30, 64), brown, 0, z, .009)
+    flat(new T.RingGeometry(1.30, 1.42, 48), brown, 0, z, .011)
     for (let k = 0; k < 8; k++) {
       const leaf = new T.Shape(); leaf.moveTo(0, 0); leaf.quadraticCurveTo(.28, .55, 0, 1.1); leaf.quadraticCurveTo(-.28, .55, 0, 0)
-      flat(new T.ShapeGeometry(leaf, 8), lightBrown, 0, z, .0034, k * Math.PI / 4)
+      flat(new T.ShapeGeometry(leaf, 8), lightBrown, 0, z, .013, k * Math.PI / 4)
     }
   }
   for (const s of [-1, 1]) for (let z = -45; z <= 45; z += 7.5) {
     // Wedge pointing in from the platform edge.
     const w = new T.Shape(); w.moveTo(0, -1.6); w.lineTo(2.6, 0); w.lineTo(0, 1.6); w.closePath()
-    const m = flat(new T.ShapeGeometry(w), lightBrown, s * 4.2, z, .0028)
+    const m = flat(new T.ShapeGeometry(w), lightBrown, s * 4.2, z, .006)
     m.rotation.z = s > 0 ? Math.PI : 0
     // Thin brown outline arcs sweeping between the rings.
     const arc = new T.RingGeometry(5.6, 5.75, 48, 1, Math.PI * .40, Math.PI * .20)
-    flat(arc, brown, -s * 3.2, z + 3.75, .0031, s > 0 ? 0 : Math.PI)
+    flat(arc, brown, -s * 3.2, z + 3.75, .0075, s > 0 ? 0 : Math.PI)
   }
 
   // Pure white column-free barrel vault + real 3D curved suspended canopy light bays.

@@ -31,14 +31,21 @@ const registry=new Map<string,EscalatorConfig>([['nizami',NIZAMI_ESCALATOR]])
 export function registerEscalator(id:string,cfg:EscalatorConfig){registry.set(id,cfg)}
 export const escalatorState={active:true}
 export let total=0, lower=0, upper=0
+// The step path bends from flat to incline on a curve, not a corner: a
+// tighter radius at the bottom, a wider one at the top, so the steps level
+// out over a couple of treads as on real escalators.
+const R_LOW=1.0, R_TOP=1.8
+let seg={f1:0,a1:0,inc:0,a2:0,f2:0,t1:0,t2:0}
 function derive(){
-  const incline=(escalator.top-escalator.bottom)/Math.cos(escalator.angle)
-  total=escalator.flat*2+incline
-  lower=escalator.bottom-escalator.flat
-  upper=escalator.top+escalator.flat
+  const {angle,bottom,top,flat}=escalator
+  const incline=(top-bottom)/Math.cos(angle)
+  const t1=R_LOW*Math.tan(angle/2), t2=R_TOP*Math.tan(angle/2)
+  seg={f1:flat-t1,a1:R_LOW*angle,inc:incline-t1-t2,a2:R_TOP*angle,f2:flat-t2,t1,t2}
+  total=seg.f1+seg.a1+seg.inc+seg.a2+seg.f2
+  lower=bottom-flat
+  upper=top+flat
 }
 derive()
-// Deep stations without their own bank share Nizami's escalator shaft.
 export function useEscalator(id:string,deep:boolean){
   const cfg=registry.get(id)
   escalatorState.active=!!cfg || deep
@@ -55,18 +62,29 @@ export function nizamiHeightAt(z:number){
 
 // Point on the step path, s measured from the lower comb plate.
 export function pathAt(s:number){
-  const {flat,bottom,top,rise,angle,base}=escalator
-  const incline=(top-bottom)/Math.cos(angle)
-  if(s<flat)return {z:bottom-flat+s,y:base}
-  if(s<flat+incline){const d=s-flat;return {z:bottom+d*Math.cos(angle),y:base+d*Math.sin(angle)}}
-  return {z:top+s-flat-incline,y:base+rise}
+  const {bottom,top,rise,angle,base}=escalator
+  const {f1,a1,inc,a2,t1,t2}=seg
+  const sin=Math.sin(angle), cos=Math.cos(angle)
+  if(s<f1)return {z:bottom-escalator.flat+s,y:base}
+  s-=f1
+  if(s<a1){const th=s/R_LOW;return {z:bottom-t1+R_LOW*Math.sin(th),y:base+R_LOW*(1-Math.cos(th))}}
+  s-=a1
+  if(s<inc){const d=t1+s;return {z:bottom+d*cos,y:base+d*sin}}
+  s-=inc
+  if(s<a2){const ph=angle-s/R_TOP;return {z:top+t2-R_TOP*Math.sin(ph),y:base+rise-R_TOP*(1-Math.cos(ph))}}
+  s-=a2
+  return {z:top+t2+s,y:base+rise}
 }
 // Height of the step surface at a given z.
 export function heightAt(z:number){
-  const {bottom,top,rise,base}=escalator
-  if(z<=bottom)return base
-  if(z>=top)return base+rise
-  return base+(z-bottom)*Math.tan(escalator.angle)
+  const {bottom,top,rise,base,angle}=escalator
+  const {t1,t2}=seg
+  const c=Math.cos(angle)
+  if(z<=bottom-t1)return base
+  if(z<bottom+t1*c){const x=z-(bottom-t1);return base+R_LOW-Math.sqrt(R_LOW*R_LOW-x*x)}
+  if(z<=top-t2*c)return base+(z-bottom)*Math.tan(angle)
+  if(z<top+t2){const x=top+t2-z;return base+rise-R_TOP+Math.sqrt(R_TOP*R_TOP-x*x)}
+  return base+rise
 }
 
 function stepGeometry(){
