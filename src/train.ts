@@ -3,7 +3,7 @@ import { ball, box, label, paint, random, rod, slab } from './parts'
 import { group, rect, sheet, txt } from './stationArt'
 import { batchScene } from './batch'
 import { compressCanvases } from './compress'
-import { lightMaterials } from './materials'
+import { bendBasics, lightMaterials } from './materials'
 import { nose, trainLength, trainSpeed, trainMotion } from './daylight'
 import { wind } from './wind'
 import { currentStation } from './stations'
@@ -772,6 +772,7 @@ async function consist(scene:T.Scene,probes:T.Data3DTexture,terminus:string,live
   lightMaterials(cars,probes,true)
   // Attach live LED displays after batching/compression so they update dynamically.
   cars.add(liveDisplays)
+  bendBasics(liveDisplays)
   // Plug doors: step out, then slide apart.
   const doors=(open:number)=>{
     const out=.05*Math.min(1,open*5), slide=.62*Math.max(0,(open-.15)/.85)

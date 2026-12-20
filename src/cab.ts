@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { MeshBasicNodeMaterial } from 'three/webgpu'
+import { bentPosition } from './materials'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { driver, notchLabel, driverGrade } from './driver'
 import { currentStation } from './stations'
@@ -345,7 +347,8 @@ export function createCabRig(scene: T.Scene): CabRig {
   scene.add(root)
 
   // Shared additive headlight beam pool & soft cone ahead of train (0 GPU lights!).
-  const beamGeo = new T.PlaneGeometry(3.2, 42)
+  // Split along the beam so it follows the tunnel's curves (bend in materials.ts).
+  const beamGeo = new T.PlaneGeometry(3.2, 42, 1, 24)
   beamGeo.rotateX(-Math.PI / 2)
   const beamCanvas = document.createElement('canvas')
   beamCanvas.width = 128; beamCanvas.height = 256
@@ -359,17 +362,19 @@ export function createCabRig(scene: T.Scene): CabRig {
   bCtx.moveTo(40, 256); bCtx.lineTo(88, 256); bCtx.lineTo(128, 0); bCtx.lineTo(0, 0); bCtx.closePath()
   bCtx.fill()
   const beamTex = new T.CanvasTexture(beamCanvas)
-  const beamMat = new T.MeshBasicMaterial({
+  const beamMat = new MeshBasicNodeMaterial({
     map: beamTex, transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide,
   })
+  beamMat.positionNode = bentPosition()
   const beamFloor = new T.Mesh(beamGeo, beamMat)
   beamFloor.position.set(0, -0.62, -22)
   root.add(beamFloor)
-  const coneGeo = new T.PlaneGeometry(2.8, 38)
+  const coneGeo = new T.PlaneGeometry(2.8, 38, 1, 24)
   coneGeo.rotateX(-Math.PI / 2)
-  const coneMat = new T.MeshBasicMaterial({
+  const coneMat = new MeshBasicNodeMaterial({
     map: beamTex, transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, opacity: 0.45,
   })
+  coneMat.positionNode = bentPosition()
   const coneMid = new T.Mesh(coneGeo, coneMat)
   coneMid.position.set(0, 0.9, -20); coneMid.rotation.x = 0.04
   root.add(coneMid)

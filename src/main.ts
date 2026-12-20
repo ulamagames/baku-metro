@@ -463,10 +463,24 @@ async function boot() {
   // Alternating left and right curves along every running tunnel, fading in
   // once the camera is past the platform ends.
   const noBend=params.has('nobend')
+  let cullOff=false, cullCount=0
   const updateBend=()=>{
     if(noBend)return
-    const z=camera.position.z, fade=T.MathUtils.smoothstep(Math.abs(z),62,115)
+    // Only on a train: on foot the far ends of the station (escalators, vestibule) stay straight.
+    const z=camera.position.z, fade=driver.active||ride.aboard>=0?T.MathUtils.smoothstep(Math.abs(z),62,115):0
     bend.z.value=z
+    // Culling tests the unbent bounds, so while bent nothing is culled
+    // (each mesh's own setting comes back once the camera is in a station).
+    const bent=fade>0
+    if(bent!==cullOff || bent && scene.children.length!==cullCount){
+      cullOff=bent; cullCount=scene.children.length
+      scene.traverse(o=>{
+        // Screens showing a render target must stay culled from their own view.
+        if(!(o as T.Mesh).isMesh || ((o as T.Mesh).material as T.MeshBasicMaterial).map?.isRenderTargetTexture)return
+        if(o.userData.cull===undefined)o.userData.cull=o.frustumCulled
+        o.frustumCulled=bent?false:o.userData.cull
+      })
+    }
     bend.k.value=3.2e-4*Math.sin(z*Math.PI*2/330+.8)*fade
     bend.g.value=1.5e-5*Math.sin(z*Math.PI*2/520)*fade
   }

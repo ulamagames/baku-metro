@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { EnvironmentNode, MeshStandardNodeMaterial, PhysicalLightingModel } from 'three/webgpu'
+import { EnvironmentNode, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PhysicalLightingModel } from 'three/webgpu'
 import {
   Discard, Fn, If, abs, attribute, cameraViewMatrix, cameraWorldMatrix, clamp, diffuseColor, dot,
   exp, float, floor, fract, fwidth, mat3, materialEmissive, materialEnvIntensity,
@@ -14,6 +14,12 @@ import {
 // distance along the track from the camera. Near the camera nothing moves, so
 // the car you sit in stays straight while the tunnel ahead turns away.
 export const bend={k:uniform(0), g:uniform(0), z:uniform(0)}
+export function bentPosition() {
+  const wp=modelWorldMatrix.mul(vec4(positionLocal,1)).xyz
+  const dz=wp.z.sub(bend.z), d2=dz.mul(dz)
+  const off=vec3(bend.k.mul(d2),bend.g.mul(d2).negate(),0)
+  return positionLocal.add(modelWorldMatrixInverse.mul(vec4(off,0)).xyz)
+}
 import { cells, origin, pitch, trainLength, nose, sunDir, summerSun } from './daylight'
 import { reflectionFloor } from './waterline'
 import { undulateTSL } from './fish'
@@ -347,12 +353,7 @@ export class StationNodeMaterial extends MeshStandardNodeMaterial {
         : materialEmissive
       this.emissiveNode=baseEm.mul(eclipseElectricalTSL(positionWorld))
     }
-    if(!opts.weather){
-      const wp=modelWorldMatrix.mul(vec4(positionLocal,1)).xyz
-      const dz=wp.z.sub(bend.z), d2=dz.mul(dz)
-      const off=vec3(bend.k.mul(d2),bend.g.mul(d2).negate(),0)
-      this.positionNode=positionLocal.add(modelWorldMatrixInverse.mul(vec4(off,0)).xyz)
-    }
+    if(!opts.weather)this.positionNode=bentPosition()
     if(opts.weather){
       const motion=source.userData.swim?undulateTSL():opts.finish==='riverGrass'?currentTSL():source.userData.sway?flutterTSL():null
       if(motion){
@@ -498,6 +499,27 @@ export class StationNodeMaterial extends MeshStandardNodeMaterial {
   }
 }
 
+// Unlit surfaces (clock faces, train screens) bend with the tunnel too.
+const bentBasics=new WeakMap<T.MeshBasicMaterial,MeshBasicNodeMaterial>()
+export function bendBasics(root:T.Object3D) {
+  root.traverse(o=>{
+    if(!(o instanceof T.Mesh) || !(o.material instanceof T.MeshBasicMaterial) || (o.material as any).isNodeMaterial)return
+    const m=o.material
+    let n=bentBasics.get(m)
+    if(!n){
+      n=new MeshBasicNodeMaterial({
+        map:m.map, color:m.color, toneMapped:m.toneMapped, transparent:m.transparent, opacity:m.opacity,
+        side:m.side, depthWrite:m.depthWrite, depthTest:m.depthTest, blending:m.blending, alphaTest:m.alphaTest,
+        vertexColors:m.vertexColors, polygonOffset:m.polygonOffset, polygonOffsetFactor:m.polygonOffsetFactor,
+        polygonOffsetUnits:m.polygonOffsetUnits,
+      })
+      n.name=m.name; n.userData=m.userData
+      n.positionNode=bentPosition()
+      bentBasics.set(m,n)
+    }
+    o.material=n
+  })
+}
 export function lightMaterials(model:T.Group, field:T.Data3DTexture,moving=false,weather?:AgeMaps,ambientPreset?:AmbientPreset) {
   const abrasions=scuffMap()
   const aggregate=surface('asphalt_02')
@@ -525,4 +547,5 @@ export function lightMaterials(model:T.Group, field:T.Data3DTexture,moving=false
     }
     o.material=nodeMat
   })
+  if(!weather)bendBasics(model)
 }
