@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { loadPeople } from './humans'
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js'
 import { obstacles } from './parts'
 import { lightMaterials } from './materials'
@@ -7,8 +7,9 @@ import { trains, seatLayout } from './train'
 import { hall, passageCentres, pylonCentres } from './baku'
 import { NIZAMI_ESCALATOR as escalator, nizamiHeightAt as heightAt, nizamiLower as lower, nizamiUpper as upper } from './escalator'
 
-// A crowd of passengers, all built from Xaliq.glb: a rigged 1.70 m model
-// with Idle, Walk, SitDown, Seated and StandUp animations. The nearest
+// A crowd of passengers built from two bodies, a man and a woman
+// (Quaternius, CC0), with Idle, Walk, SitDown, Seated and StandUp clips,
+// each passenger dressed and coloured differently. The nearest
 // people are full skinned clones driven by the animations; everyone else is
 // drawn instanced, each body part following its bone, from tables of bone
 // poses sampled at 30 fps. People come down the escalators, wait on the
@@ -18,8 +19,9 @@ import { NIZAMI_ESCALATOR as escalator, nizamiHeightAt as heightAt, nizamiLower 
 type Clip='Idle'|'Walk'|'SitDown'|'Seated'|'StandUp'
 const CLIPS:Clip[]=['Idle','Walk','SitDown','Seated','StandUp']
 const LOOP:Record<Clip,boolean>={Idle:true,Walk:true,SitDown:false,Seated:true,StandUp:false}
-// From the model's notes: walk speed at 1x, seat 40 cm high, 32 cm behind the origin.
-const STRIDE=.69, SEAT_H=.40, SEAT_BACK=.32, SIT_TIME=1.5
+// Measured from the clips: walk speed at 1x, seat height, and how far behind
+// the origin the seat is when seated.
+const STRIDE=.96, SEAT_H=.44, SEAT_BACK=.33, SIT_TIME=1.5
 const FPS=30, NEAR=8
 
 // Everyone is built from one model, so dress each passenger differently:
@@ -27,18 +29,22 @@ const FPS=30, NEAR=8
 const TOPS=['#1c1c1f','#f1efe9','#2d4a7a','#7a1f2b','#3f5a3a','#c9b48c','#5b5f66','#1f3d5c','#d97b3a','#8a8fa0','#ece0c8','#4a2f45','#2a6f73','#b23a3a']
 const BOTTOMS=['#2b2e33','#1d2a44','#3b4a68','#5a5048','#1a1a1c','#7a7468','#2f3b2e','#c9bda4']
 const SHOES=['#f2f2ef','#1b1b1c','#6b4a32','#d9d6cf','#2f3542']
-type Outfit={top:T.Color,bottom:T.Color,shoe:T.Color}
-const part=(name:string)=>/^(Tee|Sleeve)/.test(name)?'top':/^Joggers/.test(name)?'bottom':/^(Sneaker|Lace)/.test(name)?'shoe':null
+type Outfit={top:T.Color,bottom:T.Color,shoe:T.Color,skin:T.Color,hair:T.Color}
+const HAIR=['#2a1d16','#1a1412','#3b2a1e','#4a3426','#6b5240','#8a8784','#c9b08a']
+// Skin tones (the bodies' own texture is a single dark tone).
+const SKINS=['#e9c4a6','#dcb08e','#c99674','#f1d3bd','#b98463','#d6a582','#a87256']
+const part=(name:string)=>/^(Tee|Sleeve)/.test(name)?'top':/^Joggers/.test(name)?'bottom':/^(Sneaker|Lace)/.test(name)?'shoe':/^Skin/.test(name)?'skin':/^Hair/.test(name)?'hair':null
 function outfitFor(k:number):Outfit{
   const r=(n:number)=>((Math.sin(k*12.9898+n*78.233)*43758.5453)%1+1)%1
   const pick=(list:string[],n:number)=>new T.Color(list[Math.floor(r(n)*list.length)])
-  return {top:pick(TOPS,1),bottom:pick(BOTTOMS,2),shoe:pick(SHOES,3)}
+  return {top:pick(TOPS,1),bottom:pick(BOTTOMS,2),shoe:pick(SHOES,3),skin:pick(SKINS,4),hair:pick(HAIR,5)}
 }
 // Plain cloth: the texture would multiply the colour back to the model's own.
 function dressable(m:T.Material, key:string){
   const mat=m as T.MeshStandardMaterial
-  if(key==='top'){mat.map=null;mat.color.set('#ffffff');mat.roughness=.85}
-  else mat.color.set('#ffffff')
+  if(key==='hair'){mat.color.set('#ffffff')}
+  else if(key==='skin'){mat.map=null;mat.color.set('#ffffff');mat.roughness=.6}
+  else {mat.map=null;mat.color.set('#ffffff')}
   mat.needsUpdate=true
 }
 
@@ -148,35 +154,40 @@ for (const s of [-1,1]) pylonCentres.forEach((pc,i)=>{
 const trainSeats=seatLayout()
 
 export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Camera) {
-  const loader=new GLTFLoader()
-  const base=import.meta.env.BASE_URL+'mosaics/'
-  const [near,far]=await Promise.all([loader.loadAsync(base+'Xaliq.glb'),loader.loadAsync(base+'Xaliq-far.glb')])
+  const people=await loadPeople()
   const N=clamp(Number(new URLSearchParams(location.search).get('crowd'))||100,0,200)
-  // Far: rigid pieces per bone, instanced.
-  const farMeshes:T.SkinnedMesh[]=[]
-  far.scene.traverse(o=>{if(o instanceof T.SkinnedMesh)farMeshes.push(o)})
-  const bones=farMeshes[0].skeleton.bones
-  const inverses=farMeshes[0].skeleton.boneInverses
-  const tables=sampleClips(far.scene,far.animations,bones,inverses)
-  const group=new T.Group()
-  const draw:{piece:Piece,mesh:T.InstancedMesh}[]=[]
+  const V=people.length
+  const variantOf=(k:number)=>k%V
   const outfits=Array.from({length:N},(_,k)=>outfitFor(k))
-  for (const piece of rigidPieces(far.scene,bones)) {
-    const key=part(piece.material.name)
-    if(key){piece.material=piece.material.clone();dressable(piece.material,key)}
-    const mesh=new T.InstancedMesh(piece.geometry,piece.material,N)
-    if(key) for (let k=0;k<N;k++) mesh.setColorAt(k,outfits[k][key as keyof Outfit])
-    mesh.frustumCulled=false
-    mesh.castShadow=false
-    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-    group.add(mesh)
-    draw.push({piece,mesh})
-  }
+  const group=new T.Group()
+  // Far: per body, rigid pieces per bone, instanced; each passenger shows in
+  // their own body's meshes only.
+  const variants=people.map(person=>{
+    const meshes:T.SkinnedMesh[]=[]
+    person.scene.traverse(o=>{if(o instanceof T.SkinnedMesh)meshes.push(o)})
+    const bones=meshes[0].skeleton.bones
+    const tables=sampleClips(person.scene,person.animations,bones,meshes[0].skeleton.boneInverses)
+    const draw:{piece:Piece,mesh:T.InstancedMesh}[]=[]
+    for (const piece of rigidPieces(person.scene,bones)) {
+      const key=part(piece.material.name)
+      if(key){piece.material=piece.material.clone();dressable(piece.material,key)}
+      const mesh=new T.InstancedMesh(piece.geometry,piece.material,N)
+      if(key) for (let k=0;k<N;k++) mesh.setColorAt(k,outfits[k][key as keyof Outfit])
+      mesh.frustumCulled=false
+      mesh.castShadow=false
+      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      for (let k=0;k<N;k++) mesh.setMatrixAt(k,new T.Matrix4().makeScale(0,0,0))
+      group.add(mesh)
+      draw.push({piece,mesh})
+    }
+    return {bones,tables,draw}
+  })
   scene.add(group)
   lightMaterials(group,probes,true)
-  // Near: full skinned clones with their own mixers.
-  const slots=Array.from({length:NEAR},()=>{
-    const root=cloneSkinned(near.scene)
+  // Near: full skinned clones with their own mixers, a few of each body.
+  const slots=Array.from({length:NEAR},(_,i)=>{
+    const v=i%V, person=people[v]
+    const root=cloneSkinned(person.scene)
     root.visible=false
     const clothMeshes:{mesh:T.Mesh,key:keyof Outfit}[]=[]
     root.traverse(o=>{if(o instanceof T.Mesh){o.frustumCulled=false;o.castShadow=false
@@ -187,7 +198,7 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     const mixer=new T.AnimationMixer(root)
     const actions={} as Record<Clip,T.AnimationAction>
     for (const c of CLIPS) {
-      const action=mixer.clipAction(near.animations.find(x=>x.name===c)!)
+      const action=mixer.clipAction(person.animations.find(x=>x.name===c)!)
       action.setLoop(LOOP[c]?T.LoopRepeat:T.LoopOnce,Infinity)
       action.clampWhenFinished=true
       action.play(); action.setEffectiveWeight(0)
@@ -195,7 +206,7 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     }
     // The station lighting swaps in its own materials: colour those.
     const cloth=clothMeshes.map(({mesh,key})=>({mat:mesh.material as T.MeshStandardMaterial,key}))
-    return {root,mixer,actions,agent:-1,cloth,dressed:-1}
+    return {root,mixer,actions,agent:-1,cloth,dressed:-1,v}
   })
 
   const agents:Agent[]=Array.from({length:N},()=>({
@@ -463,7 +474,7 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     for (const s of slots) if (s.agent>=0 && !nearSet.has(s.agent)) {s.agent=-1;s.root.visible=false}
     for (const k of ranked) {
       if (slots.some(s=>s.agent===k)) continue
-      const s=slots.find(s=>s.agent<0); if (s) s.agent=k
+      const s=slots.find(s=>s.agent<0&&s.v===variantOf(k)); if (s) s.agent=k
     }
     for (const s of slots) {
       if (s.agent<0) continue
@@ -483,15 +494,15 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
       s.mixer.update(0)
     }
     // Everyone else: instanced pieces from the sampled bone tables.
-    const B=bones.length
     for (const [k,a] of agents.entries()) {
       const box=boxes[k]
       const isNear=nearSet.has(k)&&slots.some(s=>s.agent===k)
       if (a.mode==='pool') box.x=1e4
       else {box.x=(a.mode==='walk'||a.mode==='idle'||a.mode==='sit'||a.mode==='stand')?a.x:1e4; box.z=a.z}
+      const vv=variants[variantOf(k)], draw=vv.draw, B=vv.bones.length
       if (a.mode==='pool'||isNear) {for (const d of draw) d.mesh.setMatrixAt(k,hidden);continue}
       const clip=a.blend>.5?a.clip:a.prev, time=a.blend>.5?a.clipT:a.prevT
-      const tb=tables[clip]
+      const tb=vv.tables[clip]
       const f=LOOP[clip]?Math.floor(time*FPS)%(tb.frames-1):Math.min(tb.frames-1,Math.floor(time*FPS))
       root.compose(p.set(a.x,a.y,a.z),q.setFromAxisAngle(T.Object3D.DEFAULT_UP,a.heading),sc.setScalar(a.scale))
       for (const d of draw) {
@@ -500,7 +511,7 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
         d.mesh.setMatrixAt(k,m)
       }
     }
-    for (const d of draw) d.mesh.instanceMatrix.needsUpdate=true
+    for (const vv of variants) for (const d of vv.draw) d.mesh.instanceMatrix.needsUpdate=true
   }
   return (dt:number, t:number, player:{x:number,z:number,y:number}) => {
     if (!warmed) {warmed=true; for (let s=0;s<warm;s+=.1) update(.1,s,player)}

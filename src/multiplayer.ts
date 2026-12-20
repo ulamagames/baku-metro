@@ -1,6 +1,6 @@
 import * as T from 'three'
 import './multiplayer.css'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { loadPeople } from './humans'
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js'
 import { lightMaterials } from './materials'
 import { stationState } from './stations'
@@ -33,10 +33,11 @@ type Remote = {
 export async function multiplayer(scene: T.Scene, probes: T.Data3DTexture, camera: T.PerspectiveCamera,
   me: () => { x: number, z: number, y: number, aboard: boolean, playing: boolean }) {
   if (new URLSearchParams(location.search).has('solo')) return () => {}
-  const gltf = await new GLTFLoader().loadAsync(import.meta.env.BASE_URL + 'mosaics/Xaliq.glb').catch(() => null)
-  if (!gltf) return () => {}
-  const idleClip = gltf.animations.find(a => a.name === 'Idle') ?? gltf.animations[0]
-  const walkClip = gltf.animations.find(a => a.name === 'Walk') ?? idleClip
+  const people = await loadPeople().catch(() => null)
+  if (!people) return () => {}
+  const clips = people[0].animations
+  const idleClip = clips.find(a => a.name === 'Idle') ?? clips[0]
+  const walkClip = clips.find(a => a.name === 'Walk') ?? idleClip
 
   const layer = document.createElement('div')
   layer.className = 'mp-layer'
@@ -63,14 +64,28 @@ export async function multiplayer(scene: T.Scene, probes: T.Data3DTexture, camer
   let myBubble: HTMLDivElement | null = null, myBubbleUntil = 0
 
   function make(id: number): Remote {
-    const root = cloneSkinned(gltf!.scene)
-    root.traverse(o => { if (o instanceof T.Mesh) { o.frustumCulled = false; o.castShadow = false } })
+    // A person look per player; the top is dyed in the player's tag colour
+    // so real players stand out from the passengers.
+    const root = cloneSkinned(people![id % people!.length].scene)
+    const color = COLORS[id % COLORS.length]
+    root.traverse(o => {
+      if (!(o instanceof T.Mesh)) return
+      o.frustumCulled = false; o.castShadow = false
+      const name = (o.material as T.Material).name
+      if (name === 'Hair') { const m = (o.material as T.MeshStandardMaterial).clone(); m.color.set(['#2a1d16', '#3b2a1e', '#1a1412', '#6b5240'][id % 4]); o.material = m }
+      if (/^(Tee|Joggers|Sneaker|Skin)$/.test(name)) {
+        const m = (o.material as T.MeshStandardMaterial).clone()
+        if (name !== 'Skin') m.map = null
+        m.color.set(name === 'Tee' ? color : name === 'Joggers' ? '#2b2e33' : name === 'Sneaker' ? '#f2f2ef' : '#d9ab8a')
+        if (name === 'Skin') m.map = null
+        o.material = m
+      }
+    })
     scene.add(root)
     lightMaterials(root as T.Group, probes, true)
     const mixer = new T.AnimationMixer(root)
     const idle = mixer.clipAction(idleClip).play()
     const walk = mixer.clipAction(walkClip).play(); walk.setEffectiveWeight(0)
-    const color = COLORS[id % COLORS.length]
     const tag = document.createElement('div')
     tag.className = 'mp-tag'
     tag.innerHTML = `<i style="background:${color}"></i>Player ${id}`

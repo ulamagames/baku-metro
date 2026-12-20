@@ -579,7 +579,9 @@ export function releaseUploadedCpuMemory(
     // Ensure culling bounds are cached before discarding position arrays.
     if (!g.boundingSphere && g.attributes.position) g.computeBoundingSphere()
     for (const attr of [...Object.values(g.attributes), g.index]) {
-      if (!attr || !('array' in attr) || !attr.array || attr.array.byteLength === 0) continue
+      // Interleaved attributes (some glTF files) keep their data in a shared buffer.
+      if (!attr || (attr as T.InterleavedBufferAttribute).isInterleavedBufferAttribute) continue
+      if (!('array' in attr) || !attr.array || attr.array.byteLength === 0) continue
       if ((attr as T.BufferAttribute).usage === T.DynamicDrawUsage) continue
       const ba = backend.getBufferAttribute(attr)
       if (!backend.get(ba)?.buffer) continue
