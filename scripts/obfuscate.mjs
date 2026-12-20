@@ -3,7 +3,7 @@
 import { readdir, readFile, writeFile } from 'node:fs/promises'
 import JavaScriptObfuscator from 'javascript-obfuscator'
 
-const dir='dist/assets/'
+const dir=(process.argv[2]||'dist')+'/assets/'
 for (const name of await readdir(dir)) {
   if (!/^(index|avatar)-.*\.js$/.test(name)) continue
   const code=await readFile(dir+name,'utf8')

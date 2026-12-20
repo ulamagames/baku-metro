@@ -4,3 +4,4 @@ dist/
 /previews/
 *.log
 .deploy/
+.build/
