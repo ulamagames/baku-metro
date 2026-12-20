@@ -24,7 +24,7 @@ import { checkTextureSupport, readTexture } from './ktx'
 import { loadSurfaces, scuffMap, setScuffMap, sharedSurfaceSources } from './surface'
 import { compressCanvases, prewarmCompression, releaseCompression, releaseUploadedCpuMemory } from './compress'
 import { perfMonitor } from './perf'
-import { lightMaterials, loadProbes } from './materials'
+import { bend, lightMaterials, loadProbes } from './materials'
 import { optics } from './optics'
 import { walker } from './walk'
 import { passingTrain } from './train'
@@ -460,6 +460,16 @@ async function boot() {
   window.visualViewport?.addEventListener('resize',layout)
   let prev=performance.now(),elapsed=0,dustTime=0
   let tunnelSince=0
+  // Alternating left and right curves along every running tunnel, fading in
+  // once the camera is past the platform ends.
+  const noBend=params.has('nobend')
+  const updateBend=()=>{
+    if(noBend)return
+    const z=camera.position.z, fade=T.MathUtils.smoothstep(Math.abs(z),62,115)
+    bend.z.value=z
+    bend.k.value=3.2e-4*Math.sin(z*Math.PI*2/330+.8)*fade
+    bend.g.value=1.5e-5*Math.sin(z*Math.PI*2/520)*fade
+  }
   function frame(now:number) {
     const dt=Math.max(0,Math.min((now-prev)*.001,.072))
     prev=now
@@ -482,7 +492,7 @@ async function boot() {
     particles(dustTime)
     const speed=walk.update(dt,elapsed)
     // ?debug exposes the scene for picking in headless checks.
-    if(params.has('debug'))Object.assign(window,{__scene:scene,__camera:camera,__T:T,__renderer:renderer,__stations:stationCache})
+    if(params.has('debug'))Object.assign(window,{__scene:scene,__camera:camera,__T:T,__renderer:renderer,__stations:stationCache,__driver:driver,__toggleDriver:toggleDriverMode})
     if(stationPicked)notes(dt,walk.x,walk.z,walk.rise,camera)
     people(dt,elapsed,{x:walk.x,z:walk.z,y:walk.rise})
     heroNpc(dt)
@@ -498,6 +508,7 @@ async function boot() {
     perf.begin(now)
     // In the tunnel the screen is covered in black: keep simulating, but do
     // not render a station nobody can see (after the 1.2 s fade-in).
+    updateBend()
     const inTunnel=document.body.classList.contains('journey')
     if(inTunnel){ if(!tunnelSince)tunnelSince=now }else tunnelSince=0
     if(!(inTunnel && now-tunnelSince>1300))film.draw(elapsed,speed)

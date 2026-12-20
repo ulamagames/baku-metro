@@ -5,8 +5,15 @@ import {
   exp, float, floor, fract, fwidth, mat3, materialEmissive, materialEnvIntensity,
   materialMetalness, materialReference, materialRoughness, max, min, mix, mod, normalView, normalWorld,
   normalWorldGeometry, normalize, pmremTexture, positionViewDirection, positionWorld,
-  pow4, roughness, select, sign, sin, smoothstep, step, texture, texture3D, uv, vec2, vec3, vec4
+  pow4, roughness, select, sign, sin, smoothstep, step, texture, texture3D, uv, vec2, vec3, vec4,
+  uniform, positionLocal, modelWorldMatrix, modelWorldMatrixInverse
 } from 'three/tsl'
+
+// Curves in the running tunnels, drawn by bending the world around the
+// camera: everything is pushed sideways (k) and down (g) by the square of its
+// distance along the track from the camera. Near the camera nothing moves, so
+// the car you sit in stays straight while the tunnel ahead turns away.
+export const bend={k:uniform(0), g:uniform(0), z:uniform(0)}
 import { cells, origin, pitch, trainLength, nose, sunDir, summerSun } from './daylight'
 import { reflectionFloor } from './waterline'
 import { undulateTSL } from './fish'
@@ -339,6 +346,12 @@ export class StationNodeMaterial extends MeshStandardNodeMaterial {
         ? diffuseColor.rgb.mul(attribute('emissiveGain','float'))
         : materialEmissive
       this.emissiveNode=baseEm.mul(eclipseElectricalTSL(positionWorld))
+    }
+    if(!opts.weather){
+      const wp=modelWorldMatrix.mul(vec4(positionLocal,1)).xyz
+      const dz=wp.z.sub(bend.z), d2=dz.mul(dz)
+      const off=vec3(bend.k.mul(d2),bend.g.mul(d2).negate(),0)
+      this.positionNode=positionLocal.add(modelWorldMatrixInverse.mul(vec4(off,0)).xyz)
     }
     if(opts.weather){
       const motion=source.userData.swim?undulateTSL():opts.finish==='riverGrass'?currentTSL():source.userData.sway?flutterTSL():null

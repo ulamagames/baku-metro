@@ -636,7 +636,8 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
       last.y+=s.shift
       if(Math.abs(pos.x)<edgeX+.15 && s.open>.85)ride.aboard=-1
       // Out of sight in the tunnel the trip runs faster, behind a fade.
-      const away=s.front>300 || s.front<-300 || s.front-s.dir*100>300 || s.front-s.dir*100<-300
+      // Past the far end of the modelled tunnel (the next station loads behind a short fade).
+      const away=s.front>540 || s.front<-540 || s.front-s.dir*100>540 || s.front-s.dir*100<-540
       if(away && !wasAway){
         wasAway=true
         const next=currentStation().routes[ride.aboard].nextStation

@@ -238,6 +238,47 @@ async function combine(batch:Batch) {
   return new T.Mesh(geo,material)
 }
 
+
+// Tunnels bend in the vertex shader (see bend in materials.ts), which only
+// moves vertices: a long tunnel wall made of a few huge triangles would stay
+// straight between its ends. Split anything reaching into the tunnels into
+// triangles no longer than a few metres along the track.
+const BEND_STEP=5
+function splitAlongTrack(o:T.Mesh) {
+  const box=new T.Box3().setFromObject(o)
+  if(box.max.z<58 && box.min.z>-58 || box.max.z-box.min.z<=BEND_STEP)return
+  const src=o.geometry.index?o.geometry.toNonIndexed():o.geometry
+  const names=Object.keys(src.attributes)
+  const attrs=names.map(n=>src.attributes[n] as T.BufferAttribute)
+  const out=names.map(()=>[] as number[])
+  const m=o.matrixWorld.elements
+  type V={z:number,a:number[][]}
+  const vert=(i:number):V=>{
+    const p=src.attributes.position
+    const z=m[2]*p.getX(i)+m[6]*p.getY(i)+m[10]*p.getZ(i)+m[14]
+    return {z,a:attrs.map(at=>{const r=[];for(let c=0;c<at.itemSize;c++)r.push(at.getComponent(i,c));return r})}
+  }
+  const mid=(u:V,v:V):V=>({z:(u.z+v.z)/2,a:u.a.map((x,k)=>x.map((y,c)=>(y+v.a[k][c])/2))})
+  const emit=(a:V,b:V,c:V,depth:number)=>{
+    const ab=Math.abs(a.z-b.z), bc=Math.abs(b.z-c.z), ca=Math.abs(c.z-a.z)
+    if(Math.max(ab,bc,ca)<=BEND_STEP || depth>9){
+      for(const v of [a,b,c])v.a.forEach((x,k)=>out[k].push(...x))
+      return
+    }
+    // Halve the edge longest along the track; keep the winding.
+    if(ab>=bc && ab>=ca){const d=mid(a,b);emit(a,d,c,depth+1);emit(d,b,c,depth+1)}
+    else if(bc>=ca){const d=mid(b,c);emit(a,b,d,depth+1);emit(a,d,c,depth+1)}
+    else{const d=mid(c,a);emit(a,b,d,depth+1);emit(d,b,c,depth+1)}
+  }
+  for(let i=0;i<src.attributes.position.count;i+=3)emit(vert(i),vert(i+1),vert(i+2),0)
+  const geo=new T.BufferGeometry()
+  names.forEach((n,k)=>{
+    const at=attrs[k], Arr=at.array.constructor as any
+    geo.setAttribute(n,new T.BufferAttribute(new Arr(out[k]),at.itemSize,at.normalized))
+  })
+  o.geometry=geo
+}
+
 export async function batchScene(root:T.Group) {
   const batches=new Map<string,Batch>()
   const world=new T.Group()
@@ -255,6 +296,7 @@ export async function batchScene(root:T.Group) {
       world.add(instance)
       return
     }
+    splitAlongTrack(o)
     candidates.push(o as StaticMesh)
     if(isAtlasMaterial(m)){
       const tex=m.map as T.CanvasTexture

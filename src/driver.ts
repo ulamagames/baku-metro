@@ -3,8 +3,10 @@ import { currentStation, stationState } from './stations'
 // Driver's Cab Mode controller (81-765 "Moskva" & classic retro 81-717).
 // Notch scale: -3 (full brake T3) .. 0 (coast N) .. +3 (full power X3).
 export const STOP_Z = 49.5
-export const TUNNEL_EXIT_Z = 155
-export const TUNNEL_ENTER_Z = -140
+// The cab hands over to the next station far down the tunnel, so a run
+// between stations is about 900 m, as on the real line.
+export const TUNNEL_EXIT_Z = 470
+export const TUNNEL_ENTER_Z = -440
 const MAX_SPEED = 20 // 72 km/h (m/s)
 const NOTCH_LABELS = ['T3', 'T2', 'T1', 'N', 'X1', 'X2', 'X3']
 const MODEL_KEY = 'bakuMetro.trainModel.v1'

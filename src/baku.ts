@@ -19,7 +19,7 @@ export const hall = {
   sideSpring: 3.8,    // side vault springing at the pylons and the track wall
   hallEnd: 43,        // central hall end walls
   platformEnd: 51,    // tunnel portals
-  tunnel: 260,        // length of running tunnel modelled beyond each portal
+  tunnel: 510,        // length of running tunnel modelled beyond each portal (about 450 m to the next station's tunnel)
 }
 // Ten passages and nine mosaic pylons a side, arcade centred on z = 0.
 export const arcade = { passages: 10, passage: 3.0, pylon: 4.6 }

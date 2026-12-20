@@ -840,7 +840,8 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
     // Fast-forward the tunnel part of a ride (never while the player drives).
     if(driver.active){ride.aboard=-1;ride.hurry=false}
     // The tunnel part of a ride runs a little faster, not so fast it feels skipped.
-    if(ride.hurry && !driver.active && Number.isFinite(lastRaw))skip+=(t-lastRaw)*1.5
+    // Behind the fade nothing is seen: hurry through it.
+    if(ride.hurry && !driver.active && Number.isFinite(lastRaw))skip+=(t-lastRaw)*4
     lastRaw=t
     const now=t+offset+skip
     const st=currentStation()
