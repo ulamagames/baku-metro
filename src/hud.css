@@ -13,6 +13,10 @@
 .cab-deck {
   all: unset;
 }
+/* #cabHud itself ignores the pointer so the view can be dragged; the
+   controls and notices must take taps and clicks again (all: unset above
+   would otherwise let them inherit pointer-events: none). */
+.cab-controls, .cab-controls button, #cabMsg { pointer-events: auto }
 
 /* Speed cluster, bottom right. */
 .cab-speed-box {

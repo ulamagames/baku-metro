@@ -127,7 +127,10 @@ export function titleScreen(): Promise<void> {
   star.type = 'button'
   star.setAttribute('aria-pressed', 'false')
   star.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/></svg><span>Star</span><b>–</b>'
-  live.append(online, star)
+  const ideaBtn = el('button', 'title-idea-btn')
+  ideaBtn.type = 'button'
+  ideaBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Suggest an idea</span>'
+  live.append(online, star, ideaBtn)
 
   const warn = el('p', 'title-warn')
   warn.hidden = true
@@ -241,6 +244,47 @@ export function titleScreen(): Promise<void> {
     resolveStart()
   }
   play.onclick = start
+
+  // "What would you like to see next?" — a short form; ideas are saved on
+  // the server for the team to read.
+  const dlg = el('div', 'title-idea')
+  dlg.hidden = true
+  dlg.setAttribute('role', 'dialog')
+  dlg.setAttribute('aria-label', 'Suggest an idea')
+  const form = el('form')
+  const h = el('h2', '', 'What would you like to see next?')
+  const hint = el('p', '', 'A station, a train, a feature, something that is wrong — tell us. Every idea is read.')
+  const ta = el('textarea')
+  ta.maxLength = 1500; ta.rows = 5; ta.required = true
+  ta.placeholder = 'e.g. add Cəfər Cabbarlı, let me buy a BakıKart, night mode…'
+  const contact = el('input')
+  contact.type = 'text'; contact.maxLength = 120; contact.placeholder = 'Name or contact (optional)'
+  const row = el('div', 'title-idea-row')
+  const status = el('span', 'title-idea-status')
+  const cancel = el('button', 'title-idea-cancel', 'Close'); cancel.type = 'button'
+  const send = el('button', 'title-idea-send', 'Send'); send.type = 'submit'
+  row.append(status, cancel, send)
+  form.append(h, hint, ta, contact, row)
+  dlg.append(form)
+  root.append(dlg)
+  const openIdea = () => { dlg.hidden = false; status.textContent = ''; ta.focus() }
+  const closeIdea = () => { dlg.hidden = true; ideaBtn.focus() }
+  ideaBtn.onclick = openIdea
+  cancel.onclick = closeIdea
+  dlg.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') closeIdea() })
+  dlg.addEventListener('click', e => { if (e.target === dlg) closeIdea() })
+  form.onsubmit = async e => {
+    e.preventDefault()
+    const text = ta.value.trim()
+    if (text.length < 3) { status.textContent = 'Write a little more.'; return }
+    send.disabled = true; status.textContent = 'Sending…'
+    try {
+      const r = await fetch(API + 'idea', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, contact: contact.value }) })
+      if (r.ok) { status.textContent = 'Thank you! We got it.'; ta.value = ''; setTimeout(closeIdea, 1600) }
+      else status.textContent = r.status === 429 ? 'Too many ideas for now — try again later.' : 'Could not send, try again.'
+    } catch { status.textContent = 'No connection, try again.' }
+    send.disabled = false
+  }
   play.focus()
 
   void webgpuOk().then(ok => {

@@ -3,14 +3,16 @@
 //   POST /api/ping  {id}  heartbeat from an open game tab (every ~25 s)
 //   GET  /api/stats       {online, stars, starred}
 //   POST /api/leave {id}  the tab is closing
+//   POST /api/idea  {text, contact?}  a suggestion for the game (saved, one line of JSON each)
 //   POST /api/star        star the game once per visitor (toggle with {on:false})
 import { createServer } from 'node:http'
 import { createHash, randomBytes } from 'node:crypto'
-import { readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs'
+import { readFileSync, writeFileSync, renameSync, existsSync, appendFileSync } from 'node:fs'
 
 const PORT = Number(process.env.PORT || 8977)
 const DATA = process.env.DATA || '/var/lib/metro-live/stars.json'
 const SALT_FILE = DATA.replace(/[^/]+$/, 'salt')
+const IDEAS = DATA.replace(/[^/]+$/, 'ideas.jsonl')
 const WINDOW = 60_000
 if (!existsSync(SALT_FILE)) writeFileSync(SALT_FILE, randomBytes(32).toString('hex'))
 const SALT = readFileSync(SALT_FILE, 'utf8')
@@ -23,14 +25,15 @@ const save = () => { writeFileSync(DATA + '.tmp', JSON.stringify({ stars: [...st
 const visitor = req => createHash('sha256').update(SALT + (req.headers['x-real-ip'] || req.socket.remoteAddress || '') + (req.headers['user-agent'] || '')).digest('hex').slice(0, 32)
 const online = () => { const now = Date.now(); for (const [k, t] of seen) if (now - t > WINDOW) seen.delete(k); return seen.size }
 const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)) }
-const body = req => new Promise(r => { let s = ''; req.on('data', c => { s += c; if (s.length > 512) req.destroy() }); req.on('end', () => { try { r(JSON.parse(s || '{}')) } catch { r({}) } }) })
+const body = (req, max = 512) => new Promise(r => { let s = ''; req.on('data', c => { s += c; if (s.length > max) req.destroy() }); req.on('end', () => { try { r(JSON.parse(s || '{}')) } catch { r({}) } }) })
 
 // Rate limit per IP address, generous enough for a whole school or office
 // behind one address (each tab pings ~2.4 times a minute): 600 a minute.
 // Counted in fixed one-minute windows so it stays O(1) per request.
 const hits = new Map()
+const ideaCount = new Map()
 const limited = v => { const w = Math.floor(Date.now() / 60_000); const h = hits.get(v); if (!h || h.w !== w) { hits.set(v, { w, n: 1 }); return false } return ++h.n > 600 }
-setInterval(() => { const w = Math.floor(Date.now() / 60_000); for (const [k, h] of hits) if (h.w !== w) hits.delete(k) }, 60_000).unref()
+setInterval(() => { const w = Math.floor(Date.now() / 60_000); for (const [k, h] of hits) if (h.w !== w) hits.delete(k); const hr = Math.floor(Date.now() / 3_600_000); for (const k of ideaCount.keys()) if (!k.endsWith(':' + hr)) ideaCount.delete(k) }, 60_000).unref()
 
 createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x'), v = visitor(req)
@@ -48,6 +51,17 @@ createServer(async (req, res) => {
     const { id } = await body(req)
     if (typeof id === 'string') seen.delete(id)
     return json(res, 200, { online: online() })
+  }
+  // Suggestions: at most 5 per visitor per hour.
+  if (url.pathname === '/api/idea' && req.method === 'POST') {
+    const { text, contact } = await body(req, 4096)
+    const t = typeof text === 'string' ? text.trim().slice(0, 1500) : ''
+    if (t.length < 3) return json(res, 400, { error: 'empty' })
+    const h = Math.floor(Date.now() / 3_600_000), k = v + ':' + h
+    const n = (ideaCount.get(k) || 0) + 1; ideaCount.set(k, n)
+    if (n > 5) return json(res, 429, { error: 'slow down' })
+    appendFileSync(IDEAS, JSON.stringify({ at: new Date().toISOString(), text: t, contact: typeof contact === 'string' ? contact.trim().slice(0, 120) : '', who: v.slice(0, 8), lang: String(req.headers['accept-language'] || '').slice(0, 20) }) + '\n')
+    return json(res, 200, { ok: true })
   }
   if (url.pathname === '/api/star' && req.method === 'POST') {
     const { on } = await body(req)
