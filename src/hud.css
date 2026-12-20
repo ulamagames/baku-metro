@@ -151,3 +151,50 @@ body.mobile .cab-controls {
 }
 #cabMsg::before { content: none !important; }
 #cabMsg.on { transform: translate(-50%, 0) !important; }
+
+/* Phones: the cab controls become a tidy touch pad in the bottom-left,
+   two rows of equal buttons that leave the speed readout free. */
+body.mobile .cab-controls {
+  left: max(12px, env(safe-area-inset-left)) !important;
+  right: auto !important;
+  bottom: max(10px, env(safe-area-inset-bottom)) !important;
+  transform: none !important;
+  width: min(calc(100vw - 190px), 640px);
+  display: grid !important;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px !important;
+  padding: 8px !important;
+  border-radius: 12px;
+  background: rgba(10, 12, 14, .72) !important;
+}
+body.mobile .cab-group { display: contents !important }
+body.mobile .cab-controls button {
+  justify-content: center !important;
+  height: 36px !important;
+  min-height: 0 !important;
+  padding: 0 4px !important;
+  border-radius: 8px !important;
+  background: rgba(255, 255, 255, .09) !important;
+  border: 1px solid rgba(255, 255, 255, .14) !important;
+  font: 600 12px/1 system-ui, sans-serif !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-decoration: none !important;
+}
+body.mobile .cab-controls button:active { background: rgba(255, 255, 255, .22) !important }
+body.mobile .cab-controls button.active { background: rgba(30, 155, 75, .3) !important; border-color: rgba(108, 255, 154, .5) !important }
+body.mobile #cabMinus, body.mobile #cabPlus { font-size: 18px !important }
+body.mobile #cabExitBtn { margin: 0 !important; background: rgba(229, 72, 77, .25) !important; border-color: rgba(229, 72, 77, .5) !important }
+body.mobile #cabSpeed { font-size: 48px !important }
+body.mobile .cab-speed-box { right: max(18px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)) }
+body.mobile #cabNotch { right: max(18px, env(safe-area-inset-right)); bottom: max(86px, calc(env(safe-area-inset-bottom) + 86px)) }
+body.mobile .cab-meter { top: max(12px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)) }
+body.mobile #cabInfo { font-size: 14px !important }
+/* Row one drives the train, row two is the view and the cab extras. */
+body.mobile #cabMinus { order: 1 } body.mobile #cabPlus { order: 2 } body.mobile #cabBrakeBtn { order: 3 }
+body.mobile #cabDoorsBtn { order: 4 } body.mobile #cabHornBtn { order: 5 } body.mobile #cabDirBtn { order: 6 }
+body.mobile #cabExitBtn { order: 7 }
+body.mobile #cabLeanL { order: 8 } body.mobile #cabLeanR { order: 9 } body.mobile #cabCamBtn { order: 10 }
+body.mobile #cabWiperBtn { order: 11 } body.mobile #cabLampBtn { order: 12 } body.mobile #cabModelBtn { order: 13 }
+body.mobile #cabBranchBtn { order: 14 }
