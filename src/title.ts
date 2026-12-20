@@ -139,7 +139,9 @@ export function titleScreen(): Promise<void> {
 
   const foot = el('p', 'title-foot')
   foot.innerHTML = 'Best in Chrome or Edge on a computer · <kbd>Enter</kbd> to play'
-  side.append(brand, emblem, h1, tag, play, warn, live, foot)
+  // The emblem is the favicon and app icon; on this screen it is off.
+  const SHOW_EMBLEM = false
+  side.append(brand, ...(SHOW_EMBLEM ? [emblem] : []), h1, tag, play, warn, live, foot)
 
   // Right: the station select, by line, and the chosen station's card.
   const pick = el('section', 'title-pick')
