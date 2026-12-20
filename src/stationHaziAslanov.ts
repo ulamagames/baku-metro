@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { box, rod, paint, label, block } from './parts'
+import { box, rod, paint, label, block, paleMarble } from './parts'
 import { concrete } from './surface'
 import {
   hall, materials as baseMaterials,
@@ -19,7 +19,7 @@ import { shallowEndBlocksAndStairs } from './stationGanclik'
 const CEIL = 5.30
 const COL_X = 4.65
 const darkPlinth = paint(0x1f2226, .28, .12)
-const darkGranite = paint(0x6c7178, .3, .14)
+const darkGranite = paint(0x9a8270, .3, .14)
 const whiteStripe = paint(0xebeae4, .28, .04)
 const redAccent = paint(0xb51c22, .32, .25)
 const steel = paint(0xc4cad0, .24, .88)
@@ -30,15 +30,15 @@ const crystalGlow = new T.MeshStandardMaterial({
 function materialsHaziAslanov() {
   const base = baseMaterials()
   const marble = concrete('marble_01', 0xedece6, .24, .52)
-  const pylonMarble = concrete('granite_tile_03', 0x9ea4aa, .3, .35)
+  const pylonMarble = paleMarble(231, '#a88a72')
   const trackMarble = concrete('marble_01', 0xebeae4, .26, .5)
-  const floor = concrete('granite_tile_03', 0x767a80, .38, .34)
+  const floor = paleMarble(232, '#c8b294')
   floor.envMapIntensity = .05
   const sideFloor = concrete('granite_tile_03', 0x6c7076, .28, .36)
   const passageFloor = concrete('granite_tile_03', 0x787c82, .3, .36)
   const edgeStone = concrete('marble_01', 0xe6e5df, .3, .3)
   const plinthStone = concrete('granite_tile_03', 0x22252a, .28, .35)
-  const vault = paint(0xf4f5f7, .78, 0)
+  const vault = paint(0xf0eeea, .78, 0)
   const ribs = paint(0xe0e2e5, .38, .08)
   return { ...base, marble, pylonMarble, trackMarble, floor, sideFloor, passageFloor, edgeStone, plinthStone, vault, ribs }
 }
@@ -107,8 +107,24 @@ export async function buildHaziAslanov(root: T.Group) {
   ceil.rotation.x = Math.PI / 2
   ceil.position.set(0, CEIL, 0)
   g.add(ceil)
-  for (const cz of [-21.7, 0, 21.7]) {
-    addStalactiteChandelier(g, cz)
+  // After the photos: a deep coffered grid over the whole hall with a
+  // downlight in every cell (the stalactite chandeliers are kept off).
+  for (const cz of [-21.7, 0, 21.7]) if (false) addStalactiteChandelier(g, cz)
+  {
+    const cell = 1.2, beam = paint(0x8a5a3c, .45, .3)
+    const dot = new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4e0, emissiveIntensity: 4 })
+    // Only over the nave between the columns: a dark recess with the grid.
+    const X = COL_X - .55
+    box(g, paint(0x5e4a3a, .7, .05), 0, CEIL - .01, 0, 2 * X, .02, 2 * L)
+    for (let x = -X; x <= X + .01; x += cell) box(g, beam, x, CEIL - .12, 0, .05, .24, 2 * L)
+    for (let z = -L; z <= L; z += cell) box(g, beam, 0, CEIL - .12, z, 2 * X, .24, .05)
+    const dg = new T.SphereGeometry(.05, 10, 6)
+    const n = Math.floor(2 * hall.wall / cell) * Math.floor(2 * L / cell)
+    const inst = new T.InstancedMesh(dg, dot, n); const o = new T.Object3D(); let k = 0
+    for (let x = -(COL_X - .55) + cell / 2; x < COL_X - .55 && k < n; x += cell) for (let z = -L + cell / 2; z < L && k < n; z += cell) {
+      o.position.set(x, CEIL - .06, z); o.updateMatrix(); inst.setMatrixAt(k++, o.matrix)
+    }
+    inst.count = k; g.add(inst)
   }
 
   // Square columns clad in polished grey granite + projecting console-beam capitals.

@@ -100,7 +100,7 @@ function materialsSahil(): Finishes {
   const edgeStone = marbleMat('#dfd8cc', 'rgba(130,122,110,0.24)', 104)
   const plinthStone = graniteMat('#2a1c20', 105)
   const plaster = paint(0xe8eef2, .8, 0)
-  const vault = new T.MeshStandardMaterial({ color: 0x5c9eb8, roughness: .76, side: T.DoubleSide })
+  const vault = new T.MeshStandardMaterial({ color: 0x6f969a, roughness: .76, side: T.DoubleSide })
   const ribs = paint(0xd4dce2, .42, .05)
   return { ...base, marble, pylonMarble, trackMarble, floor, sideFloor, passageFloor, edgeStone, plinthStone, plaster, vault, ribs }
 }
@@ -145,7 +145,23 @@ export async function buildSahil(root: T.Group) {
 
   // Cerulean blue central vault + crisp golden ribs & warm pendant lamps.
   centralVault(g, f)
+  // After the photos: no ribs or pendants, but long white light strips
+  // fanning across the teal vault in a herringbone (first pass kept off).
+  const PHOTO = true
+  if (PHOTO) {
+    const strip = new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0xf4fbff, emissiveIntensity: 2.6, side: T.DoubleSide })
+    // Long strips down the vault: one on the crown and two each side,
+    // converging towards the hall ends.
+    for (const a0 of [0, .32, -.32, .62, -.62]) {
+      const a = Math.PI / 2 + a0, r = .985
+      const x = hall.half * Math.cos(a) * r, y = hall.spring + (hall.crown - hall.spring) * Math.sin(a) * r - .02
+      const w = a0 === 0 ? .55 : .32
+      const m = new T.Mesh(new T.PlaneGeometry(w, 2 * hall.hallEnd - 3), strip)
+      m.position.set(x, y, 0); m.rotation.set(Math.PI / 2, a0 * .9, 0); g.add(m)
+    }
+  }
   for (const z of passageCentres) {
+    if (PHOTO) break
     const pts = Array.from({ length: 25 }, (_, i) => {
       const a = Math.PI * i / 24
       return new T.Vector3(hall.half * Math.cos(a), hall.spring + (hall.crown - hall.spring) * Math.sin(a) - .03, z)
