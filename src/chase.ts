@@ -97,7 +97,10 @@ export function chaseCamera(canvas:HTMLCanvasElement,camera:T.PerspectiveCamera)
       // when the next switch interrupts an unfinished transition.
       eye=clamp(eye+(mode==='fps'?dt:-dt)/.76,0,1)
       const shift=Math.sin(cycle),bob=-Math.cos(cycle*2),beat=Math.sin(cycle*4)
-      const breath=.0039*Math.sin(t*1.74)
+      // Standing still the view holds steady: an idle 'breathing' drift read
+      // as the station trembling, so it is off (IDLE=1 brings it back).
+      const IDLE=0
+      const breath=IDLE*.0039*Math.sin(t*1.74)
       height=damp(height,1.563-.603*crouch+walk*(bob*.026+beat*.004)+breath,39,dt)
       roll=damp(roll,clamp(turn*.087,-.048,.048)-.013*strafe-.014*walk*shift,12,dt)
       zoom=damp(zoom,target,16,dt)
@@ -135,8 +138,8 @@ export function chaseCamera(canvas:HTMLCanvasElement,camera:T.PerspectiveCamera)
       pivot.y=lerp(pivotHeight,height,fps)
       const eyePitch=pitch+.134+walk*(bob*.005+.0037*beat)+breath*.41
       camera.rotation.set(lerp(lerp(pitch,portraitPitch,blend),eyePitch,fps),
-        viewYaw+fps*(.007*shift*walk+.0014*Math.sin(t*1.22)),fps*(roll+.0018*Math.cos(t*.84)),'YXZ')
-      const sway=fps*(walk*.04*shift+.002*Math.sin(t*1.4))
+        viewYaw+fps*(.007*shift*walk+IDLE*.0014*Math.sin(t*1.22)),fps*(roll+IDLE*.0018*Math.cos(t*.84)),'YXZ')
+      const sway=fps*(walk*.04*shift+IDLE*.002*Math.sin(t*1.4))
       pivot.x+=Math.cos(yaw)*sway
       pivot.z-=Math.sin(yaw)*sway
       const radius=lerp(zoom,portraitRadius,blend)*(1-fps)

@@ -3,6 +3,7 @@ import { MeshBVH } from 'three-mesh-bvh'
 import { buildModel } from '../src/model'
 import { batchScene } from '../src/batch'
 import { loadSurfaces } from '../src/surface'
+import { walkways, walkHeight } from '../src/parts'
 
 // Gap audit for any station: sample a grid at eye height, keep only points
 // that stand on a floor and sit under a ceiling (inside the station), then
@@ -31,18 +32,22 @@ async function audit() {
     const p=new T.Vector3(x,1.6,z)
     if(hit(p,down,2.2)&&hit(p,up,9))points.push(p)
   }
+  // Also stand on every walkway (stairs, landings, escalators, ticket halls).
+  for(const w of walkways)for(let x=w.x0+.3;x<=w.x1-.3;x+=.8)for(let z=w.z0;z<=w.z1;z+=.8){
+    points.push(new T.Vector3(x,walkHeight(w,z)+1.6,z))
+  }
   const dirs:T.Vector3[]=[]
   const n=256
   for(let i=0;i<n;i++){const y=1-(i+.5)*2/n,r=Math.sqrt(1-y*y),a=i*2.39996323;dirs.push(new T.Vector3(Math.cos(a)*r,y,Math.sin(a)*r))}
   let leaks=0
   const where=new Map<string,string>()
   for(const p of points)for(const d of dirs){
-    if(Math.abs(d.z)>.95)continue
+    if(Math.abs(d.z)>.95 && p.y<3)continue
     ray.set(p,d)
-    if(!bvh.raycastFirst(ray,side)){leaks++;const k=`${Math.round(p.x)},${Math.round(p.z/3)*3}`;if(!where.has(k))where.set(k,d.toArray().map(v=>v.toFixed(2)).join(','))}
+    if(!bvh.raycastFirst(ray,side)){leaks++;const k=`${Math.round(p.x)},${p.y.toFixed(1)},${Math.round(p.z)}`;if(!where.has(k))where.set(k,d.toArray().map(v=>v.toFixed(2)).join(','))}
   }
   console.log('GAPS '+location.search+' points '+points.length+' leaks '+leaks)
-  for(const [k,d] of [...where].slice(0,8))console.log('  at '+k+' dir '+d)
+  for(const [k,d] of [...where].slice(0,40))console.log('  at '+k+' dir '+d)
   document.title='done'
 }
 audit().catch(e=>{console.error('FAIL',e);document.title='done'})

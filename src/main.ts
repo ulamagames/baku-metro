@@ -447,7 +447,7 @@ async function boot() {
     heroNpc(dt)
     // Feel the wind: the view sways a little as gusts push past.
     // No wind sway while riding inside a train.
-    const gust=walk.aboard?0:windAt(walk.x,walk.z)
+    const gust=walk.aboard||params.has("nowind")?0:windAt(walk.x,walk.z)
     if(gust>.01){
       // Slow, gentle push rather than a quick shake.
       camera.rotation.z+=gust*.0025*Math.sin(elapsed*.9)

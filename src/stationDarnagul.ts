@@ -208,43 +208,75 @@ function paisley(scale: number, x = 0, y = 0, flip = 1) {
   s.bezierCurveTo(...p(-0.44, 0.10), ...p(-0.24, 0.0), ...p(0, 0))
   return s
 }
+// Buta bench after the station photos: a black slatted seat running along
+// the platform between two openwork paisley ends (black, edged with a thin
+// gold line, a gold disc in the belly, the tail curling over as the back),
+// with a train-time monitor on two brass poles at one end.
+const benchBlack = new T.MeshStandardMaterial({ color: 0x141917, roughness: .38, metalness: .45 })
+const benchGold = new T.MeshStandardMaterial({ color: 0xc9a24e, roughness: .3, metalness: .8 })
 function addButaBench(root: T.Group, z: number) {
   const grp = new T.Group()
   grp.position.set(0, 0, z)
-  const outline = paisley(0.86)
-  // Openwork: inner paisleys and slots cut through the bronze.
-  const inner = paisley(0.52, -0.03, 0.30)
-  outline.holes.push(new T.Path(inner.getPoints(24).reverse()))
-  for (const [hx, hy, r] of [[-0.30, 1.30, .07], [-0.12, 1.48, .06], [0.18, 1.18, .06], [0.30, 0.96, .05]] as const) {
-    const h = new T.Path(); h.absarc(hx, hy, r, 0, Math.PI * 2, true); outline.holes.push(h)
+  const half = 1.0, sc = .7
+  const outer = paisley(sc, .05, 0)
+  const innerP = paisley(sc * .76, .035, sc * .2)
+  const frame = paisley(sc, .05, 0)
+  frame.holes.push(new T.Path(innerP.getPoints(40).reverse()))
+  const endGeo = new T.ExtrudeGeometry(frame, { depth: .07, bevelEnabled: true, bevelThickness: .012, bevelSize: .012, bevelSegments: 2, curveSegments: 24 })
+  endGeo.translate(0, 0, -.035)
+  const edge = (shape: T.Shape, zz: number) => {
+    const pts = shape.getPoints(60).map(p => new T.Vector3(p.x, p.y, zz))
+    return new T.TubeGeometry(new T.CatmullRomCurve3(pts, true), 160, .007, 5, true)
   }
-  const geo = new T.ExtrudeGeometry(outline, { depth: 0.10, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2, curveSegments: 18 })
-  geo.translate(0, 0, -0.05)
-  const body = new T.Mesh(geo, bronze)
-  grp.add(body)
-  // Inner filigree: a slimmer paisley ring inside the cut-out, and veins.
-  const ring = paisley(0.44, -0.03, 0.38)
-  ring.holes.push(new T.Path(paisley(0.36, -0.03, 0.46).getPoints(20).reverse()))
-  const ringGeo = new T.ExtrudeGeometry(ring, { depth: 0.06, bevelEnabled: false, curveSegments: 16 })
-  ringGeo.translate(0, 0, -0.03)
-  grp.add(new T.Mesh(ringGeo, bronze))
-  for (let k = 0; k < 7; k++) {
-    const a = -0.4 + k * 0.13
-    rod(grp, bronze, -0.03, 0.70, 0, -0.03 + Math.sin(a) * 0.34, 0.70 + Math.cos(a) * 0.34, 0, .012, 6)
+  const disc = { x: .06, y: sc * .46 }
+  for (const ez of [-half, half]) {
+    const end = new T.Group(); end.position.z = ez; grp.add(end)
+    end.add(new T.Mesh(endGeo, benchBlack))
+    // Thin gold line round the outside and the opening, on both faces.
+    for (const f of [-1, 1]) {
+      end.add(new T.Mesh(edge(outer, f * .049), benchGold))
+      end.add(new T.Mesh(edge(innerP, f * .049), benchGold))
+    }
+    // Openwork inside: black ribs fanning from the disc, a ring round it.
+    const inPts = innerP.getPoints(28)
+    for (let k = 0; k < inPts.length; k += 3) {
+      const p = inPts[k]
+      rod(end, benchBlack, disc.x, disc.y, 0, p.x, p.y, 0, .011, 6)
+    }
+    const ring = new T.Mesh(new T.TorusGeometry(.17, .018, 8, 32), benchBlack)
+    ring.position.set(disc.x, disc.y, 0); end.add(ring)
+    for (const f of [-1, 1]) {
+      const d = new T.Mesh(new T.CylinderGeometry(.13, .13, .012, 32), benchGold)
+      d.rotation.x = Math.PI / 2; d.position.set(disc.x, disc.y, f * .03); end.add(d)
+    }
   }
-  // Gold disc on both faces of the belly.
-  for (const sz of [-1, 1]) {
-    const disc = new T.Mesh(new T.CylinderGeometry(.15, .15, .02, 28), goldTrim)
-    disc.rotation.x = Math.PI / 2
-    disc.position.set(-0.03, 0.52, sz * 0.085)
-    grp.add(disc)
+  // Seat of black slats between the ends, on a frame; the back follows the
+  // rising tail of the paisley.
+  for (let k = 0; k < 5; k++) box(grp, benchBlack, .3 - k * .11, .46, 0, .09, .04, 2 * half - .08)
+  box(grp, benchBlack, .08, .40, 0, .5, .06, 2 * half - .1)
+  for (let k = 0; k < 4; k++) {
+    const t = k / 3
+    box(grp, benchBlack, -.26 - t * .12, .58 + t * .34, 0, .05, .09, 2 * half - .08)
   }
-  // Seat across the lower curve, both sides.
-  const seat = paint(0x2a241e, .4, .3)
-  for (const sz of [-1, 1]) box(grp, seat, -0.02, .46, sz * .26, .92, .05, .40)
-  box(grp, darkEspresso, 0, .02, 0, 1.30, .04, 1.10)
+  // Monitor on two brass poles rising behind the middle of the seat.
+  const mx = -.5
+  for (const pz of [-.32, .32]) rod(grp, benchGold, mx, 0, pz, mx, 2.05, pz, .03, 10)
+  box(grp, benchBlack, mx, 2.38, 0, .14, .72, 1.16)
+  const screen = label(512, 300, c => {
+    c.fillStyle = '#eef3fb'; c.fillRect(0, 0, 512, 300)
+    c.fillStyle = '#1d4f9c'; c.fillRect(0, 0, 512, 40); c.fillRect(0, 40, 26, 260)
+    c.fillStyle = '#fff'; c.font = '700 22px Arial'; c.textBaseline = 'middle'
+    c.fillText('20.12.2026', 36, 21); c.textAlign = 'right'; c.fillText('+9°', 496, 21)
+    c.textAlign = 'center'; c.fillStyle = '#1d2230'; c.font = '700 34px Arial'; c.fillText('12:40', 256, 21)
+    c.textAlign = 'left'; c.font = '600 21px Arial'
+    for (const [i, t] of ['Növbəti qatar · Next train', 'Xətai  2:15', 'Mikayıl Müşfiq küç.', 'S.S. Axundov küç.'].entries()) c.fillText(t, 44, 80 + i * 52)
+  }, 1)
+  for (const f of [-1, 1]) {
+    const m = new T.Mesh(new T.PlaneGeometry(1.06, .62), screen)
+    m.position.set(mx + f * .072, 2.38, 0); m.rotation.y = f * Math.PI / 2; grp.add(m)
+  }
   root.add(grp)
-  block(0, z, 1.3, 1.1, 1.8)
+  block(0, z, 1.3, 2 * half + .2, 1.8)
 }
 
 function buildDarnagulEnds(root: T.Group, f: ReturnType<typeof materialsDarnagul>) {
@@ -470,6 +502,14 @@ function buildDarnagulEnds(root: T.Group, f: ReturnType<typeof materialsDarnagul
   const esc: EscalatorConfig = { ...NIZAMI_ESCALATOR, bottom: escZ0, top: escZ0 + escLen, rise: escRise, base: yTop }
   registerEscalator('darnagul', esc)
   escalatorUnits(root, esc)
+  // Close the pit under the bank: a slab beneath the trusses along the
+  // incline and under both flat runs, so nothing shows between the units.
+  const pit = paint(0x121314, .9, .1)
+  const under = new T.Mesh(new T.BoxGeometry(w, .2, escLen / Math.cos(Math.PI / 6) + 2), pit)
+  under.position.set(0, yTop + escRise / 2 - .7 / Math.cos(Math.PI / 6), escZ0 + escLen / 2)
+  under.rotation.x = -Math.PI / 6; root.add(under)
+  box(root, pit, 0, yTop - .7, escZ0 - .7, w, .2, 2.6)
+  box(root, pit, 0, yUp - .7, escZ0 + escLen + 1.2, w, .2, 3.2)
 
   // Walkable: the flight between its handrails, the landing, the escalator
   // lanes (comb plates funnel you onto the steps, which carry you) and the
@@ -527,16 +567,20 @@ export async function buildDarnagul(root: T.Group) {
   // Layered inlays: millimetres apart plus a depth bias, so they never shimmer.
   const brown = paint(0x8e6e55, .32, .06)
   const lightBrown = paint(0xb89a80, .30, .05)
-  for (const m of [brown, lightBrown]) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4 }
+  const granite = paint(0x7d5f4c, .3, .05), darkRim = paint(0x4a362b, .3, .05), cream = paint(0xe9e1d2, .3, .03)
+  for (const m of [brown, lightBrown, granite, darkRim, cream]) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4 }
   const flat = (geo: T.BufferGeometry, mat: T.Material, x: number, z: number, y = .003, rz = 0) => {
     const m = new T.Mesh(geo, mat); m.rotation.set(-Math.PI / 2, 0, rz); m.position.set(x, y, z); g.add(m); return m
   }
   for (const z of [-22, -7.5, 7.5, 22]) {
-    flat(new T.RingGeometry(2.05, 2.30, 64), brown, 0, z, .009)
-    flat(new T.RingGeometry(1.30, 1.42, 48), brown, 0, z, .011)
-    for (let k = 0; k < 8; k++) {
-      const leaf = new T.Shape(); leaf.moveTo(0, 0); leaf.quadraticCurveTo(.28, .55, 0, 1.1); leaf.quadraticCurveTo(-.28, .55, 0, 0)
-      flat(new T.ShapeGeometry(leaf, 8), lightBrown, 0, z, .013, k * Math.PI / 4)
+    // Medallion under the bench: brown granite disc, cream paisley swirls
+    // chasing round it, a dark rim.
+    flat(new T.CircleGeometry(2.3, 72), granite, 0, z, .009)
+    flat(new T.RingGeometry(2.12, 2.3, 72), darkRim, 0, z, .011)
+    for (let k = 0; k < 6; k++) {
+      const sw = paisley(.55, 0, 0)
+      const m = flat(new T.ShapeGeometry(sw, 12), cream, Math.cos(k * Math.PI / 3) * 1.25, z + Math.sin(k * Math.PI / 3) * 1.25, .013, k * Math.PI / 3 + Math.PI * .9)
+      m.scale.setScalar(.9)
     }
   }
   for (const s of [-1, 1]) for (let z = -45; z <= 45; z += 7.5) {
@@ -567,13 +611,29 @@ export async function buildDarnagul(root: T.Group) {
     const wx = s * (hall.wall - .04)
     box(g, goldTrim, wx, 3.42, 0, .07, .12, 2 * L)
     // Swags hanging from the cornice: a wide deep one, then two small ones.
+    const swagGold = goldTrim.clone(); swagGold.side = T.DoubleSide
+    const swagBronze = new T.MeshStandardMaterial({ color: 0x6f6236, roughness: .35, metalness: .6, side: T.DoubleSide })
     const swag = (z0: number, width: number, depth: number) => {
       const pts: T.Vector3[] = []
       for (let i = 0; i <= 24; i++) {
         const u = i / 24, v = (u - .5) * 2
-        pts.push(new T.Vector3(wx - s * .03, 3.38 - depth * (1 - v * v) * (1 - .12 * v * v), z0 + (u - .5) * width))
+        pts.push(new T.Vector3(wx - s * .012, 3.38 - depth * (1 - v * v) * (1 - .12 * v * v), z0 + (u - .5) * width))
       }
-      g.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 48, .045, 8, false), goldTrim))
+      // A flat bronze band on the marble, edged in gold, as in the photos.
+      const ribbon = (w: number, off: number, mat: T.Material) => {
+        const pos: number[] = [], idx: number[] = []
+        pts.forEach((p, i) => {
+          const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)]
+          const tz = b.z - a.z, ty = b.y - a.y, l = Math.hypot(tz, ty), ny = tz / l * w / 2, nz = -ty / l * w / 2
+          pos.push(p.x - s * off, p.y + ny, p.z + nz, p.x - s * off, p.y - ny, p.z - nz)
+          if (i) idx.push(2 * i - 2, 2 * i - 1, 2 * i, 2 * i - 1, 2 * i + 1, 2 * i)
+        })
+        const geo = new T.BufferGeometry()
+        geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals()
+        g.add(new T.Mesh(geo, mat))
+      }
+      ribbon(.11, .0, swagGold)
+      ribbon(.075, .004, swagBronze)
     }
     for (let z = -42; z <= 42; z += 21) {
       swag(z, 13, 2.05)
