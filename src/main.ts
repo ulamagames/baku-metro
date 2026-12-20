@@ -1,5 +1,6 @@
 import * as T from 'three'
 import './hud.css'
+import { pickerPreview } from './pickerPreview'
 import { PMREMGenerator, WebGPURenderer } from 'three/webgpu'
 import { buildStationModel } from './model'
 import { batchScene, setMaxAtlasSize } from './batch'
@@ -114,6 +115,7 @@ async function boot() {
   const picker=document.getElementById('stationPicker')!
   const pickerBusy=document.getElementById('pickerBusy')!
   const pickerButtons=Array.from(picker.querySelectorAll<HTMLButtonElement>('.picker-item'))
+  pickerPreview(picker)
   const badgeDot=document.querySelector<HTMLElement>('#stationBadge .dot')!
   const badgeName=document.getElementById('stationBadgeName')!
   const passport=createPassport()

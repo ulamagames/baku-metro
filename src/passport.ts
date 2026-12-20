@@ -2,7 +2,7 @@ import { STATIONS, type StationId } from './stations'
 
 const STORAGE_KEY = 'bakuMetro.passport.v1'
 
-const HISTORY: Record<StationId, string> = {
+export const HISTORY: Record<StationId, string> = {
   darnagul: 'Northern terminus of the Green Line and the second single-vault (column-free) station on the Baku Metro.',
   azadliq: 'First single-vault (column-free) station on the Baku Metro; solid limestone allowed for a wide arched hall.',
   nasimi: 'Named after the renowned Azerbaijani poet and thinker İmadəddin Nəsimi.',
