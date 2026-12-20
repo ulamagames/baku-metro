@@ -9,7 +9,7 @@ fn stationGap(depth: texture_2d<f32>, uv: vec2f, z: f32) -> f32 {
 
 // Keep the same 40 ray positions. Issue pairs of independent depth loads
 // before testing intersections. Two adjacent steps cannot both cross from
-// in front to behind, so at most one needs the five bisection steps.
+// in front to behind, so at most one needs the seven bisection steps.
 export const traceWater=wgslFn(`
 fn traceWater(depth: texture_2d<f32>, origin: vec3f, dir: vec3f, scale: vec2f) -> vec3f {
   var last = 0.0;
@@ -31,7 +31,7 @@ fn traceWater(depth: texture_2d<f32>, origin: vec3f, dir: vec3f, scale: vec2f) -
       var hi = select(t.y, t.x, first);
       var uv = select(ub, ua, first);
       var delta = select(db, da, first);
-      for (var k = 0; k < 5; k++) {
+      for (var k = 0; k < 7; k++) {
         let mid = (lo + hi) * 0.5;
         let p = origin + dir * mid;
         let q = p.xy * scale / -p.z + 0.5;
@@ -44,7 +44,9 @@ fn traceWater(depth: texture_2d<f32>, origin: vec3f, dir: vec3f, scale: vec2f) -
           lo = mid;
         }
       }
-      let thickness = 0.04 - (origin.z + dir.z * hi) * 0.012;
+      // Accept thicker hits far away, where the steps are long: a thin test
+      // misses flat walls there and leaves the reflection in stripes.
+      let thickness = 0.04 + hi * 0.035 - (origin.z + dir.z * hi) * 0.012;
       if (delta < thickness) {
         let edge = min(uv, 1.0 - uv);
         let fade = smoothstep(0.003, 0.054, min(edge.x, edge.y));

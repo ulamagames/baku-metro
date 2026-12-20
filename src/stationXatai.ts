@@ -23,7 +23,7 @@ import {
 
 // Speckled grey-brown granite for the base band, doors' frames and floor.
 const darkGranite = (() => { const m = label(256, 256, c => { c.fillStyle = '#857a6d'; c.fillRect(0, 0, 256, 256); const r = random(709); for (let i = 0; i < 3000; i++) { const v = r(); c.fillStyle = v < .5 ? 'rgba(25,22,20,0.35)' : v < .8 ? 'rgba(220,214,205,0.3)' : 'rgba(150,110,80,0.3)'; c.fillRect(r() * 256, r() * 256, 1.5 + r() * 2, 1.5 + r() * 2) } }); m.roughness = .18; if (m.map) { m.map.wrapS = m.map.wrapT = T.RepeatWrapping; m.map.repeat.set(3, 1) } return m })()
-const bronze = new T.MeshStandardMaterial({ color: 0x9c7646, roughness: .45, metalness: .75 })
+const bronze = new T.MeshStandardMaterial({ color: 0xa47c4a, roughness: .45, metalness: .6, emissive: 0x3a2410, emissiveIntensity: .7 })
 const darkBronze = new T.MeshStandardMaterial({ color: 0x2e2218, roughness: .45, metalness: .6 })
 const pipe = new T.MeshStandardMaterial({ color: 0xc9cfd4, roughness: .28, metalness: .85, emissive: 0xffffff, emissiveIntensity: .45 })
 const cove = new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0xf6f8ff, emissiveIntensity: 3.2 })
@@ -92,7 +92,8 @@ function materialsXatai(): Finishes {
   const base = baseMaterials()
   const q = quilted()
   const floor = graniteMat('#5c534a', 701)
-  floor.roughness = .32
+  // Polished, but rough enough that the reflections stay soft.
+  floor.roughness = .48
   const plaster = paint(0xf3f4f4, .78, 0)
   const vault = new T.MeshStandardMaterial({ color: 0xf1f2f2, roughness: .75, side: T.DoubleSide })
   return {
@@ -131,7 +132,7 @@ function niche(c: T.Group, x: number, y: number, w: number, h: number, t = .14) 
   inside.position.set(x, y, .03); c.add(inside)
 }
 const darkMarble = new T.MeshStandardMaterial({ color: 0x3a3b3d, roughness: .25, metalness: .1 })
-const nicheGlow = new T.MeshStandardMaterial({ color: 0xfff2dc, emissive: 0xffe9c8, emissiveIntensity: .9, roughness: .7 })
+const nicheGlow = new T.MeshStandardMaterial({ color: 0xfff2dc, emissive: 0xffe9c8, emissiveIntensity: 1.5, roughness: .7 })
 // A painted ceramic plate: blue rim, red and gold figures.
 const plateArt = label(128, 128, c => {
   c.fillStyle = '#e9dcc0'; c.beginPath(); c.arc(64, 64, 62, 0, Math.PI * 2); c.fill()
@@ -152,7 +153,7 @@ function plate(c: T.Group, x: number, y: number, r: number) {
 function khataiComposition(g: T.Group, z: number) {
   const c = new T.Group(); c.position.set(0, 0, z); g.add(c)
   // Smooth cream stone behind the frames with a soft wash of light.
-  const back = new T.Mesh(new T.PlaneGeometry(4.0, 3.7), new T.MeshStandardMaterial({ color: 0xe6d6b8, emissive: 0xf0dcb8, emissiveIntensity: .12, roughness: .55 }))
+  const back = new T.Mesh(new T.PlaneGeometry(4.0, 3.7), new T.MeshStandardMaterial({ color: 0xe6d6b8, emissive: 0xf0dcb8, emissiveIntensity: .35, roughness: .55 }))
   back.position.set(0, 2.85, .015); c.add(back)
   // [x, bottom, width, height, figures]
   const niches: [number, number, number, number, number][] = [
@@ -218,10 +219,9 @@ export async function buildXatai(root: T.Group) {
     const facing = -s
     onWall(g, archedWall(z0, z1, hall.spring, holes, 1.6), f.pylonMarble, s * hall.half, facing)
     for (const z of pylonCentres) box(g, darkGranite, s * (hall.half - .02), .65, z, .05, 1.3, arcade.pylon)
-    for (const z of passageCentres) {
-      const fr = onWall(g, archFrame(arcade.passage, PS, PA, .16, .05), f.ribs, s * (hall.half - .005), facing)
-      fr.position.z = z
-    }
+    // Passages are plain openings in the quilted wall, edged in granite.
+    for (const z of passageCentres) for (const e of [-1, 1])
+      box(g, darkGranite, s * (hall.half - .01), PS / 2, z + e * (arcade.passage / 2 + .05), .06, PS, .1)
     // Cornice with a light cove washing the vault.
     box(g, f.ribs, s * (hall.half - .22), hall.spring + .02, 0, .44, .12, 2 * hall.hallEnd)
     box(g, cove, s * (hall.half - .4), hall.spring + .09, 0, .06, .03, 2 * hall.hallEnd - 1)
@@ -242,7 +242,11 @@ export async function buildXatai(root: T.Group) {
   const depth = hall.pylon - hall.half, mid = (hall.pylon + hall.half) / 2
   for (const s of [-1, 1]) {
     for (const z of passageCentres) {
-      for (const e of [-1, 1]) panel(g, f.pylonMarble, s * mid, PS / 2, z + e * arcade.passage / 2, depth, PS, e < 0 ? 0 : Math.PI, 1.6)
+      for (const e of [-1, 1]) {
+        // Quilted like the walls, with the same granite base band.
+        panel(g, f.pylonMarble, s * mid, PS / 2, z + e * arcade.passage / 2, depth, PS, e < 0 ? 0 : Math.PI, 1.6)
+        box(g, darkGranite, s * mid, .65, z + e * (arcade.passage / 2 - .02), depth, 1.3, .04)
+      }
       const arc = archOutline(arcade.passage, PS, PA, 14).slice(1, -1)
       const soffit = new T.Mesh(sweep(arc.map(p => new T.Vector2(p.x, p.y)), -depth / 2, depth / 2, 1.6, true), f.plaster)
       soffit.rotation.y = Math.PI / 2; soffit.position.set(s * mid, 0, z); g.add(soffit)

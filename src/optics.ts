@@ -292,7 +292,7 @@ export function optics(renderer:WebGPURenderer, camera:T.PerspectiveCamera, curr
     If(ground.or(upstairs).and(p.z.negate().lessThan(60)),()=>{
       const v=normalize(world.sub(eye)).toVar()
       const n=noise(fragCoord()).sub(.5)
-      const jitter=float(lite?.004:.035)
+      const jitter=float(lite?.004:.012)
       const r=normalize(vec3(v.x.add(n.mul(jitter)),v.y.negate(),v.z.sub(n.mul(jitter))))
       const camRotInv:any=transpose(mat3(cameraWorld))
       const invProjHalf=vec2(.5).div(projScale)
