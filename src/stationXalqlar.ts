@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { box, paint, label, block } from './parts'
+import { box, paint, label, block, paleMarble } from './parts'
 import { concrete } from './surface'
 import {
   hall, materials as baseMaterials,
@@ -62,9 +62,9 @@ function linedColumnMat() {
 
 function materialsXalqlar() {
   const base = baseMaterials()
-  const marble = concrete('marble_01', 0xe6e8ea, .26, .5)
-  const pylonMarble = concrete('marble_01', 0xe2d4be, .26, .5)
-  const trackMarble = concrete('marble_01', 0xd6dce0, .28, .48)
+  const marble = paleMarble(211, '#e8e8e6')
+  const pylonMarble = paleMarble(212, '#ece6da')
+  const trackMarble = paleMarble(213, '#e2e3e2')
   const floor = concrete('granite_tile_03', 0x9c8669, .38, .32)
   floor.envMapIntensity = .05
   const sideFloor = concrete('granite_tile_03', 0x917c60, .28, .35)

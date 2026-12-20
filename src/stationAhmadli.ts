@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { box, paint, label, block } from './parts'
+import { box, paint, label, block, paleMarble } from './parts'
 import { concrete } from './surface'
 import {
   hall, materials as baseMaterials,
@@ -17,7 +17,8 @@ import { shallowEndBlocksAndStairs } from './stationGanclik'
 const CEIL = 5.18
 const COL_X = 4.65
 const darkPlinth = paint(0x2f2522, .32, .1)
-const brownGranite = paint(0x69493b, .28, .08)
+// Dark grey granite edges, as in the station photos.
+const brownGranite = paint(0x3c3d40, .28, .08)
 const whiteMarble = paint(0xedeae3, .26, .06)
 const panelLight = new T.MeshStandardMaterial({
   color: 0xfffbf2, emissive: 0xfff0d4, emissiveIntensity: 3.5, roughness: .35,
@@ -25,9 +26,9 @@ const panelLight = new T.MeshStandardMaterial({
 
 function materialsAhmadli() {
   const base = baseMaterials()
-  const marble = concrete('marble_01', 0xedeae3, .26, .5)
-  const pylonMarble = concrete('marble_01', 0xf0ede6, .24, .5)
-  const trackMarble = concrete('marble_01', 0xd6d9dc, .28, .48)
+  const marble = paleMarble(221, '#ecebe8')
+  const pylonMarble = paleMarble(222, '#efeeea')
+  const trackMarble = paleMarble(223, '#dcdcda')
   const floor = concrete('granite_tile_03', 0x7a7c80, .4, .35)
   floor.envMapIntensity = .05
   const sideFloor = concrete('granite_tile_03', 0x707276, .3, .38)
@@ -112,6 +113,21 @@ export async function buildAhmadli(root: T.Group) {
     box(g, brownGranite, s * (hall.wall - .025), 3.4, 0, .05, .18, 2 * L)
   }
 
+  // Dark interlocking chain band along the track walls, after the photos.
+  const chain = label(512, 128, c => {
+    c.clearRect(0, 0, 512, 128)
+    c.strokeStyle = '#3a3b3e'; c.lineWidth = 14; c.lineJoin = 'round'
+    for (let k = 0; k < 2; k++) {
+      const x = k * 256
+      c.beginPath(); c.moveTo(x + 20, 64); c.lineTo(x + 70, 24); c.lineTo(x + 186, 24); c.lineTo(x + 236, 64); c.lineTo(x + 186, 104); c.lineTo(x + 70, 104); c.closePath(); c.stroke()
+    }
+  })
+  chain.alphaTest = .5
+  if (chain.map) { chain.map.wrapS = T.RepeatWrapping; chain.map.repeat.set(2 * hall.platformEnd / 3.2, 1) }
+  for (const s of [-1, 1]) {
+    const m = new T.Mesh(new T.PlaneGeometry(2 * hall.platformEnd, .8), chain)
+    m.position.set(s * (hall.wall - .015), 2.3, 0); m.rotation.y = -s * Math.PI / 2; g.add(m)
+  }
   shallowEndBlocksAndStairs(g, f, CEIL, darkPlinth, muralMat, 'Məhəmməd Hadi küç.', 'Sarayevo küç.')
   sideHalls(g, f, stationNameplate('ƏHMƏDLİ'), [poster(0), poster(1), poster(2)], { vault: 'flat', lamp: false, wallTop: CEIL, here: 'Əhmədli' })
   track(g, f)
