@@ -42,10 +42,10 @@ type LiveryPalette={
 const PALETTES:Record<TrainModel,LiveryPalette>={
   '81-765':{
     retro:false, body:violet, band:lilac, stripe:lavender, skirt:paint(0x3c228a,.34,.28), roof,
-    wall:paint(0xf4ead3,.38,.04,.08),
-    ceiling:new T.MeshStandardMaterial({color:0xf8f2e4,emissive:0xf6efe0,emissiveIntensity:.14,roughness:.46,side:T.DoubleSide}),
-    doorIn:paint(0xede2ca,.36,.06,.08),
-    shell:paint(0xf4ebd6,.34,.05,.06),
+    wall:paint(0xe9ecee,.38,.04,.08),
+    ceiling:new T.MeshStandardMaterial({color:0xf3f5f6,emissive:0xeef2f5,emissiveIntensity:.14,roughness:.46,side:T.DoubleSide}),
+    doorIn:paint(0xe2e6e9,.36,.06,.08),
+    shell:paint(0xf4f6f7,.3,.05,.06),
     seat:seatBlue, seam:seatSeam, poleAccent:paint(0x2f7fe0,.25,.3,.15),
   },
   // Classic Baku Metro retro 81-717: cobalt blue body, crisp white chevron/beltline,
@@ -67,6 +67,22 @@ const PALETTES:Record<TrainModel,LiveryPalette>={
   },
 }
 const floorGrey=paint(0x6f7378,.7,.05)
+// Sculpted seat cushion and back: a shallow bucket, raised at the edges.
+function bucketSeat(w:number){
+  const sh=new T.Shape(); const d=.42
+  sh.moveTo(-d/2,-w/2); sh.lineTo(d/2,-w/2); sh.lineTo(d/2,w/2); sh.lineTo(-d/2,w/2); sh.closePath()
+  const g=new T.ExtrudeGeometry(sh,{depth:.07,bevelEnabled:true,bevelThickness:.02,bevelSize:.025,bevelSegments:3,curveSegments:4})
+  g.rotateX(Math.PI/2); g.translate(0,.035,0)
+  const p=g.attributes.position
+  for(let i=0;i<p.count;i++){ const z=p.getZ(i); if(p.getY(i)>.03) p.setY(i,p.getY(i)-.03*(1-(2*z/w)**2)) }
+  g.computeVertexNormals(); return g
+}
+const seatLogo=label(128,128,c=>{
+  c.clearRect(0,0,128,128); c.strokeStyle='rgba(235,242,255,0.85)'; c.lineWidth=7
+  c.beginPath(); c.arc(64,64,52,0,Math.PI*2); c.stroke()
+  c.lineWidth=10; c.lineJoin='round'; c.beginPath(); c.moveTo(34,90); c.lineTo(46,40); c.lineTo(64,72); c.lineTo(82,40); c.lineTo(94,90); c.stroke()
+})
+seatLogo.transparent=true; seatLogo.alphaTest=.3
 // Inside, as in photos of Baku's 81-765: light grey walls and ceiling
 // panels, bright blue door leaves and grab poles, blue seats and floor.
 // Colours from photos of Baku's 81-765 saloons (Wikimedia Commons): light
@@ -437,7 +453,16 @@ function carriage(g:T.Group,i:number,art:ReturnType<typeof screens>,doors:Doors,
   // One wide light panel down the middle of the ceiling.
   box(g,ceilingLight,0,2.585,0,.7,.012,2*half-.6)
   for(const xx of [-.62,.62])box(g,paint(0xa9aeb4,.4,.4),xx,2.5,0,.18,.015,2*half-.6)
-  for(let z=-8;z<=8;z+=4)box(g,paint(0xd2bb93,.5,.2,.1),0,2.585,z,.5,.01,.9)
+  if(!pal.retro){
+    // Ventilation grilles in the ceiling either side of the light: dark
+    // slots in a steel frame, as in the photos.
+    for(const xx of [-.62,.62]){
+      box(g,paint(0x9aa0a6,.4,.6),xx,2.555,0,.26,.012,2*half-.6)
+      for(let z=-half+.5;z<half-.4;z+=.09)box(g,paint(0x2a2d31,.6,.3),xx,2.548,z,.22,.006,.03)
+    }
+    // Small info screens along the ceiling.
+    for(const z of [-4.6,4.6]){ box(g,paint(0x1b1d20,.4,.3),0,2.38,z,.06,.3,.52) }
+  } else for(let z=-8;z<=8;z+=4)box(g,paint(0xd2bb93,.5,.2,.1),0,2.585,z,.5,.01,.9)
   slab(g,pal.roof,0,2.76,0,2.74,.28,2*half,.14)
   // Continuous blue/burgundy bench seats between doors (no white dividers between cushions),
   // sleek tubular stainless-steel hoop handrails by the doors, and open wheelchair/
@@ -467,12 +492,31 @@ function carriage(g:T.Group,i:number,art:ReturnType<typeof screens>,doors:Doors,
     const l=b-a-.36, c=(a+b)/2
     if(l<.8)continue
     const n=Math.floor(l/.47), w=l/n
-    box(g,pal.seam,s*1.02,.43,c,.48,.055,l)
-    box(g,pal.seam,s*1.22,.79,c,.055,.58,l)
-    for(let k=0;k<n;k++){
+    if(!pal.retro){
+      // 81-765: one white moulded shell along the bay, a blue cushion
+      // sculpted into each place with a white rib between places and the
+      // metro "M" on every back, as in the saloon photos.
+      box(g,pal.shell,s*1.03,.4,c,.5,.06,l)
+      slab(g,pal.shell,s*1.23,.78,c,.05,.7,l,.02,0,0,-s*.1)
+      for(let k=0;k<n;k++){
+        const z=c-l/2+w*(k+.5)
+        const cushion=new T.Mesh(bucketSeat(w-.07),pal.seat)
+        cushion.position.set(s*1.0,.43,z); if(s<0)cushion.rotation.y=Math.PI
+        g.add(cushion)
+        slab(g,pal.seat,s*1.185,.84,z,.07,.56,w-.07,.03,0,0,-s*.1)
+        const logo=new T.Mesh(new T.CircleGeometry(.085,24),seatLogo)
+        logo.position.set(s*1.143,.92,z); logo.rotation.set(0,s>0?-Math.PI/2:Math.PI/2,0); logo.rotateX(-.1)
+        g.add(logo)
+        if(k>0)slab(g,pal.shell,s*1.06,.5,z-w/2,.42,.1,.04,.015)
+      }
+    } else for(let k=0;k<n;k++){
       const z=c-l/2+w*(k+.5)
       slab(g,pal.seat,s*1.0,.48,z,.45,.075,w-.018,.025)
       slab(g,pal.seat,s*1.19,.81,z,.055,.52,w-.018,.025,0,0,-s*.12)
+    }
+    if(pal.retro){
+      box(g,pal.seam,s*1.02,.43,c,.48,.055,l)
+      box(g,pal.seam,s*1.22,.79,c,.055,.58,l)
     }
     for(const e of [-1,1]){
       const ez=c+e*(l/2+.015)
@@ -480,6 +524,19 @@ function carriage(g:T.Group,i:number,art:ReturnType<typeof screens>,doors:Doors,
       slab(g,pal.shell,s*1.21,.8,ez,.065,.54,.025,.01,0,0,-s*.12)
     }
     box(g,pal.wall,s*1.12,.22,c,.32,.4,l-.04)
+    if(!pal.retro){
+      // Blue grab poles at the bay ends, floor to ceiling, with a steel
+      // armrest bar to the wall; a blue handrail along the ceiling edge.
+      for(const e of [-1,1]){
+        const z=c+e*(l/2+.06)
+        rod(g,pal.poleAccent,s*.82,.04,z,s*.82,2.44,z,.02,10)
+        rod(g,poleSteel,s*.82,.62,z,s*1.25,.62,z,.016,8)
+        rod(g,poleSteel,s*.82,.92,z,s*1.25,.92,z,.016,8)
+      }
+      rod(g,pal.poleAccent,s*.9,2.12,c-l/2-.06,s*.9,2.12,c+l/2+.06,.019,10)
+      for(const zz of [c-l/2-.06,c+l/2+.06])rod(g,poleSteel,s*.9,2.12,zz,s*.9,2.44,zz,.012,6)
+      continue
+    }
     for(const e of [-1,1]) {
       const z=c+e*(l/2+.06)
       rod(g,poleSteel,s*.8,.04,z,s*.8,1.6,z,.018,8)
@@ -537,6 +594,51 @@ const logo=label(256,128,c=>{
 },.8)
 const frontGlass=paint(0x141a22,.06,.6)
 const silverTrim=paint(0xe9ebef,.25,.6)
+const NOSE_V2=true
+// Windscreen glass: a little lighter than the black mask, lit from the cab.
+const cabPane=new T.MeshStandardMaterial({color:0x2a3542,emissive:0x3a4048,emissiveIntensity:.5,roughness:.05,metalness:.5})
+// Front cap of the shell: the car's cross-section (rounded roof corners)
+// extruded forward and rounded off, so the body flows into the nose.
+function capShape(inset=0){
+  const w=1.37-inset, top=2.88-inset, r=.42, b=.02+inset
+  const sh=new T.Shape()
+  sh.moveTo(-w,b); sh.lineTo(w,b); sh.lineTo(w,top-r)
+  sh.quadraticCurveTo(w,top,w-r,top); sh.lineTo(-w+r,top); sh.quadraticCurveTo(-w,top,-w,top-r); sh.closePath()
+  return sh
+}
+function nose765(n:T.Group,lead:boolean,pal:LiveryPalette,art:ReturnType<typeof screens>,liveDisplays:T.Group,g:T.Group){
+  const shell=new T.ExtrudeGeometry(capShape(),{depth:.32,bevelEnabled:true,bevelThickness:.18,bevelSize:.16,bevelSegments:6,curveSegments:12})
+  n.add(new T.Mesh(shell,pal.body))
+  // Black glass mask: rounded panel leaning back, framed by a thin silver line.
+  const maskSh=new T.Shape(); rounded(maskSh,-1.12,1.02,1.12,2.62,.26)
+  const frameSh=new T.Shape(); rounded(frameSh,-1.17,.97,1.17,2.67,.3)
+  const frame=new T.Mesh(new T.ShapeGeometry(frameSh,8),silverTrim)
+  const glassM=new T.Mesh(new T.ShapeGeometry(maskSh,8),mask)
+  for(const [m,dz] of [[frame,.515],[glassM,.525]] as const){ m.position.z=dz; n.add(m) }
+  // Windscreen panes inside the mask: the driver's on the right, the
+  // emergency door on the left.
+  const pane=(x0:number,x1:number)=>{ const sh=new T.Shape(); rounded(sh,x0,1.62,x1,2.45,.12); const m=new T.Mesh(new T.ShapeGeometry(sh,6),cabPane); m.position.z=.53; n.add(m) }
+  pane(-1.0,-.18); pane(-.1,1.0)
+  liveDisplays.add(sheetAt(lead?.45:-.45,2.36,g.position.z+(lead?half+.6:-(half+.6)),1.0,.16,lead?0:Math.PI,art.destination))
+  // Lavender sill under the mask carrying the "M" and the train number.
+  box(n,pal.band,0,.92,.52,2.3,.1,.04)
+  sheet(n,logo,-.05,1.32,.535,.4,.2)
+  sheet(n,art.number,.45,1.32,.535,.28,.11)
+  // LED light bars down both front corners.
+  const ledMat=lead?headlight:taillight
+  for(const sx of [-1,1]){
+    const bar=new T.Mesh(new T.CapsuleGeometry(.035,1.05,6,10),ledMat)
+    bar.position.set(sx*1.2,1.75,.53); n.add(bar)
+    const low=new T.Mesh(new T.CapsuleGeometry(.03,.18,4,8),ledMat)
+    low.rotation.z=Math.PI/2; low.position.set(sx*.95,.78,.54); n.add(low)
+  }
+  // Skirt, anti-climber and the coupler.
+  slab(n,pal.skirt,0,.32,.42,2.5,.5,.2,.08)
+  box(n,dark,0,.02,.5,2.2,.12,.12)
+  const coupler=new T.Mesh(new T.CylinderGeometry(.09,.09,.55,12),shade)
+  coupler.rotation.x=Math.PI/2; coupler.position.set(0,-.1,.75); n.add(coupler)
+  box(n,dark,0,-.1,1.02,.34,.26,.12)
+}
 function noseEnd(g:T.Group,lead:boolean,art:ReturnType<typeof screens>,liveDisplays:T.Group,pal:LiveryPalette) {
   const n=group(g,0,0,lead?half:-half,lead?0:Math.PI)
   if(pal.retro){
@@ -573,7 +675,10 @@ function noseEnd(g:T.Group,lead:boolean,art:ReturnType<typeof screens>,liveDispl
     box(n,shade,0,-.32,.56, .3,.22,.5)
     return
   }
-  // 81-765 "Moskva": violet shell, silver frame, black glass mask & vertical LED strips.
+  // 81-765 "Moskva", after the photos: a rounded violet shell drawn as one
+  // profile, a black glass mask leaning back above a lavender sill, vertical
+  // LED light bars in the corners and the coupler below.
+  if(NOSE_V2){ nose765(n,lead,pal,art,liveDisplays,g); return }
   slab(n,pal.body,0,1.15,.05,2.74,2.6,.4,.18)
   slab(n,pal.body,0,.12,.22,2.7,.5,.4,.12)
   box(n,silverTrim,0,.33,.43,2.5,.025,.02)
