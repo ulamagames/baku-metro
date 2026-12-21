@@ -424,7 +424,10 @@ export function optics(renderer:WebGPURenderer, camera:T.PerspectiveCamera, curr
         const histYCC=clamp(toYCoCg(tonemapTAA(histRGB)),cMin,cMax)
         const curYCC=toYCoCg(tonemapTAA(centerRaw))
         const motionPx=length(vel.div(px))
-        const alpha=mix(.08,.22,clamp(motionPx.mul(.25),0,1))
+        // Same as before up to ~4 px of motion; beyond that trust the new frame
+        // more, or fast-moving tunnel walls smear into flat streaks from being
+        // resampled out of history frame after frame.
+        const alpha=clamp(motionPx.mul(.035).add(.08),.08,.75)
         const blended=mix(histYCC,curYCC,alpha)
         out.assign(untonemapTAA(fromYCoCg(blended)))
       })
