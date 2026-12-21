@@ -25,7 +25,7 @@ import { checkTextureSupport, readTexture } from './ktx'
 import { loadSurfaces, scuffMap, setScuffMap, sharedSurfaceSources } from './surface'
 import { compressCanvases, prewarmCompression, releaseCompression, releaseUploadedCpuMemory } from './compress'
 import { perfMonitor } from './perf'
-import { bend, bendPrev, lightMaterials, loadProbes } from './materials'
+import { bend, bendPrev, trackAt, lightMaterials, loadProbes } from './materials'
 import { optics } from './optics'
 import { walker } from './walk'
 import { dust } from './dust'
@@ -466,15 +466,25 @@ async function boot() {
   // Alternating left and right curves along every running tunnel, fading in
   // once the camera is past the platform ends.
   const noBend=params.has('nobend')
+  // The curve fades in over a second on boarding, so the tunnel never jumps.
+  let bendOn=0
   const updateBend=()=>{
+    for(const key of Object.keys(bend) as (keyof typeof bend)[])bendPrev[key].value=bend[key].value
     if(noBend)return
     // Only on a train: on foot the far ends of the station (escalators, vestibule) stay straight.
-    const z=camera.position.z, fade=driver.active||ride.aboard>=0?T.MathUtils.smoothstep(Math.abs(z),62,115):0
-    bendPrev.k.value=bend.k.value; bendPrev.g.value=bend.g.value; bendPrev.z.value=bend.z.value
-    bend.z.value=z
-    bend.k.value=3.2e-4*Math.sin(z*Math.PI*2/330+.8)*fade
-    bend.g.value=1.5e-5*Math.sin(z*Math.PI*2/520)*fade
+    const target=driver.active||ride.aboard>=0?1:0
+    bendOn+=Math.sign(target-bendOn)*Math.min(Math.abs(target-bendOn),1/60)
+    const z=camera.position.z, at=trackAt(z,bend.side.value as number)
+    bend.on.value=bendOn; bend.z.value=z
+    bend.x.value=at.x; bend.y.value=at.y; bend.sx.value=at.sx; bend.sy.value=at.sy
   }
+  // Each station's tunnels turn their own way.
+  const sideOf=(id:string)=>[...id].reduce((a,c)=>a+c.charCodeAt(0),0)%2?1:-1
+  bend.side.value=sideOf(stationState.current)
+  window.addEventListener('metro-switch',e=>{
+    const d=(e as CustomEvent<string|{id:string}>).detail, id=typeof d==='string'?d:d?.id
+    if(id)bend.side.value=sideOf(id)
+  })
   // Three culls by the unbent bounds, which would drop parts of a curve that
   // swing into view. While bent, cull by hand: move each bounding sphere as
   // the shader moves its centre and grow it by how much the bend varies over
@@ -483,8 +493,12 @@ async function boot() {
   const hidden:T.Object3D[]=[], forced:T.Object3D[]=[]
   const worldSpheres=new WeakMap<T.Mesh,{x:number,y:number,z:number,s:number,sphere:T.Sphere}>()
   const cullBent=(cam:T.Camera)=>{
-    const k=bend.k.value as number, g=bend.g.value as number, z0=bend.z.value as number
-    if(!k && !g)return
+    const on=bend.on.value as number
+    if(!on)return
+    const side=bend.side.value as number, z0=bend.z.value as number
+    const x0=bend.x.value as number, y0=bend.y.value as number, sx=bend.sx.value as number, sy=bend.sy.value as number
+    const offX=(z:number)=>(trackAt(z,side).x-x0-sx*(z-z0))*on
+    const offY=(z:number)=>(trackAt(z,side).y-y0-sy*(z-z0))*on
     cam.updateMatrixWorld()
     projView.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
     frustum.setFromProjectionMatrix(projView,cam.coordinateSystem)
@@ -504,10 +518,12 @@ async function boot() {
         worldSpheres.set(m,w)
       }
       sphere.copy(w.sphere)
-      const a=sphere.center.z-sphere.radius-z0, b=sphere.center.z+sphere.radius-z0
-      const hi=Math.max(a*a,b*b), lo=a<0&&b>0?0:Math.min(a*a,b*b)
-      sphere.center.x+=k*(hi+lo)/2; sphere.center.y-=g*(hi+lo)/2
-      sphere.radius+=Math.hypot(k,g)*(hi-lo)/2
+      // Move the sphere with its centre and grow it by how far the offset
+      // strays from that along the sphere's length (sampled; the track is smooth).
+      const zc=sphere.center.z, r=sphere.radius, cx=offX(zc), cy=offY(zc)
+      let grow=0
+      for(let i=-4;i<=4;i++){if(!i)continue;const z=zc+r*i/4;grow=Math.max(grow,Math.hypot(offX(z)-cx,offY(z)-cy))}
+      sphere.center.x+=cx; sphere.center.y+=cy; sphere.radius+=grow*1.05+.5
       if(!frustum.intersectsSphere(sphere)){m.visible=false;hidden.push(m)}
     })
   }

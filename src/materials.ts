@@ -6,28 +6,50 @@ import {
   materialMetalness, materialReference, materialRoughness, max, min, mix, mod, normalView, normalWorld,
   normalWorldGeometry, normalize, pmremTexture, positionViewDirection, positionWorld,
   pow4, roughness, select, sign, sin, smoothstep, step, texture, texture3D, uv, vec2, vec3, vec4,
-  uniform, renderGroup, positionLocal, positionPrevious, modelWorldMatrix, modelWorldMatrixInverse
+  uniform, renderGroup, cos, positionLocal, positionPrevious, modelWorldMatrix, modelWorldMatrixInverse
 } from 'three/tsl'
 
-// Curves in the running tunnels, drawn by bending the world around the
-// camera: everything is pushed sideways (k) and down (g) by the square of its
-// distance along the track from the camera. Near the camera nothing moves, so
-// the car you sit in stays straight while the tunnel ahead turns away.
+// Curves in the running tunnels. Each tunnel follows a fixed S-bend: past
+// the platform it swings sideways by up to TRACK.swing metres and dips a
+// little, then runs straight into the next station. The world is drawn as
+// seen from a camera riding that track: every vertex is moved by the track's
+// offset at its z, minus the offset and heading at the camera's z, so the
+// car you sit in stays straight and the tunnel turns away ahead and behind.
+// Stations (|z| < TRACK.start) are straight.
+export const TRACK={start:110,length:330,swing:22,dip:1.6}
+const tau=Math.PI*2
+// Lateral (x) and vertical (y) track offset at z, and their slopes (per metre of z).
+export function trackAt(z:number,side:number){
+  const u=Math.min(1,Math.max(0,(Math.abs(z)-TRACK.start)/TRACK.length))
+  const inside=u>0 && u<1 ? 1 : 0, dir=Math.sign(z)/TRACK.length
+  return {
+    x:side*TRACK.swing*(u-Math.sin(tau*u)/tau), sx:inside*side*TRACK.swing*(1-Math.cos(tau*u))*dir,
+    y:-TRACK.dip*(1-Math.cos(tau*u))/2, sy:inside*-TRACK.dip*Math.PI*Math.sin(tau*u)*dir,
+  }
+}
 // Static station meshes only refresh shared uniforms. A per-object bend
 // would leave each batch stuck on the curve where it first became visible.
-const curve=()=>({k:uniform(0).setGroup(renderGroup),g:uniform(0).setGroup(renderGroup),z:uniform(0).setGroup(renderGroup)})
+const curve=()=>({
+  on:uniform(0).setGroup(renderGroup), side:uniform(1).setGroup(renderGroup), z:uniform(0).setGroup(renderGroup),
+  x:uniform(0).setGroup(renderGroup), y:uniform(0).setGroup(renderGroup),
+  sx:uniform(0).setGroup(renderGroup), sy:uniform(0).setGroup(renderGroup),
+})
 export const bend=curve()
-// Where a bent fragment really is: lighting, probes and grime are looked up
-// there, so curves never carry a surface out of its light field.
-const straightD=positionWorld.z.sub(bend.z)
-export const straightWorld=positionWorld.sub(vec3(bend.k.mul(straightD.mul(straightD)),bend.g.mul(straightD.mul(straightD)).negate(),0))
 // Last frame's bend: temporal AA reprojects each pixel to where it was a
 // frame ago, so the previous position must be bent the way it was then.
 export const bendPrev=curve()
-const bendOffset=(p:any,b:typeof bend)=>{
-  const dz=modelWorldMatrix.mul(vec4(p,1)).z.sub(b.z), d2=dz.mul(dz)
-  return modelWorldMatrixInverse.mul(vec4(b.k.mul(d2),b.g.mul(d2).negate(),0,0)).xyz
+const trackOffset=(z:any,b:any):any=>{
+  const u:any=clamp(abs(z).sub(TRACK.start).div(TRACK.length),0,1)
+  const x:any=b.side.mul(TRACK.swing).mul(u.sub(sin(u.mul(tau)).div(tau)))
+  const y:any=float(-TRACK.dip/2).mul(float(1).sub(cos(u.mul(tau))))
+  const dz=z.sub(b.z)
+  return vec3(x.sub(b.x).sub(b.sx.mul(dz)),y.sub(b.y).sub(b.sy.mul(dz)),0).mul(b.on)
 }
+// Where a bent fragment really is: lighting, probes and grime are looked up
+// there, so curves never carry a surface out of its light field.
+export const straightWorld=positionWorld.sub(trackOffset(positionWorld.z,bend))
+const bendOffset=(p:any,b:typeof bend)=>
+  modelWorldMatrixInverse.mul(vec4(trackOffset(modelWorldMatrix.mul(vec4(p,1)).z,b),0)).xyz
 export function bentPosition() {
   return Fn(()=>{
     positionPrevious.assign(positionPrevious.add(bendOffset(positionPrevious,bendPrev)))
