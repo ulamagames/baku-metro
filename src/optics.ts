@@ -297,14 +297,26 @@ export function optics(renderer:WebGPURenderer, camera:T.PerspectiveCamera, curr
       const camRotInv:any=transpose(mat3(cameraWorld))
       const invProjHalf=vec2(.5).div(projScale)
       const hit=(traceWater({depth:textureLoad(linearZ.texture),origin:p,dir:vec3(camRotInv.mul(r)),scale:invProjHalf}) as any).toVar()
+      const cosine=clamp(v.y.negate(),0,1)
+      const fresnel=float(.045).add(pow(float(1).sub(cosine),5).mul(.955))
+      // The central hall's terrazzo is the most polished; platforms are honed.
+      const gloss=select(abs(world.x).lessThan(4.35).or(upstairs),float(.8),float(.45))
+      // Rays that leave the screen (the floor right below you reflects what is
+      // above and behind you) fall back to a soft guess: the screen mirrored
+      // top to bottom, i.e. the vaults and lamps overhead. Without it the near
+      // floor is a dark band against the mirror-bright floor further away.
+      // Averaged over a wide band so it carries the light, not the detail.
+      const my=clamp(st.y.oneMinus(),.1,.9)
+      const guess=vec3(0).toVar()
+      for(const gx of [.15,.5,.85])for(const gy of [-.08,0,.08])
+        guess.addAssign(polishSource.sample(rtUV(vec2(gx,my.add(gy)))).level(lod0).rgb)
+      guess.mulAssign(.55/9)
+      const confidence=clamp(hit.z,0,1)
+      const reflected=guess.toVar()
       If(hit.z.greaterThan(0),()=>{
-        const reflected=polishSource.sample(rtUV(hit.xy)).level(lod0).rgb
-        const cosine=clamp(v.y.negate(),0,1)
-        const fresnel=float(.045).add(pow(float(1).sub(cosine),5).mul(.955))
-        // The central hall's terrazzo is the most polished; platforms are honed.
-        const gloss=select(abs(world.x).lessThan(4.35).or(upstairs),float(.8),float(.45))
-        out.rgb.addAssign(reflected.mul(fresnel).mul(gloss).mul(hit.z))
+        reflected.assign(mix(guess,polishSource.sample(rtUV(hit.xy)).level(lod0).rgb,confidence))
       })
+      out.rgb.addAssign(reflected.mul(fresnel).mul(gloss))
     })
     return out
   })())
