@@ -716,13 +716,15 @@ export const trains:TrainState[]=[
 // Set by the walker while you are aboard and the train is out of sight in
 // the tunnel: time runs faster so the round trip back to Nizami is short.
 export const ride={aboard:-1,hurry:false,switching:false}
+// Someone walking on the tracks (set by walk.ts). Trains brake for them.
+export const onTrack={active:false,x:0,z:0}
 const doorOffsets=Array.from({length:count},(_,i)=>doorsAt.map(d=>-10-20*i+d)).flat()
 
 // Front of the train along the left track: run in, brake to a stop with the
 // cab at the far end of the platform, dwell, then pull out into the tunnel.
 const dwell=25, announce=9.0
 function phase(t:number) {
-  const v=13, brake=.85, accel=.9, stop=49.5, enter=-420, leave=stop+640
+  const v=18, brake=1, accel=.9, stop=49.5, enter=-420, leave=stop+640
   const dBrake=v*v/(2*brake), tCruise=(stop-dBrake-enter)/v, tBrake=v/brake
   const tAcc=v/accel, tOut=(leave-stop-v*v/(2*accel))/v, gap=12
   const period=tCruise+tBrake+dwell+tAcc+tOut+gap
@@ -732,7 +734,7 @@ function phase(t:number) {
   return {cycle,u,arrived,departs,startOfCycle:t-u,period}
 }
 function timetable(t:number) {
-  const v=13, brake=.85, accel=.9, stop=49.5, enter=-420, leave=stop+640
+  const v=18, brake=1, accel=.9, stop=49.5, enter=-420, leave=stop+640
   const dBrake=v*v/(2*brake), tCruise=(stop-dBrake-enter)/v, tBrake=v/brake
   const dwell=25, tAcc=v/accel, dAcc=v*v/(2*accel), tOut=(leave-stop-dAcc)/v, gap=12
   const period=tCruise+tBrake+dwell+tAcc+tOut+gap
@@ -837,6 +839,36 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
   const offset=Number(new URLSearchParams(location.search).get('rail'))||0
   let announced=-1, announcedBack=-1, motorA=-1, motorB=-1, lastT=NaN, lastA=0, lastB=0, arrivedA=-1, arrivedB=-1
   let skip=0, lastRaw=NaN, toldNext=-1, toldHere=-1
+  // Each train's own delay: time it spent braking or standing for someone on
+  // its track. The timetable runs on, the train just runs that much later.
+  // A driver sees a person on the line in the headlights (about 80 m), sounds
+  // the horn and makes an emergency stop (about 1.3 m/s², some 65 m from line
+  // speed). Too close and the train cannot stop: it hits them. Once stopped
+  // it waits until the line ahead is clear, then pulls away again.
+  let holdA=0, holdB=0
+  const SIGHT=80, BRAKE=1.3, ACCEL=.9, LINE_SPEED=18
+  const crew=[{scale:1,braking:false},{scale:1,braking:false}]
+  const drive=(i:number,raw:number)=>{
+    const c=crew[i], s=trains[i], side=i?1:-1, dir=i?-1:1
+    const person=onTrack.active && Math.sign(onTrack.x)===side && s.front<1000
+    const gap=person?(onTrack.z-s.front)*dir:Infinity
+    const ahead=gap>-1 && gap<SIGHT
+    if(ahead && !c.braking){
+      c.braking=true
+      window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:'horn',x:s.x,z:s.front}}))
+    }
+    if(c.braking){
+      c.scale=Math.max(0,c.scale-raw*BRAKE/LINE_SPEED)
+      // Clear once they are off the track, behind the cab or well ahead.
+      if(!person || gap<-1 || gap>SIGHT*1.6)c.braking=false
+    }else c.scale=Math.min(1,c.scale+raw*ACCEL/LINE_SPEED)
+    // Still moving when the cab reaches them.
+    if(person && gap>-1 && gap<.6 && c.scale>.04 && Math.abs(s.shift)>1e-3){
+      c.braking=false
+      window.dispatchEvent(new CustomEvent('metro-hit',{detail:{track:i}}))
+    }
+    return c.scale
+  }
   return (t:number)=>{
     // Fast-forward the tunnel part of a ride (never while the player drives).
     if(driver.active){ride.aboard=-1;ride.hurry=false}
@@ -845,12 +877,17 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
       if(ride.switching)skip-=t-lastRaw
       else if(ride.hurry)skip+=(t-lastRaw)*4
     }
+    const raw=Number.isFinite(lastRaw)?Math.max(0,t-lastRaw):0
     lastRaw=t
     const now=t+offset+skip
+    if(!driver.active){
+      holdA+=raw*(1-drive(0,raw)); holdB+=raw*(1-drive(1,raw))
+    }
+    const nowA=now-holdA, nowB=now-holdB
     const st=currentStation()
     const r0=st.routes[0], r1=st.routes[1]
-    const p=phase(now)
-    const q=phase(now+half)
+    const p=phase(nowA)
+    const q=phase(nowB+half)
     const drv0=driver.active && driver.track===0
     const drv1=driver.active && driver.track===1
     // Show the station being approached until the train actually stops there;
@@ -911,7 +948,7 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
     const {cars,back,doors,backDoors,setMapA,setMapB}=pair
     const mA=mapState(r0,p,drv0)
     setMapA(r0.terminus,st.name,mA.heading,mA.lit)
-    const front=drv0?driver.front:timetable(now)
+    const front=drv0?driver.front:timetable(nowA)
     cars.position.set(-10.75,0,front)
     nose.value=front
     // The exterior nose and saloon partition intersect the full interior rig.
@@ -929,10 +966,10 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
       motorB=q.cycle
       window.dispatchEvent(new CustomEvent('metro-cue',{detail:{name:'depart-motor',x:10.75,z:-49.5+trainLength/2,inCar:ride.aboard===1}}))
     }
-    if(q.u>=q.departs)service.lastDepartureBack=now-(q.u-q.departs)
+    if(q.u>=q.departs)service.lastDepartureBack=nowB-(q.u-q.departs)
     const mB=mapState(r1,q,drv1)
     setMapB(r1.terminus,st.name,mB.heading,mB.lit)
-    const other=drv1?driver.front:timetable(now+half)
+    const other=drv1?driver.front:timetable(nowB+half)
     back.position.set(10.75,0,-other)
     // Real speeds for motion vectors: zero while standing at the platform.
     const dt=t-lastT

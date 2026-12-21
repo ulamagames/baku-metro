@@ -7,7 +7,7 @@ import { buildStationModel } from './stationModel'
 import { preloadStation } from './preload'
 import { batchScene, setMaxAtlasSize } from './batch'
 import { currentStation, isShallowStation, stationState, type StationId } from './stations'
-import { passingTrain, ride, trains } from './train'
+import { passingTrain, ride, trains, onTrack } from './train'
 import {
   driver, stepDriver, renderDriverHud, toggleDriverMode, cabClearSwitch,
   setNotch, emergencyBrake, toggleDriverDoors, flipDriverDirection, soundHorn, switchBranchAt28May,
@@ -554,7 +554,7 @@ async function boot() {
     particles(dustTime)
     const speed=walk.update(dt,elapsed)
     // ?debug exposes the scene for picking in headless checks.
-    if(params.has('debug'))Object.assign(window,{__trains:trains,__ride:ride,__board:walk.board,__scene:scene,__camera:camera,__T:T,__renderer:renderer,__stations:stationCache,__driver:driver,__toggleDriver:toggleDriverMode})
+    if(params.has('debug'))Object.assign(window,{__trains:trains,__ride:ride,__board:walk.board,__scene:scene,__camera:camera,__T:T,__renderer:renderer,__stations:stationCache,__driver:driver,__toggleDriver:toggleDriverMode,__onTrack:onTrack})
     if(stationPicked)notes(dt,walk.x,walk.z,walk.rise,camera)
     people(dt,elapsed,{x:walk.x,z:walk.z,y:walk.rise})
     heroNpc(dt)

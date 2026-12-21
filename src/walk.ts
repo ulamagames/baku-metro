@@ -9,7 +9,7 @@ import { chaseCamera } from './chase'
 import { StepCycle, paceScale, runSpeed, walkSpeed } from './steps'
 import { escalator, heightAt, lower, upper } from './escalator'
 import { hall, pylonCentres, vestibule } from './baku'
-import { trains, ride } from './train'
+import { trains, ride, onTrack } from './train'
 import { CAB_VIEW, driver, toggleDriverMode, setNotch, emergencyBrake, toggleDriverDoors, flipDriverDirection, soundHorn, cycleCabCamera, toggleWiper, toggleHeadlight } from './driver'
 import { currentStation, isShallowStation, stationState } from './stations'
 
@@ -71,7 +71,10 @@ function onSteps(p:T.Vector2,upstairs:boolean){
   if(isShallowStation())return false
   return p.y>lower && p.y<upper+.25 && Math.abs(p.x)<decks && !(upstairs && p.y>upper)
 }
+// Walking on the tracks: on the sleepers, a little above the trackbed.
+const TRACK_FLOOR=-1.32, TRACK_END=51+510-6
 function elevation(p:T.Vector2,upstairs:boolean){
+  if(onTrack.active)return TRACK_FLOOR
   if(ride.aboard>=0 || !inShaft(p))return 0
   if(walkways.length){const w=walkwayAt(p);return w?walkHeight(w,p.y):lastRise}
   if(isShallowStation()){
@@ -119,9 +122,25 @@ function constrainAboard(p:T.Vector2,i:number){
   p.x=clamp(p.x,Math.min(lo2,hi2),Math.max(lo2,hi2))
 }
 
+// Where a train stands on a track: [tail, nose] in z, or null.
+function trainSpan(side:number){
+  const s=trains[side<0?0:1]
+  if(!s || s.front>=1000)return null
+  return [Math.min(s.front,s.front-s.dir*100),Math.max(s.front,s.front-s.dir*100)] as const
+}
+function constrainTrack(p:T.Vector2,r:number){
+  // Between the platform wall and the tunnel wall, out to the ends of the tunnels.
+  const side=Math.sign(onTrack.x)||1
+  p.x=side*clamp(Math.abs(p.x),9.45+r,12.6-r)
+  p.y=clamp(p.y,-TRACK_END,TRACK_END)
+  // You cannot walk into a train standing on your track.
+  const span=trainSpan(side)
+  if(span && p.y>span[0]-r && p.y<span[1]+r)p.y=p.y-span[0]<span[1]-p.y?span[0]-r:span[1]+r
+}
 function constrain(p:T.Vector2,upstairs=false) {
   const r=.248
   if(ride.aboard>=0){constrainAboard(p,ride.aboard);return}
+  if(onTrack.active){constrainTrack(p,r);return}
   const door=nearOpenDoor(p)
   if(door>=0 && Math.abs(p.x)>edgeX-.3){
     // Through the doorway: only straight in, no walking along the car side.
@@ -210,7 +229,37 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
     if(ride.aboard>=0 || stationState.current!=='28may')return false
     return Math.hypot(pos.x-2.92,pos.y+42.9)<2.6
   }
+  // Down onto the tracks from the platform edge (never beside a standing
+  // train), and back up from the track beside the platform.
+  const canJumpDown=()=>!onTrack.active && ride.aboard<0 && !seated && !driver.active &&
+    Math.abs(pos.x)>8.7 && Math.abs(pos.y)<50.2 && !inShaft(pos) &&
+    !(()=>{const s=trainSpan(Math.sign(pos.x));return s && pos.y>s[0]-4 && pos.y<s[1]+4})()
+  const canClimbUp=()=>onTrack.active && Math.abs(pos.y)<50.2 && Math.abs(pos.x)<10.2
+  const leaveTrack=(x?:number)=>{
+    onTrack.active=false
+    if(x!==undefined){pos.x=x;last.copy(pos);velocity.set(0,0)}
+  }
+  // Hit by a train: a hard red flash fading to black, then back on the platform.
+  const hitVeil=document.createElement('div')
+  hitVeil.className='hit-veil'
+  hitVeil.innerHTML='<div><b>Hit by a train</b><span>Stay off the tracks</span></div>'
+  document.body.append(hitVeil)
+  window.addEventListener('metro-hit',()=>{
+    if(!onTrack.active)return
+    leaveTrack()
+    audio.start()
+    hitVeil.classList.remove('on'); void hitVeil.offsetWidth; hitVeil.classList.add('on')
+    setTimeout(()=>restart(),700)
+    setTimeout(()=>hitVeil.classList.remove('on'),3200)
+  })
   const toggleSit=()=>{
+    if(canJumpDown()){
+      onTrack.active=true; onTrack.x=pos.x; onTrack.z=pos.y
+      pos.x=Math.sign(pos.x)*10.1; last.copy(pos); velocity.set(0,0)
+      return
+    }
+    if(canClimbUp()){leaveTrack(Math.sign(pos.x)*8.85);return}
+    if(onTrack.active)return
     if(nearRedTransfer()){
       window.dispatchEvent(new CustomEvent('metro-switch',{detail:{id:'sahil',reset:true}}))
       return
@@ -228,6 +277,7 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
   window.addEventListener('metro-switch',e=>{
     const detail=(e as CustomEvent<{reset?:boolean}|string>).detail
     if(typeof detail==='object' && detail?.reset){
+      leaveTrack()
       ride.aboard=-1
       ride.hurry=false
       preloaded=false
@@ -314,6 +364,7 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
     velocity.set(0,0)
   }
   function restart(){
+    leaveTrack()
     pos.set(start.x,start.z)
     aim=yaw=start.yaw
     tilt=pitch=start.pitch
@@ -645,17 +696,21 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
       if(s.front*s.dir<0)preloaded=false
     }else preloaded=false
     if(velocity.lengthSq()>0 || riding || (ride.aboard>=0 && !seated))constrain(pos,upstairs)
+    if(onTrack.active){onTrack.x=pos.x;onTrack.z=pos.y}
     rise=elevation(pos,upstairs)
     lastRise=rise
     sitBlend=damp(sitBlend,seated?1:0,10,dt)
     if(sitHint){
-      const canTransfer=!seated && !streaming && nearRedTransfer()
-      const canSit=!seated && !streaming && !canTransfer && !!findSeat()
-      const show=seated || canSit || canTransfer
+      const jump=!streaming && canJumpDown(), climb=!streaming && canClimbUp()
+      const canTransfer=!seated && !streaming && !onTrack.active && nearRedTransfer()
+      const canSit=!seated && !streaming && !canTransfer && !onTrack.active && !jump && !!findSeat()
+      const show=seated || canSit || canTransfer || jump || climb
       sitHint.classList.toggle('on',show)
       if(show){
         const az=document.documentElement.lang==='az'
-        sitHint.innerHTML=canTransfer
+        sitHint.innerHTML=jump ? '<kbd>E</kbd> Step down onto the tracks'
+          : climb ? '<kbd>E</kbd> Climb up to the platform'
+          : canTransfer
           ? (az?'<kbd>E</kbd> Transfer · Sahil (Red line)':'<kbd>E</kbd> Transfer · Sahil (Red line)')
           : seated
             ? (az?'<kbd>E</kbd> Stand up':'<kbd>E</kbd> Stand up')
