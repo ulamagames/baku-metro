@@ -186,6 +186,30 @@ function relax(clip: T.AnimationClip) {
   }
 }
 
+// Real people (default): twelve MakeHuman passengers (CC0) of different ages
+// and builds, each one mesh and one texture, moved by motion capture of real
+// people (CMU): standing, waiting, walking, sitting down, sitting, standing up.
+// ?people=legacy keeps the earlier stylised bodies.
+export const REAL_PEOPLE = new URLSearchParams(location.search).get('people') !== 'legacy'
+const PEOPLE = ['m1', 'f1', 'm2', 'f2', 'm3', 'f3', 'm4', 'f4', 'm5', 'f5', 'm6', 'm7']
+let real: Promise<Person[]> | null = null
+function loadRealPeople(): Promise<Person[]> {
+  if (real) return real
+  const loader = new GLTFLoader(), base = import.meta.env.BASE_URL + 'people/'
+  real = Promise.all([loader.loadAsync(base + 'anims.glb'), ...PEOPLE.map(n => loader.loadAsync(base + n + '.glb'))])
+    .then(([anims, ...people]) => people.map(p => {
+      p.scene.traverse(o => {
+        if (!(o instanceof T.Mesh)) return
+        const m = o.material as T.MeshStandardMaterial
+        // Hair, brows and lashes are cut-outs in the same texture as the rest.
+        m.transparent = false; m.alphaTest = .5; m.depthWrite = true
+        m.name = 'Person'
+      })
+      return { scene: p.scene, animations: anims.animations }
+    }))
+  return real
+}
+
 let cache: Promise<Person[]> | null = null
 // Four people: two men (parted hair; buzzed with a beard), two women (long
 // hair; buns).
@@ -196,6 +220,7 @@ const LOOKS: [number, string[]][] = [
   [1, ['hair-buns']],
 ]
 export function loadPeople(): Promise<Person[]> {
+  if (REAL_PEOPLE) return loadRealPeople()
   if (cache) return cache
   const loader = new GLTFLoader(), base = import.meta.env.BASE_URL + 'mosaics/'
   const parts = [...new Set(LOOKS.flatMap(l => l[1]))]

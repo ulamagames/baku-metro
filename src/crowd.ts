@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { isMobile } from './device'
 import { stationState } from './stations'
-import { loadPeople } from './humans'
+import { loadPeople, REAL_PEOPLE } from './humans'
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js'
 import { obstacles } from './parts'
 import { lightMaterials } from './materials'
@@ -178,8 +178,11 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
   const N=legacy?(fixed||100):Math.min(200,(fixed||(isMobile?14:60))+reserve)
   // Near people are full rigs; everyone further away is drawn from cheap
   // instanced bone batches, so a rush-hour hall can be full.
-  const batched=legacy || N>8
-  const budget=isMobile?3:batched?6:4
+  // Real people are drawn as full skinned rigs, everyone of them (one mesh and
+  // one texture each, poses throttled with distance). The stylised bodies
+  // used cheap instanced pieces for the far crowd.
+  const batched=!REAL_PEOPLE && (legacy || N>8)
+  const budget=REAL_PEOPLE?Math.min(N,isMobile?16:64):isMobile?3:batched?6:4
   const V=people.length
   const variantOf=(k:number)=>k%V
   const outfits=Array.from({length:N},(_,k)=>outfitFor(k))
@@ -220,6 +223,12 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     // The four body regions share vertices and a bind pose. Draw them
     // together, changing vertex colours only when a slot changes hands.
     const regions=clothMeshes.filter(c=>c.key!=='hair')
+    if (!regions.length) {
+      // Real people come dressed: nothing to colour.
+      scene.add(root)
+      lightMaterials(root as T.Group,probes,true)
+      return rig(root,v,person,[],()=>{})
+    }
     const body=regions[0].mesh
     const parts=regions.map(({mesh,key})=>({key,indices:mesh.geometry.index!.array}))
     // Unshared corners, so every triangle keeps its region's colour and hems
@@ -246,6 +255,10 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     }
     scene.add(root)
     lightMaterials(root as T.Group,probes,true)
+    const cloth=clothMeshes.filter(c=>c.key==='hair').map(({mesh,key})=>({mat:mesh.material as T.MeshStandardMaterial,key}))
+    return rig(root,v,person,cloth,dress)
+  })
+  function rig(root:T.Object3D,v:number,person:typeof people[number],cloth:{mat:T.MeshStandardMaterial,key:keyof Outfit}[],dress:(o:Outfit)=>void) {
     const mixer=new T.AnimationMixer(root)
     const actions={} as Record<Clip,T.AnimationAction>
     for (const c of CLIPS) {
@@ -256,9 +269,8 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
       actions[c]=action
     }
     // The station lighting swaps in its own materials: colour those.
-    const cloth=clothMeshes.filter(c=>c.key==='hair').map(({mesh,key})=>({mat:mesh.material as T.MeshStandardMaterial,key}))
     return {root,mixer,actions,agent:-1,cloth,dress,dressed:-1,v,poseAt:0}
-  })
+  }
 
   const agents:Agent[]=Array.from({length:N},()=>({
     mode:'pool',x:0,y:0,z:0,heading:0,speed:0,scale:rnd(.99,1.09),route:[],goal:'wait',side:1,until:0,gait:rnd(0,6),

@@ -1,0 +1,142 @@
+# Build one MakeHuman (MPFB) passenger and export it as a GLB for the game.
+# Usage: blender --background --python build_person.py -- <spec.json> <out.glb>
+import bpy, sys, json, os, math
+
+args = sys.argv[sys.argv.index("--") + 1:]
+spec = json.load(open(args[0]))
+out = args[1]
+TEX = spec.get("texture_size", 512)
+
+from bl_ext.user_default.mpfb.services.humanservice import HumanService
+
+# Empty scene.
+bpy.ops.wm.read_factory_settings(use_empty=True)
+
+human_info = {
+    "clothes": spec.get("clothes", []),
+    "color_adjustments": {}, "expressions": [], "makeup": [], "targets": [],
+    "eyebrows": spec.get("eyebrows", "eyebrow001/eyebrow001.mhclo"),
+    "eyelashes": spec.get("eyelashes", "eyelashes01/eyelashes01.mhclo"),
+    "eyes": "low-poly/low-poly.mhclo",
+    "eyes_material_settings": {}, "eyes_material_type": "MAKESKIN",
+    "hair": spec.get("hair", ""),
+    "phenotype": spec["phenotype"],
+    "proxy": spec["proxy"],
+    "rig": "cmu_mb",
+    "skin_material_settings": {}, "skin_material_type": "MAKESKIN",
+    "skin_mhmat": spec["skin"],
+    "teeth": "", "tongue": "",
+}
+settings = {
+    "mask_helpers": True, "detailed_helpers": True, "extra_vertex_groups": True,
+    "feet_on_ground": True, "scale": 0.1, "subdiv_levels": 0, "load_clothes": True,
+    "material_instances": "NEVER", "override_rig": "PRESET", "override_skin_model": "PRESET",
+    "override_clothes_model": "PRESET", "override_eyes_model": "PRESET",
+}
+basemesh = HumanService.deserialize_from_dict(human_info, settings)
+
+# The full-resolution base mesh only drives the proxy: drop it.
+rig = basemesh.parent if basemesh.parent and basemesh.parent.type == 'ARMATURE' else None
+if rig is None:
+    rig = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
+bpy.data.objects.remove(basemesh, do_unlink=True)
+
+import numpy as np
+ATLAS = spec.get("atlas", 2048)
+
+meshes = [o for o in bpy.data.objects if o.type == 'MESH']
+stats = {o.name: (len(o.data.vertices), len(o.data.polygons), [m.name for m in o.data.materials]) for o in meshes}
+print("PARTS", json.dumps(stats))
+
+# Apply everything but the skin (masks hide body under clothes).
+for o in meshes:
+    bpy.context.view_layer.objects.active = o
+    for m in list(o.modifiers):
+        if m.type != 'ARMATURE':
+            bpy.ops.object.modifier_apply(modifier=m.name)
+
+def base_image(mat):
+    if not mat or not mat.use_nodes: return None
+    imgs = [n.image for n in mat.node_tree.nodes if n.type == 'TEX_IMAGE' and n.image]
+    pref = [i for i in imgs if 'diffuse' in i.name.lower() or 'color' in i.name.lower() or 'albedo' in i.name.lower()]
+    return (pref or [i for i in imgs if 'normal' not in i.name.lower() and 'ao' not in i.name.lower().split('_')[-1]] or [None])[0]
+
+# One mesh, one material, one texture: every part's colour map in a cell of an atlas.
+mats = []
+for o in meshes:
+    for m in o.data.materials:
+        if m not in mats: mats.append(m)
+g = math.ceil(math.sqrt(len(mats))) if False else int(np.ceil(np.sqrt(len(mats))))
+cell = ATLAS // g
+atlas = np.zeros((ATLAS, ATLAS, 4), dtype=np.float32)
+for k, m in enumerate(mats):
+    cx, cy = k % g, k // g
+    img = base_image(m)
+    if img:
+        img.scale(cell, cell)
+        px = np.array(img.pixels[:], dtype=np.float32).reshape(cell, cell, img.channels)
+        if img.channels == 3: px = np.concatenate([px, np.ones((cell, cell, 1), np.float32)], 2)
+    else:
+        col = (0.5, 0.5, 0.5, 1)
+        try: col = m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value[:]
+        except Exception: pass
+        px = np.ones((cell, cell, 4), np.float32) * np.array(col, np.float32)
+    # Recolour a garment for variety: hue shift (turns), saturation and value factors.
+    for key, (dh, ks, kv) in spec.get("recolor", {}).items():
+        if key in m.name:
+            rgb = px[..., :3]
+            mx, mn = rgb.max(-1), rgb.min(-1); d = mx - mn + 1e-6
+            r, g_, b_ = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+            h = np.where(mx == r, ((g_ - b_) / d) % 6, np.where(mx == g_, (b_ - r) / d + 2, (r - g_) / d + 4)) / 6
+            sat = np.where(mx > 0, d / (mx + 1e-6), 0); val = mx
+            h = (h + dh) % 1; sat = np.clip(sat * ks, 0, 1); val = np.clip(val * kv, 0, 1)
+            i6 = np.floor(h * 6); f = h * 6 - i6; p_ = val * (1 - sat); q = val * (1 - f * sat); t = val * (1 - (1 - f) * sat)
+            i6 = i6.astype(int) % 6
+            recol = np.select([(i6 == k)[..., None] for k in range(6)],
+                            [np.stack(x, -1) for x in [(val, t, p_), (q, val, p_), (p_, val, t), (p_, q, val), (t, p_, val), (val, p_, q)]])
+            px = np.concatenate([recol, px[..., 3:]], -1)
+    atlas[cy * cell:(cy + 1) * cell, cx * cell:(cx + 1) * cell] = px
+    print("CELL", k, m.name, img.name if img else "flat")
+
+for o in meshes:
+    uv = o.data.uv_layers.active
+    if not uv: continue
+    for poly in o.data.polygons:
+        k = mats.index(o.data.materials[poly.material_index])
+        cx, cy = k % g, k // g
+        for li in poly.loop_indices:
+            u, v = uv.data[li].uv
+            u = min(max(u - np.floor(u) if (u < 0 or u > 1) else u, .002), .998)
+            v = min(max(v - np.floor(v) if (v < 0 or v > 1) else v, .002), .998)
+            uv.data[li].uv = ((cx + u) / g, (cy + v) / g)
+
+atlas_img = bpy.data.images.new("person_atlas", ATLAS, ATLAS, alpha=True)
+atlas_img.pixels.foreach_set(atlas.ravel())
+atlas_img.pack()
+mat = bpy.data.materials.new("Person"); mat.use_nodes = True
+nt = mat.node_tree; bsdf = nt.nodes["Principled BSDF"]
+tex = nt.nodes.new("ShaderNodeTexImage"); tex.image = atlas_img
+nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+nt.links.new(tex.outputs["Alpha"], bsdf.inputs["Alpha"])
+bsdf.inputs["Roughness"].default_value = .75
+for o in meshes:
+    o.data.materials.clear(); o.data.materials.append(mat)
+
+# Join into the body.
+bpy.ops.object.select_all(action='DESELECT')
+for o in meshes: o.select_set(True)
+body = max(meshes, key=lambda o: len(o.data.vertices))
+bpy.context.view_layer.objects.active = body
+bpy.ops.object.join()
+body.name = "Person"
+print("JOINED", len(body.data.vertices), len(body.data.polygons))
+
+for o in bpy.data.objects:
+    o.select_set(o.type in ('MESH', 'ARMATURE'))
+bpy.context.view_layer.objects.active = rig
+bpy.ops.export_scene.gltf(
+    filepath=out, export_format='GLB', use_selection=True, export_apply=False,
+    export_animations=False, export_image_format='WEBP', export_image_quality=82,
+    export_yup=True, export_skins=True, export_morph=False,
+)
+print("WROTE", out, os.path.getsize(out))
