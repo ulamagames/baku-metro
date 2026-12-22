@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { isMobile } from './device'
+import { stationState } from './stations'
 import { loadPeople } from './humans'
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js'
 import { obstacles } from './parts'
@@ -153,21 +155,39 @@ for (const s of [-1,1]) pylonCentres.forEach((pc,i)=>{
 })
 const trainSeats=seatLayout()
 
+const params=new URLSearchParams(location.search)
+const baku=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Baku',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
+function density() {
+  const clock=params.get('clock')??''
+  const time=/^([01]\d|2[0-3]):[0-5]\d$/.test(clock)?clock:baku.format(new Date())
+  if (time>='01:00' && time<'06:00') return 0
+  if (time<'06:00' || time>='21:00') return isMobile?3:10
+  if (time>='07:30' && time<'10:00' || time>='17:00' && time<'20:00') return isMobile?14:60
+  return isMobile?8:30
+}
+
 export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Camera) {
   const people=await loadPeople()
-  const N=clamp(Number(new URLSearchParams(location.search).get('crowd'))||100,0,200)
+  const fixed=clamp(Math.floor(Number(params.get('crowd'))||0),0,200)
+  const legacy=params.has('warm') || params.get('crowdMode')==='legacy'
+  const reserve=isMobile?2:4
+  const N=legacy?(fixed||100):Math.min(200,(fixed||(isMobile?14:60))+reserve)
+  // Near people are full rigs; everyone further away is drawn from cheap
+  // instanced bone batches, so a rush-hour hall can be full.
+  const batched=legacy || N>8
+  const budget=isMobile?3:batched?6:4
   const V=people.length
   const variantOf=(k:number)=>k%V
   const outfits=Array.from({length:N},(_,k)=>outfitFor(k))
   const group=new T.Group()
   // Far: per body, rigid pieces per bone, instanced; each passenger shows in
   // their own body's meshes only.
-  const variants=people.map(person=>{
+  const variants=batched?people.map(person=>{
     const meshes:T.SkinnedMesh[]=[]
     person.scene.traverse(o=>{if(o instanceof T.SkinnedMesh)meshes.push(o)})
     const bones=meshes[0].skeleton.bones
     const tables=sampleClips(person.scene,person.animations,bones,meshes[0].skeleton.boneInverses)
-    const draw:{piece:Piece,mesh:T.InstancedMesh}[]=[]
+    const draw:{piece:Piece,mesh:T.InstancedMesh,key?:keyof Outfit}[]=[]
     for (const piece of rigidPieces(person.scene,bones)) {
       const key=part(piece.material.name)
       if(key){piece.material=piece.material.clone();dressable(piece.material,key)}
@@ -178,14 +198,14 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
       for (let k=0;k<N;k++) mesh.setMatrixAt(k,new T.Matrix4().makeScale(0,0,0))
       group.add(mesh)
-      draw.push({piece,mesh})
+      draw.push({piece,mesh,key:key as keyof Outfit|undefined})
     }
     return {bones,tables,draw}
-  })
+  }):[]
   scene.add(group)
   lightMaterials(group,probes,true)
   // Near: full skinned clones with their own mixers, a few of each body.
-  const slots=Array.from({length:NEAR},(_,i)=>{
+  const slots=Array.from({length:budget},(_,i)=>{
     const v=i%V, person=people[v]
     const root=cloneSkinned(person.scene)
     root.visible=false
@@ -193,6 +213,27 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     root.traverse(o=>{if(o instanceof T.Mesh){o.frustumCulled=false;o.castShadow=false
       const key=part((o.material as T.Material).name)
       if(key){o.material=(o.material as T.Material).clone();dressable(o.material,key);clothMeshes.push({mesh:o,key:key as keyof Outfit})}}})
+    // The four body regions share vertices and a bind pose. Draw them
+    // together, changing vertex colours only when a slot changes hands.
+    const regions=clothMeshes.filter(c=>c.key!=='hair')
+    const body=regions[0].mesh
+    const parts=regions.map(({mesh,key})=>({key,indices:mesh.geometry.index!.array}))
+    const geo=body.geometry.clone()
+    const colors=new T.BufferAttribute(new Float32Array(geo.attributes.position.count*3),3)
+    colors.setUsage(T.DynamicDrawUsage)
+    geo.setIndex(parts.flatMap(p=>Array.from(p.indices)))
+    geo.setAttribute('color',colors)
+    body.geometry=geo
+    const material=body.material as T.MeshStandardMaterial
+    material.vertexColors=true
+    for (const {mesh} of regions.slice(1)) mesh.removeFromParent()
+    const dress=(o:Outfit)=>{
+      for (const {key,indices} of parts) {
+        const c=o[key]
+        for (const i of indices) colors.setXYZ(i,c.r,c.g,c.b)
+      }
+      colors.needsUpdate=true
+    }
     scene.add(root)
     lightMaterials(root as T.Group,probes,true)
     const mixer=new T.AnimationMixer(root)
@@ -205,8 +246,8 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
       actions[c]=action
     }
     // The station lighting swaps in its own materials: colour those.
-    const cloth=clothMeshes.map(({mesh,key})=>({mat:mesh.material as T.MeshStandardMaterial,key}))
-    return {root,mixer,actions,agent:-1,cloth,dressed:-1,v}
+    const cloth=clothMeshes.filter(c=>c.key==='hair').map(({mesh,key})=>({mat:mesh.material as T.MeshStandardMaterial,key}))
+    return {root,mixer,actions,agent:-1,cloth,dress,dressed:-1,v,poseAt:0}
   })
 
   const agents:Agent[]=Array.from({length:N},()=>({
@@ -216,11 +257,81 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     clip:'Idle',clipT:rnd(0,3),prev:'Idle',prevT:0,blend:1,sitT0:-1,standT0:-1,rise:0,after:null,
   }))
   const boxes=agents.map(()=>({x:1e4,z:0,w:.24,d:.22,height:1.9}))
+  if (params.has('debug')) Object.assign(window,{__crowd:agents})
   obstacles.push(...boxes)
   const taken=new Set<string>()
   const riding=[new Set<number>(),new Set<number>()]
   const trainState=[{spawned:false,opened:false,boarded:false},{spawned:false,opened:false,boarded:false}]
   let nextSpawn=0, nextLeave=0
+
+  // Start with people already in the hall and on both platforms. Keep
+  // cross-platform paths and seats specific to the station they fit.
+  let station='', target=0, checkAt=0
+  function populate(t:number) {
+    const count=fixed?Math.min(fixed,N-reserve):density()
+    checkAt=t+15
+    if (station===stationState.current && target===count) return
+    station=stationState.current
+    target=count
+    taken.clear()
+    for (const st of trainState) st.opened=false
+    agents.forEach((a,k)=>{
+      a.mode='pool'; a.seatKey=''; a.train=-1; a.sit=0; a.y=0; a.speed=0; a.after=null
+      if (k>=target) return
+      const side=target===2?(k?1:-1):k%3-1
+      a.side=side
+      a.z=((k*31+41)%79)-39+rnd(-1,1)
+      if (!side) {
+        // Stagger walkers down the hall, including the stretch near spawn.
+        const row=Math.floor(k/3)
+        a.z=32-((20+row*17)%64)+rnd(-1,1)
+        a.x=(row%4<2?1:-1)*rnd(1.35,2.4)
+        a.heading=a.z>0?Math.PI:0
+        stroll(a)
+      } else {
+        a.x=side*rnd(7.5,8.6); a.heading=side*Math.PI/2
+        a.mode='idle'; a.route=[]; a.goal='wait'; a.until=Infinity; a.bored=t+rnd(10,45)
+      }
+    })
+  }
+  function stroll(a:Agent) {
+    a.mode='walk';a.goal='roam'
+    a.route=[{x:clamp(a.x,-2.5,2.5),z:(a.z>0?-1:1)*rnd(26,39)}]
+  }
+
+  // One exchange per dwell. Use different doors for the two streams and
+  // keep spare passengers offstage so an arrival never drains the platform.
+  function exchange(t:number) {
+    trains.forEach((tr,i)=>{
+      const state=trainState[i]
+      if (tr.moving || tr.open<.1) {state.opened=false;return}
+      if (!target || tr.open<.9 || state.opened) return
+      state.opened=true
+      const side=Math.sign(tr.x)
+      const doors=tr.doors.filter(z=>Math.abs(z)<47).sort((a,b)=>Math.abs(a-cam.z)-Math.abs(b-cam.z))
+      const n=isMobile||target<6?1:2
+      const waiting=agents.filter(a=>a.side===side && a.goal==='wait' && (a.mode==='idle'||a.mode==='walk'))
+        .sort((a,b)=>Math.abs(a.z-cam.z)-Math.abs(b.z-cam.z))
+      for (const a of waiting.slice(0,n)) {
+        if (!doors.length) break
+        const z=doors.reduce((u,v)=>Math.abs(v-a.z)<Math.abs(u-a.z)?v:u)
+        if (Math.abs(z-a.z)>7) continue
+        doors.splice(doors.indexOf(z),1)
+        a.mode='walk'; a.goal='board'; a.train=i
+        a.route=[{x:side*8.6,z},{x:tr.x-side*.25,z}]
+      }
+      // A short dwell can strand the previous boarders. Refill only vacancies.
+      const staying=agents.filter(a=>a.mode!=='pool' && a.goal!=='board').length
+      const exits=clamp(target-staying,0,n)
+      for (const z of doors.slice(0,exits)) {
+        const a=agents.find(a=>a.mode==='pool')
+        if (!a) break
+        a.side=side; a.x=tr.x-side*.6; a.z=z; a.y=0; a.heading=-side*Math.PI/2
+        a.sit=0; a.mode='walk'; a.goal='exitCar'; a.train=i; a.born=t
+        a.route=[{x:side*8,z},{x:side*7.6,z:clamp(z+rnd(-5,5),-45,45)}]
+      }
+    })
+  }
 
   // ---------------------------------------------------------- planning
   function plan(a:Agent, t:number) {
@@ -277,6 +388,8 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
   const root=new T.Matrix4(), m=new T.Matrix4(), boneM=new T.Matrix4()
   const q=new T.Quaternion(), p=new T.Vector3(), sc=new T.Vector3()
   const hidden=new T.Matrix4().makeScale(0,0,0)
+  const poses:({clip:string,f:number,at:number,m:Float32Array}|undefined)[]=[]
+  let frame=0
   const cam=new T.Vector3()
 
   function step(a:Agent, dt:number) {
@@ -291,10 +404,9 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     return false
   }
 
-  const warm=Number(new URLSearchParams(location.search).get('warm'))||0
+  const warm=Number(params.get('warm'))||0
   let warmed=false
-  const update=(dt:number, t:number, player:{x:number,z:number,y:number}) => {
-    camera.getWorldPosition(cam)
+  function waves(dt:number,t:number) {
     // How busy: slow waves over a few minutes, with quiet spells and rushes.
     const wave=.5+.5*Math.sin(t/95-1)
     const busy=clamp(.12+.88*wave*wave*(.75+.25*Math.sin(t/23)),0,1)
@@ -341,7 +453,16 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
         }
       }
     })
+  }
 
+  const view=new T.Frustum(), vp=new T.Matrix4(), bounds=new T.Sphere(new T.Vector3(),1.15)
+  const update=(dt:number,t:number,player:{x:number,z:number,y:number})=>{
+    camera.getWorldPosition(cam)
+    if (legacy) waves(dt,t)
+    else {
+      if (t>=checkAt || station!==stationState.current) populate(t)
+      exchange(t)
+    }
     for (const [k,a] of agents.entries()) {
       switch (a.mode) {
         case 'pool': continue
@@ -365,16 +486,25 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
         case 'walk': {
           if (a.goal==='board') {
             const tr=trains[a.train]
-            if (tr.open<.6) {a.mode='idle';a.route=[];a.goal='wait';a.until=t+rnd(4,10);break}
+            if (tr.open<.6 || tr.moving) {
+              a.x=a.side*Math.min(8.7,Math.abs(a.x))
+              a.mode='idle'; a.route=[]; a.goal='wait'; a.train=-1
+              a.until=legacy?t+rnd(4,10):Infinity; break
+            }
           }
           if (!step(a,dt)) break
           if (a.goal==='leave') {a.mode='ascend';a.x=a.lane-.24;a.z=lower+.05;a.heading=0}
           else if (a.goal==='board') {
             const tr=trains[a.train]
-            if (tr.open>.6) ride(a,a.train,Math.random()<.6,t); else {a.mode='idle';a.goal='wait'}
+            if (!legacy) {a.mode='pool';a.train=-1}
+            else if (tr.open>.6) ride(a,a.train,Math.random()<.6,t); else {a.mode='idle';a.goal='wait'}
           }
           else if (a.goal==='seat') {a.mode='sit';a.seatFrom={x:a.x,z:a.z};a.until=t+rnd(25,90);a.sitT0=t;a.sit=0}
+          else if (!legacy && a.goal==='exitCar') {
+            a.mode='idle';a.goal='wait';a.train=-1;a.until=Infinity;a.bored=t+rnd(10,45)
+          }
           else if (a.goal==='exitCar') {Math.random()<.7?leave(a):plan(a,t)}
+          else if (!legacy && a.goal==='roam') stroll(a)
           else if (a.goal==='roam') plan(a,t)
           else {a.mode='idle';a.until=a.goal==='browse'?t+rnd(6,18):t+1e6}
           break
@@ -406,7 +536,7 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
             // Bored of waiting: shuffle along, or give up and go.
             if (t>a.bored) {
               a.bored=t+rnd(20,50)
-              if (Math.random()<.25) {leave(a);break}
+              if (legacy && Math.random()<.25) {leave(a);break}
               a.route=[{x:clamp(a.x+a.side*rnd(-.6,.6),a.side>0?7.2:-8.7,a.side>0?8.7:-7.2),z:clamp(a.z+rnd(-4,4),-45,45)}]
               a.mode='walk'; a.goal='wait'
             }
@@ -468,22 +598,36 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
 
     // ---------------------------------------------------------- drawing
     // The nearest people get a full skinned clone.
-    const ranked=agents.map((a,k)=>({k,d:a.mode==='pool'?Infinity:cam.distanceToSquared(p.set(a.x,a.y+1,a.z))}))
-      .filter(r=>r.d<18*18).sort((x,y)=>x.d-y.d).slice(0,NEAR).map(r=>r.k)
+    vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+    view.setFromProjectionMatrix(vp,camera.coordinateSystem,camera.reversedDepth)
+    const range=batched?18:isMobile?26:40
+    const ranked=agents.map((a,k)=>{
+      bounds.center.set(a.x,a.y+1,a.z)
+      const d=a.mode==='pool'?Infinity:cam.distanceToSquared(bounds.center)
+      // Favour the same aisle over passengers behind the arcade.
+      const cost=!batched && zone(cam.x)!==zone(a.x)?d+225:d
+      return {k,d:batched || d<4 || view.intersectsSphere(bounds)?cost:Infinity}
+    }).filter(r=>r.d<range*range).sort((x,y)=>x.d-y.d).slice(0,budget).map(r=>r.k)
     const nearSet=new Set(ranked)
     for (const s of slots) if (s.agent>=0 && !nearSet.has(s.agent)) {s.agent=-1;s.root.visible=false}
     for (const k of ranked) {
       if (slots.some(s=>s.agent===k)) continue
-      const s=slots.find(s=>s.agent<0&&s.v===variantOf(k)); if (s) s.agent=k
+      const s=slots.find(s=>s.agent<0&&s.v===variantOf(k)) ?? (!batched && slots.find(s=>s.agent<0))
+      if (s) {s.agent=k;s.poseAt=0}
     }
     for (const s of slots) {
       if (s.agent<0) continue
       const a=agents[s.agent]
-      if(s.dressed!==s.agent){s.dressed=s.agent;const o=outfits[s.agent];for(const c of s.cloth)c.mat.color.copy(o[c.key])}
+      if(s.dressed!==s.agent){s.dressed=s.agent;const o=outfits[s.agent];s.dress(o);for(const c of s.cloth)c.mat.color.copy(o[c.key])}
       s.root.visible=true
       s.root.position.set(a.x,a.y,a.z)
       s.root.rotation.y=a.heading
       s.root.scale.setScalar(a.scale)
+      // Keep motion smooth but sample distant poses at most 20 times a second.
+      if (!batched && s.root.position.distanceToSquared(cam)>144) {
+        if (t<s.poseAt) continue
+        s.poseAt=t+.05
+      }
       for (const c of CLIPS) {
         const act=s.actions[c]
         const w=c===a.clip?a.blend:(c===a.prev?1-a.blend:0)
@@ -493,25 +637,42 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
       }
       s.mixer.update(0)
     }
-    // Everyone else: instanced pieces from the sampled bone tables.
+    // Everyone else: instanced pieces from the sampled bone tables, packed so
+    // each body draws only the passengers actually shown (hidden ones would
+    // still cost their full vertex work).
+    const shown=variants.map(()=>0)
+    frame++
     for (const [k,a] of agents.entries()) {
       const box=boxes[k]
       const isNear=nearSet.has(k)&&slots.some(s=>s.agent===k)
-      if (a.mode==='pool') box.x=1e4
+      if (a.mode==='pool' || (!batched && !isNear)) box.x=1e4
       else {box.x=(a.mode==='walk'||a.mode==='idle'||a.mode==='sit'||a.mode==='stand')?a.x:1e4; box.z=a.z}
+      if (!batched) continue
       const vv=variants[variantOf(k)], draw=vv.draw, B=vv.bones.length
-      if (a.mode==='pool'||isNear) {for (const d of draw) d.mesh.setMatrixAt(k,hidden);continue}
+      if (a.mode==='pool'||isNear) continue
+      const slot=shown[variantOf(k)]++
       const clip=a.blend>.5?a.clip:a.prev, time=a.blend>.5?a.clipT:a.prevT
       const tb=vv.tables[clip]
       const f=LOOP[clip]?Math.floor(time*FPS)%(tb.frames-1):Math.min(tb.frames-1,Math.floor(time*FPS))
       root.compose(p.set(a.x,a.y,a.z),q.setFromAxisAngle(T.Object3D.DEFAULT_UP,a.heading),sc.setScalar(a.scale))
-      for (const d of draw) {
-        boneM.fromArray(tb.m,(f*B+d.piece.bone)*16)
-        m.multiplyMatrices(root,d.piece.pre).multiply(boneM)
-        d.mesh.setMatrixAt(k,m)
+      // The pose (bind offset × bone) only changes with the animation frame;
+      // far away it may lag up to two frames. Placement is applied every frame.
+      const pc=poses[k]??={clip:'',f:-1,at:0,m:new Float32Array(draw.length*16)}
+      const far=(a.x-cam.x)**2+(a.z-cam.z)**2>100
+      if ((pc.clip!==clip || pc.f!==f) && (!far || frame-pc.at>=3 || pc.f<0)) {
+        pc.clip=clip; pc.f=f; pc.at=frame
+        draw.forEach((d,j)=>{boneM.fromArray(tb.m,(f*B+d.piece.bone)*16);m.multiplyMatrices(d.piece.pre,boneM).toArray(pc.m,j*16)})
       }
+      draw.forEach((d,j)=>{
+        d.mesh.setMatrixAt(slot,m.multiplyMatrices(root,boneM.fromArray(pc.m,j*16)))
+        if (d.key) d.mesh.setColorAt(slot,outfits[k][d.key])
+      })
     }
-    for (const vv of variants) for (const d of vv.draw) d.mesh.instanceMatrix.needsUpdate=true
+    variants.forEach((vv,i)=>{for (const d of vv.draw) {
+      d.mesh.count=shown[i]
+      d.mesh.instanceMatrix.needsUpdate=true
+      if (d.mesh.instanceColor) d.mesh.instanceColor.needsUpdate=true
+    }})
   }
   return (dt:number, t:number, player:{x:number,z:number,y:number}) => {
     if (!warmed) {warmed=true; for (let s=0;s<warm;s+=.1) update(.1,s,player)}

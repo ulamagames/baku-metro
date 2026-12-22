@@ -35,6 +35,12 @@ const GREEN_ORDER: StationId[] = [
 const RED_ORDER: StationId[] = ['sahil', 'icherisheher']
 const ALL_IDS: StationId[] = [...GREEN_ORDER, ...RED_ORDER]
 
+// Shared stops have one stamp but count on both lines.
+const lines = [
+  {name:'Green', ids:GREEN_ORDER},
+  {name:'Red', ids:[...RED_ORDER,...GREEN_ORDER.filter(id => STATIONS[id].line.includes('&'))]},
+]
+
 function loadVisited(): Set<StationId> {
   const set = new Set<StationId>()
   try {
@@ -42,7 +48,7 @@ function loadVisited(): Set<StationId> {
     if (raw) {
       const arr = JSON.parse(raw)
       if (Array.isArray(arr)) {
-        for (const id of arr) if (id in STATIONS) set.add(id as StationId)
+        for (const id of arr) if (ALL_IDS.includes(id)) set.add(id as StationId)
       }
     }
   } catch { /* storage blocked */ }
@@ -66,6 +72,8 @@ export function createPassport() {
   const greenGrid = document.getElementById('passportGreen')!
   const redGrid = document.getElementById('passportRed')!
   const toast = document.getElementById('passportToast')!
+  const badges = document.getElementById('passportBadges')!
+  const completed = () => lines.filter(line => line.ids.every(id => visited.has(id)))
   let toastTimer = 0
   let open = false
 
@@ -74,6 +82,13 @@ export function createPassport() {
     const yr = st.opened.match(/\d{4}/)?.[0] ?? ''
     toast.innerHTML = `<span class="pt-dot ${st.line === 'Red line' ? 'red' : st.line.includes('&') ? 'shared' : ''}"></span>`
       + `<div><strong>New station unlocked: ${st.fullName}</strong><small>${yr} · ${visited.size} / ${ALL_IDS.length}</small></div>`
+    const earned = completed().filter(line => line.ids.includes(id))
+    if (earned.length) {
+      const award = earned.map(line => line.name[0].toUpperCase()+line.name.slice(1)+' line completed').join(' · ')
+      const final = visited.size === ALL_IDS.length
+      toast.firstElementChild!.insertAdjacentHTML('afterend',
+        `<div class="pp-award">★ ${final?'All 21 stations of the Baku Metro visited<br>':''}${award}</div>`)
+    }
     toast.classList.add('on')
     clearTimeout(toastTimer)
     toastTimer = window.setTimeout(() => toast.classList.remove('on'), 4200)
@@ -98,6 +113,9 @@ export function createPassport() {
   function sync() {
     const total = ALL_IDS.length
     const n = visited.size
+    badges.innerHTML = completed().map(line =>
+      `<span class="pp-badge ${line.name}">★ ${line.name} line · ${line.ids.length}/${line.ids.length}</span>`
+    ).join('')
     countEl.textContent = `${n} / ${total}`
     progressLabel.textContent = `${n} / ${total} stations discovered`
     progressFill.style.width = `${Math.round((n / total) * 100)}%`

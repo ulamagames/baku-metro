@@ -297,7 +297,7 @@ function hallEnds28May(root:T.Group, f:Finishes, muralMat:T.Material) {
     c.fillStyle='#d4202a'; c.fillRect(0,0,28,180)
     c.fillStyle='#fff4f4'; c.textAlign='left'; c.textBaseline='middle'
     c.font='700 44px Arial, sans-serif'; c.fillText('KEÇİD · Qırmızı xətt',58,64)
-    c.fillStyle='#ff9ea4'; c.font='600 32px Arial, sans-serif'; c.fillText('Sahil · İçərişəhər  [E]',58,126)
+    c.fillStyle='#ff9ea4'; c.font='600 32px Arial, sans-serif'; c.fillText('Sahil · İçərişəhər',58,126)
   }, 1.8)
   const trFrame = new T.Mesh(new T.BoxGeometry(1.96,.56,.05),paint(0xd4202a,.32,.2))
   trFrame.position.set(2.92,2.55,-hall.hallEnd+.04); root.add(trFrame)

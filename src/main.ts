@@ -46,7 +46,7 @@ const params=new URLSearchParams(location.search)
 // Baku: the 2126 future mode is disabled.
 const startInFuture=false
 const showPerf=params.get('perf')==='1'
-const enableCrowd=params.has('crowd') && Number(params.get('crowd'))>0
+const enableCrowd=params.has('crowd') ? Number(params.get('crowd'))>0 : params.get('npc')!=='1'
 const ui=stationUI(startInFuture)
 
 async function boot() {
@@ -406,7 +406,7 @@ async function boot() {
       cab.cctv.map=cctvTarget.texture;cab.cctv.color.setScalar(1.6);cab.cctv.needsUpdate=true
     }
   }
-  const people=enableCrowd?await crowd(scene,probes,camera):()=>{}
+  const people=enableCrowd?await crowd(scene,probes,camera).catch(err=>{console.warn('Crowd unavailable',err);return ()=>{}}):()=>{}
   let heroNpc:((dt:number)=>void)=()=>{}
   const clocks=intervalClocks(scene)
   const notes=visitorNotes(KHAMSA)

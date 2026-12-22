@@ -10,6 +10,8 @@ import { obstacles } from './parts'
 // walks where they walk, with a coloured tag and speech bubbles for preset
 // phrases (keys 1–6 or the phrase bar). There is no free text chat.
 //
+// Local rooms: DATA="$(mktemp -d)/stars.json" PORT=8977 node server/live.mjs
+// Run Vite in another terminal and choose the same station in two tabs.
 // Off with ?solo. The socket is /ws on the same host.
 
 export const EMOTES = [
