@@ -55,6 +55,20 @@ for o in meshes:
         if m.type != 'ARMATURE':
             bpy.ops.object.modifier_apply(modifier=m.name)
 
+# Detail budget: some community garments and hair run to tens of thousands of
+# triangles; a passenger seen at a few metres needs a few thousand. Simplify
+# (vertex groups and UVs are kept) everything above its budget.
+for o in meshes:
+    tris = sum(len(p.vertices) - 2 for p in o.data.polygons)
+    is_body = 'body' in [m.name.split('.')[-1] for m in o.data.materials] or o.name.endswith(('1591', '1605'))
+    is_hair = any('/hair/' in (n.image.filepath if n.image else '') for m in o.data.materials if m and m.use_nodes for n in m.node_tree.nodes if n.type == 'TEX_IMAGE')
+    limit = None if is_body else 4000 if is_hair else 5000
+    if limit and tris > limit:
+        bpy.context.view_layer.objects.active = o
+        d = o.modifiers.new("Simplify", 'DECIMATE'); d.ratio = limit / tris
+        bpy.ops.object.modifier_apply(modifier=d.name)
+        print("DECIMATE", o.name, tris, "->", sum(len(p.vertices) - 2 for p in o.data.polygons))
+
 def base_image(mat):
     if not mat or not mat.use_nodes: return None
     imgs = [n.image for n in mat.node_tree.nodes if n.type == 'TEX_IMAGE' and n.image]

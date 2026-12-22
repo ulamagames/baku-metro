@@ -293,7 +293,16 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     clip:'Idle',clipT:rnd(0,3),prev:'Idle',prevT:0,blend:1,sitT0:-1,standT0:-1,rise:0,after:null,
   }))
   const boxes=agents.map(()=>({x:1e4,z:0,w:.24,d:.22,height:1.9}))
-  if (params.has('debug')) Object.assign(window,{__crowd:agents})
+  if (params.has('debug')) Object.assign(window,{__crowd:agents,
+    // Checks: send the nearest idle person to the nearest free bench seat.
+    __sitOne:(x:number,z:number)=>{
+      const free=platformSeats.filter(s=>!taken.has(s.key)).sort((u,v)=>Math.hypot(u.x-x,u.z-z)-Math.hypot(v.x-x,v.z-z))
+      const a=agents.filter(a=>a.mode==='idle'||a.mode==='walk').sort((u,v)=>Math.hypot(u.x-x,u.z-z)-Math.hypot(v.x-x,v.z-z))[0]
+      const s=free[0]; if(!a||!s) return null
+      taken.add(s.key); a.seatKey=s.key; a.side=Math.sign(s.x)
+      go(a,{x:Math.sign(s.x)*7.3,z:s.z},'seat'); a.seatTo={x:REAL_PEOPLE?s.x-Math.sign(s.x)*.06:s.x+Math.sign(s.x)*SEAT_BACK,z:s.z,h:s.h}; a.rise=REAL_PEOPLE?0:.495-SEAT_H
+      return [s.x,s.z]
+    }})
   obstacles.push(...boxes)
   const taken=new Set<string>()
   const riding=[new Set<number>(),new Set<number>()]
