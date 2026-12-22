@@ -5,7 +5,7 @@ import { loadPeople, REAL_PEOPLE } from './humans'
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js'
 import { obstacles } from './parts'
 import { lightMaterials } from './materials'
-import { trains, seatLayout, ride as playerRide } from './train'
+import { trains, seatLayout, bayPoles, ride as playerRide } from './train'
 import { driver } from './driver'
 import { hall, passageCentres, pylonCentres } from './baku'
 import { NIZAMI_ESCALATOR as escalator, nizamiHeightAt as heightAt, nizamiLower as lower, nizamiUpper as upper } from './escalator'
@@ -164,6 +164,7 @@ for (const s of [-1,1]) pylonCentres.forEach((pc,i)=>{
   for (let k=0;k<3;k++) platformSeats.push({key:`p${s}${i}${k}`,x:s*(hall.pylon+.3),z:pc+(k-1)*.56,h:s>0?Math.PI/2:-Math.PI/2})
 })
 const trainSeats=seatLayout()
+const trainPoles=bayPoles()
 
 const params=new URLSearchParams(location.search)
 const baku=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Baku',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
@@ -308,6 +309,35 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     root.updateMatrixWorld(true)
     // Each car has its rail where its builder put it: the 81-765 along the
     // ceiling edge, the retro 81-717 a little lower and further out.
+    root.updateMatrixWorld(true)
+    // Beside a bench end: hold the vertical pole at about chest height.
+    const dir=tr.dir
+    let pole=null as null|{x:number,z:number}, best=.75
+    for (const q of trainPoles) {
+      const d=Math.hypot(dir*q.x-a.offX,dir*q.z-a.offZ)
+      if (d<best) {best=d; pole={x:tr.x+dir*q.x,z:tr.front+dir*q.z}}
+    }
+    if (pole) {
+      const near=sides.map(x=>x.arm!.getWorldPosition(armV).distanceTo(armT.set(pole!.x,armV.y,pole!.z)))
+      const use=sides[near[0]<near[1]?0:1]
+      const sh=use.arm!.getWorldPosition(new T.Vector3())
+      const toPole=armT.set(pole.x-sh.x,0,pole.z-sh.z), reach=toPole.length()
+      if (reach>.75) return
+      toPole.normalize()
+      // Wrist a hand's width short of the pole, a little below the shoulder.
+      railPoint.set(pole.x-toPole.x*.07,sh.y-.12,pole.z-toPole.z*.07)
+      elbowPoint.copy(sh).lerp(railPoint,.5); elbowPoint.y-=.12
+      aimBone(use.arm!,use.fore!,elbowPoint)
+      aimBone(use.fore!,use.hand!,railPoint)
+      if (use.finger) {
+        gripPoint.set(pole.x+toPole.x*.05,railPoint.y+.01,pole.z+toPole.z*.05)
+        aimBone(use.hand!,use.finger,gripPoint)
+        // Fingers wrap round the far side of the pole.
+        gripPoint.set(pole.x+toPole.z*.04,railPoint.y,pole.z-toPole.x*.04)
+        aimBone(use.finger,null,gripPoint)
+      }
+      return
+    }
     const retro=driver.model==='81-717'
     const railX=tr.x+side*(retro?.95:.9), railY=retro?2.0:2.12
     const near=sides.map(x=>Math.abs(x.arm!.getWorldPosition(armV).x-railX))
@@ -353,7 +383,7 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     clip:'Idle',clipT:rnd(0,30),idleClip:pick(IDLES),walkClip:pick(WALKS),tempo:rnd(.85,1.12),prev:'Idle',prevT:0,blend:1,sitT0:-1,standT0:-1,rise:0,after:null,
   }))
   const boxes=agents.map(()=>({x:1e4,z:0,w:.24,d:.22,height:1.9}))
-  if (params.has('debug')) Object.assign(window,{__crowd:agents,__slots:()=>slots,
+  if (params.has('debug')) Object.assign(window,{__crowd:agents,__slots:()=>slots,__poles:trainPoles,
     // Checks: send the nearest idle person to the nearest free bench seat.
     __sitOne:(x:number,z:number)=>{
       const free=platformSeats.filter(s=>!taken.has(s.key)).sort((u,v)=>Math.hypot(u.x-x,u.z-z)-Math.hypot(v.x-x,v.z-z))
@@ -510,11 +540,11 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     {
       let best={x:0,z:0,room:-1}
       for (let k=0;k<24;k++) {
-        const byDoor=Math.random()<.65, door=pick(tr.doors)
-        // By a door means beside it: the doorway itself stays clear for people getting off.
-        const z=byDoor?door-tr.front+(Math.random()<.5?-1:1)*rnd(.75,.95):dir*pick(trainSeats).z+rnd(-.3,.3)
-        // In the aisle people stand under one of the ceiling handrails.
-        const x=byDoor?rnd(-.55,.55):(Math.random()<.5?-1:1)*rnd(.36,.5)
+        // In a vestibule beside the pole at a bench end (clear of the seats
+        // and of the doorway), or in the aisle under a ceiling handrail.
+        const byPole=Math.random()<.6, pole=pick(trainPoles)
+        const z=byPole?dir*(pole.z+pole.out*rnd(.18,.32)):dir*pick(trainSeats).z+rnd(-.3,.3)
+        const x=byPole?dir*pole.x*rnd(.5,.62):(Math.random()<.5?-1:1)*rnd(.36,.5)
         let room=9
         for (const j of riding[i]) {
           const b=agents[j]; if (b===a) continue
@@ -738,17 +768,33 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
           const b=agents[j]
           if (b.mode!=='walk'&&b.mode!=='idle') continue
           const dx=b.x-a.x, dz=b.z-a.z, d2=dx*dx+dz*dz
-          if (d2>1.44||d2<1e-6) continue
+          if (d2>12.25||d2<1e-6) continue
           const d=Math.sqrt(d2)
-          // Walkers step aside for someone just ahead of them, before touching.
+          // Walkers read the people coming at them a few steps ahead: if the
+          // paths would pass closer than shoulder room within ~2.5 s, both
+          // keep right (as people do in Baku) and ease off a little. At the
+          // platform edge the step goes inwards, never towards the track.
           for (const [w,o,sg] of [[a,b,1],[b,a,-1]] as const) {
-            if (w.mode!=='walk'||d<.8) continue
+            if (w.mode!=='walk') continue
             const fx=Math.sin(w.heading), fz=Math.cos(w.heading)
-            if ((dx*fx+dz*fz)*sg<=0) continue
-            const side=(dx*fz-dz*fx)*sg>0?-1:1
-            w.x+=fz*side*.6*dt; w.z-=fx*side*.6*dt
-            void o
+            const ahead=(dx*fx+dz*fz)*sg
+            if (ahead<=0) continue
+            const ov=o.mode==='walk'?o.speed:0
+            const rvx=Math.sin(o.heading)*ov-fx*w.speed, rvz=Math.cos(o.heading)*ov-fz*w.speed
+            const rx=dx*sg, rz=dz*sg, rv2=rvx*rvx+rvz*rvz
+            const tc=rv2>1e-4?clamp(-(rx*rvx+rz*rvz)/rv2,0,2.5):0
+            const mx=rx+rvx*tc, mz=rz+rvz*tc
+            if (mx*mx+mz*mz>.81) continue
+            let side=-1 // right of the heading: (-fz, fx) is left
+            const rxw=-fz*side
+            if (Math.abs(w.x)>7.6 && Math.sign(rxw)===Math.sign(w.x)) side=1
+            // Someone standing still is passed on whichever side is clearer.
+            if (o.mode!=='walk') side=(rx*fz-rz*fx)>0?-1:1
+            const urgency=1-tc/2.5
+            w.x+=-fz*side*.9*urgency*dt; w.z+=fx*side*.9*urgency*dt
+            w.speed=Math.max(w.speed*(1-.6*urgency*dt),.4)
           }
+          if (d2>1.44) continue
           // Never closer than shoulder to shoulder.
           if (d2>.64) continue
           const push=(.8-d)*.5/d
@@ -778,7 +824,7 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
           else if (ax<7.05) {
             if (Math.abs(a.z-pc)<1.1) a.z=clamp(a.z,pc-1.1,pc+1.1)
             else a.x=sx*(ax<5.5?4.05:7.05)
-          } else {a.x=sx*Math.min(ax,9.0); a.z=clamp(a.z,-50,50)}
+          } else {a.x=sx*Math.min(ax,a.mode==='walk'?8.4:8.8); a.z=clamp(a.z,-50,50)}
         }
       }
       // Look at the player when close, otherwise glance around now and then.

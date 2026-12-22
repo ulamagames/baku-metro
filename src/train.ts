@@ -1042,3 +1042,16 @@ export function seatLayout() {
   }
   return seats
 }
+// Vertical grab poles at both ends of every bench (car frame, as seatLayout):
+// people standing in a vestibule hold one. `out` points from the bench into
+// the vestibule.
+export function bayPoles() {
+  const poles:{x:number,z:number,out:number}[]=[]
+  for(let i=0;i<count;i++) for(const s of [-1,1]) for(const [a,b] of wallSpans()) {
+    if((i===0 && a>7)||(i===count-1 && b<-7))continue
+    const l=b-a-.36, c=(a+b)/2
+    if(l<.8)continue
+    for(const e of [-1,1])poles.push({x:s*.82,z:-10-20*i+c+e*(l/2+.06),out:e})
+  }
+  return poles
+}
