@@ -93,6 +93,10 @@ for clip in clips:
             if name not in src.pose.bones: continue
             sp = SW @ src.pose.bones[name].matrix
             pose[name] = (rot(sp) @ rot(s_rest[name]).inverted(), sp.translation.copy())
+            if os.environ.get('IDENT'): pose[name] = (Quaternion(), sp.translation.copy())
+        if os.environ.get('RIGID'):
+            for k in pose:
+                if not (os.environ.get('ONLY') and os.environ['ONLY'] in k): pose[k] = (pose['Hips'][0], pose[k][1])
         frames.append(pose)
 
     # Walk: cut at the end of a whole gait cycle (the pose most like the first).
@@ -118,15 +122,18 @@ for clip in clips:
     p0, p1 = frames[0]["Hips"][1], frames[-1]["Hips"][1]
     travel = Vector((p1.x - p0.x, p1.y - p0.y, 0))
     fwd_t = (t_rest["Hips"].to_3x3() @ Vector((0, 0, 1)))  # placeholder, refined below
-    # Character forward in the target rig: from the hip joints (left-right) and up.
-    lr = (t_rest["LeftUpLeg"].translation - t_rest["RightUpLeg"].translation); lr.z = 0; lr.normalize()
-    fwd_t = Vector((0, 0, 1)).cross(lr).normalized()
-    # Source forward at the start, the same way.
-    first = frames[0]
-    def src_fwd(fr):
-        l = fr["LeftUpLeg"][1] - fr["RightUpLeg"][1]; l.z = 0; l.normalize()
-        return Vector((0, 0, 1)).cross(l).normalized()
-    sf = src_fwd(first) if not (clip.get("inplace") and travel.length > .5) else travel.normalized()
+    # Forward: the way the toes point (both feet), in the target at rest and
+    # in the take's first frame.
+    def toes(get):
+        v = Vector((0, 0, 0))
+        for side in ("Left", "Right"):
+            v += get(side + "ToeBase") - get(side + "Foot")
+        v.z = 0
+        return v.normalized()
+    fwd_t = toes(lambda n: t_rest[n].translation)
+    sf = toes(lambda n: frames[0][n][1])
+    if clip.get("cycle") and travel.length > 1e-3:
+        sf = travel.normalized()  # a walk: the way it goes
     yaw = math.atan2(fwd_t.y, fwd_t.x) - math.atan2(sf.y, sf.x)
     turn = Quaternion((0, 0, 1), yaw)
 
