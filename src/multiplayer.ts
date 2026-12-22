@@ -15,12 +15,12 @@ import { obstacles } from './parts'
 // Off with ?solo. The socket is /ws on the same host.
 
 export const EMOTES = [
-  { icon: '👋', text: 'Salam!' },
-  { icon: '🚇', text: 'Where does this train go?' },
-  { icon: '🙂', text: 'Let’s ride together!' },
-  { icon: '📸', text: 'Beautiful station!' },
-  { icon: '👍', text: 'Thanks!' },
-  { icon: '😂', text: 'Haha' },
+  { label: 'Salam', text: 'Salam' },
+  { label: 'Destination?', text: 'Where does this train go?' },
+  { label: 'Ride together', text: 'Shall we ride together?' },
+  { label: 'Beautiful station', text: 'A beautiful station.' },
+  { label: 'Thank you', text: 'Thank you.' },
+  { label: 'Goodbye', text: 'Goodbye.' },
 ]
 const COLORS = ['#f2a04a', '#5ad17f', '#5aa8ff', '#e56bd6', '#ffd94a', '#4fd6c9', '#ff6b6b', '#b38cff']
 
@@ -54,7 +54,7 @@ export async function multiplayer(scene: T.Scene, probes: T.Data3DTexture, camer
     const b = document.createElement('button')
     b.type = 'button'
     b.title = `${i + 1} · ${e.text}`
-    b.innerHTML = `<span>${e.icon}</span><kbd>${i + 1}</kbd>`
+    b.innerHTML = `<kbd>${i + 1}</kbd><span>${e.label}</span>`
     b.onclick = ev => { ev.stopPropagation(); emote(i) }
     b.addEventListener('pointerdown', ev => ev.stopPropagation())
     bar.append(b)
@@ -126,11 +126,11 @@ export async function multiplayer(scene: T.Scene, probes: T.Data3DTexture, camer
           r.to.set(x, y, z, h); r.at = now; r.moving = !!mv; r.seen = now
         }
         for (const r of [...remotes.values()]) if (!here.has(r.id)) remove(r)
-        count.textContent = remotes.size ? `${remotes.size + 1} here` : ''
+        count.textContent = remotes.size ? `${remotes.size + 1} players here` : ''
         count.hidden = !remotes.size
       } else if (m.t === 'e') {
         const r = remotes.get(m.id), e = EMOTES[m.e]
-        if (r && e) { r.bubble.textContent = `${e.icon} ${e.text}`; r.bubbleUntil = performance.now() + 4000 }
+        if (r && e) { r.bubble.textContent = e.text; r.bubbleUntil = performance.now() + 4000 }
       }
     }
   }
@@ -141,7 +141,7 @@ export async function multiplayer(scene: T.Scene, probes: T.Data3DTexture, camer
     ws!.send(JSON.stringify({ t: 'e', e: i }))
     // Show my own phrase too, above the centre of the view.
     if (!myBubble) { myBubble = document.createElement('div'); myBubble.className = 'mp-bubble mine'; layer.append(myBubble) }
-    myBubble.textContent = `${EMOTES[i].icon} ${EMOTES[i].text}`
+    myBubble.textContent = EMOTES[i].text
     myBubbleUntil = performance.now() + 3000
   }
   addEventListener('keydown', e => {

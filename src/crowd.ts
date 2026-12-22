@@ -71,15 +71,19 @@ function rigidPieces(root:T.Object3D, bones:T.Bone[]):Piece[] {
         const b=local[si.getComponent(i+j,c)]
         w.set(b,(w.get(b)??0)+sw.getComponent(i+j,c))
       }
-      const bone=[...w.entries()].reduce((a,b)=>b[1]>a[1]?b:a)[0]
+      // Joint triangles go to both bones they bend between, so the rigid
+      // pieces overlap at knees and elbows instead of opening a crack.
+      const ranked=[...w.entries()].sort((a,b)=>b[1]-a[1])
       const mat=(Array.isArray(o.material)?o.material[0]:o.material) as T.Material
-      const key=bone+'/'+mat.uuid+'/'+pre.elements.map(x=>x.toFixed(4)).join(',')
-      if (!out.has(key)) out.set(key,{bone,material:mat,pre,p:[],n:[],u:[]})
-      const b=out.get(key)!
-      for (let j=0;j<3;j++) {
-        v.fromBufferAttribute(pos,i+j).applyMatrix4(o.bindMatrix); b.p.push(v.x,v.y,v.z)
-        if (nor) {n.fromBufferAttribute(nor,i+j).applyMatrix3(nm).normalize(); b.n.push(n.x,n.y,n.z)} else b.n.push(0,1,0)
-        b.u.push(uv?uv.getX(i+j):0,uv?uv.getY(i+j):0)
+      for (const [bone] of ranked.filter(([,x],k)=>k===0||x>=.9)) {
+        const key=bone+'/'+mat.uuid+'/'+pre.elements.map(x=>x.toFixed(4)).join(',')
+        if (!out.has(key)) out.set(key,{bone,material:mat,pre,p:[],n:[],u:[]})
+        const b=out.get(key)!
+        for (let j=0;j<3;j++) {
+          v.fromBufferAttribute(pos,i+j).applyMatrix4(o.bindMatrix); b.p.push(v.x,v.y,v.z)
+          if (nor) {n.fromBufferAttribute(nor,i+j).applyMatrix3(nm).normalize(); b.n.push(n.x,n.y,n.z)} else b.n.push(0,1,0)
+          b.u.push(uv?uv.getX(i+j):0,uv?uv.getY(i+j):0)
+        }
       }
     }
   })
@@ -218,19 +222,25 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     const regions=clothMeshes.filter(c=>c.key!=='hair')
     const body=regions[0].mesh
     const parts=regions.map(({mesh,key})=>({key,indices:mesh.geometry.index!.array}))
-    const geo=body.geometry.clone()
+    // Unshared corners, so every triangle keeps its region's colour and hems
+    // stay crisp instead of blending across the boundary.
+    const merged=body.geometry.clone()
+    merged.setIndex(parts.flatMap(p=>Array.from(p.indices)))
+    const geo=merged.toNonIndexed()
     const colors=new T.BufferAttribute(new Float32Array(geo.attributes.position.count*3),3)
     colors.setUsage(T.DynamicDrawUsage)
-    geo.setIndex(parts.flatMap(p=>Array.from(p.indices)))
     geo.setAttribute('color',colors)
     body.geometry=geo
     const material=body.material as T.MeshStandardMaterial
     material.vertexColors=true
     for (const {mesh} of regions.slice(1)) mesh.removeFromParent()
+    const spans=parts.reduce<{key:keyof Outfit,from:number,to:number}[]>((acc,p)=>{
+      const from=acc.at(-1)?.to??0
+      acc.push({key:p.key as keyof Outfit,from,to:from+p.indices.length}); return acc},[])
     const dress=(o:Outfit)=>{
-      for (const {key,indices} of parts) {
+      for (const {key,from,to} of spans) {
         const c=o[key]
-        for (const i of indices) colors.setXYZ(i,c.r,c.g,c.b)
+        for (let i=from;i<to;i++) colors.setXYZ(i,c.r,c.g,c.b)
       }
       colors.needsUpdate=true
     }
@@ -551,8 +561,20 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
           const b=agents[j]
           if (b.mode!=='walk'&&b.mode!=='idle') continue
           const dx=b.x-a.x, dz=b.z-a.z, d2=dx*dx+dz*dz
-          if (d2>.36||d2<1e-6) continue
-          const d=Math.sqrt(d2), push=(.6-d)*.5/d
+          if (d2>1.44||d2<1e-6) continue
+          const d=Math.sqrt(d2)
+          // Walkers step aside for someone just ahead of them, before touching.
+          for (const [w,o,sg] of [[a,b,1],[b,a,-1]] as const) {
+            if (w.mode!=='walk'||d<.8) continue
+            const fx=Math.sin(w.heading), fz=Math.cos(w.heading)
+            if ((dx*fx+dz*fz)*sg<=0) continue
+            const side=(dx*fz-dz*fx)*sg>0?-1:1
+            w.x+=fz*side*.6*dt; w.z-=fx*side*.6*dt
+            void o
+          }
+          // Never closer than shoulder to shoulder.
+          if (d2>.64) continue
+          const push=(.8-d)*.5/d
           a.x-=dx*push; a.z-=dz*push; b.x+=dx*push; b.z+=dz*push
         }
         if (Math.abs(player.y)<1) {

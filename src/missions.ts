@@ -23,6 +23,8 @@ const stopCount = (n:number) => n + (n===1?' stop':' stops')
 export function createMissions(d:typeof driver, atPlatform:()=>boolean, rateStop:()=>number) {
   const button = document.querySelector<HTMLButtonElement>('#missionBtn')!
   const card = document.getElementById('missionCard')!
+  // A dialog in the middle of the screen, not inside the cab HUD's layout.
+  document.body.append(card)
   let run:Run|undefined
   let picking = false, offered = false
   let choices:StationId[] = []

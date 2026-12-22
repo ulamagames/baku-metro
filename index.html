@@ -380,6 +380,8 @@
     .streaming #returnHint,.streaming:not(.help) :is(#date,#reflections,#perf,#avatarStatus),#retryCamera[hidden]{display:none}
     #cameraPanel{display:none;position:fixed;top:28px;left:28px;align-items:center;gap:12px;background:#101713d6;border:1px solid #ffffff30;border-radius:7px;backdrop-filter:blur(12px);font-size:13px;padding:11px 15px}
     .streaming.help #cameraPanel{display:flex}
+    /* The cab has its own HUD in that corner. */
+    body.driving #cameraPanel{display:none}
     .streaming.perf #cameraPanel{top:auto;bottom:110px}
     #cameraStatus:before{content:"";display:inline-block;width:8px;height:8px;background:#ffce91;border-radius:50%;margin-right:9px}
     #cameraStatus.tracking:before{background:#7de2b1}
