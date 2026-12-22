@@ -44,12 +44,27 @@ export async function multiplayer(scene: T.Scene, probes: T.Data3DTexture, camer
   const layer = document.createElement('div')
   layer.className = 'mp-layer'
   document.body.append(layer)
-  const bar = document.createElement('div')
-  bar.className = 'mp-bar'
-  bar.setAttribute('aria-label', 'Say something')
+  // Quick chat, as in other online games: a small prompt in the corner; Q
+  // opens the list, a number sends a phrase and closes it.
+  const hint = document.createElement('button')
+  hint.type = 'button'
+  hint.className = 'mp-hint'
+  hint.innerHTML = '<kbd>Q</kbd><span>Quick chat</span>'
   const count = document.createElement('span')
   count.className = 'mp-count'
-  bar.append(count)
+  hint.append(count)
+  hint.onclick = ev => { ev.stopPropagation(); toggleChat() }
+  hint.addEventListener('pointerdown', ev => ev.stopPropagation())
+  document.body.append(hint)
+  const bar = document.createElement('div')
+  bar.className = 'mp-bar'
+  bar.setAttribute('role', 'menu')
+  bar.setAttribute('aria-label', 'Quick chat')
+  let closeAt = 0
+  const toggleChat = (show = !document.body.classList.contains('mp-chat')) => {
+    document.body.classList.toggle('mp-chat', show)
+    closeAt = show ? performance.now() + 6000 : 0
+  }
   EMOTES.forEach((e, i) => {
     const b = document.createElement('button')
     b.type = 'button'
@@ -139,6 +154,7 @@ export async function multiplayer(scene: T.Scene, probes: T.Data3DTexture, camer
   function emote(i: number) {
     if (!open || !EMOTES[i]) return
     ws!.send(JSON.stringify({ t: 'e', e: i }))
+    toggleChat(false)
     // Show my own phrase too, above the centre of the view.
     if (!myBubble) { myBubble = document.createElement('div'); myBubble.className = 'mp-bubble mine'; layer.append(myBubble) }
     myBubble.textContent = EMOTES[i].text
@@ -147,8 +163,11 @@ export async function multiplayer(scene: T.Scene, probes: T.Data3DTexture, camer
   addEventListener('keydown', e => {
     if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || !document.body.classList.contains('station-locked')) return
     if ((e.target as HTMLElement)?.closest?.('input,textarea')) return
+    if (document.body.classList.contains('driving') || !document.body.classList.contains('mp-on')) return
+    if (e.code === 'KeyQ') { toggleChat(); return }
+    if (e.code === 'Escape') { toggleChat(false); return }
     const n = Number(e.code.replace('Digit', '')) - 1
-    if (e.code.startsWith('Digit') && n >= 0 && n < EMOTES.length && !document.body.classList.contains('driving')) emote(n)
+    if (document.body.classList.contains('mp-chat') && e.code.startsWith('Digit') && n >= 0 && n < EMOTES.length) emote(n)
   })
 
   let lastSend = 0, lastPos = new T.Vector3(), lastStation = ''
@@ -156,6 +175,7 @@ export async function multiplayer(scene: T.Scene, probes: T.Data3DTexture, camer
   return (dt: number) => {
     const now = performance.now(), p = me()
     document.body.classList.toggle('mp-on', open && p.playing)
+    if (closeAt && now > closeAt) toggleChat(false)
     // Send my position ten times a second while playing.
     if (open && p.playing && now - lastSend > 100) {
       camera.getWorldDirection(dir)

@@ -165,6 +165,16 @@ const RELAX: Record<string, [number, number, number]> = (() => {
   return { upperarm_l: [v[0], v[1], v[2]], upperarm_r: [v[3], v[4], v[5]], thigh_l: [v[6], v[7], v[8]], thigh_r: [v[9], v[10], v[11]],
     lowerarm_l: [v[12], v[13], v[14]], lowerarm_r: [v[15], v[16], v[17]] }
 })()
+// Fingers: the library's clips clench fists. Ease every finger key most of
+// the way back to the open rest pose, leaving a natural slight curl.
+function openHands(clip: T.AnimationClip, rest: Map<string, T.Quaternion>) {
+  const q = new T.Quaternion()
+  for (const t of clip.tracks) {
+    const bone = t.name.replace(/\.quaternion$/, '')
+    if (!t.name.endsWith('.quaternion') || !/^(thumb|index|middle|ring|pinky)_/.test(bone) || !rest.has(bone)) continue
+    for (let i = 0; i < t.values.length; i += 4) q.fromArray(t.values, i).slerp(rest.get(bone)!, .65).toArray(t.values, i)
+  }
+}
 function relax(clip: T.AnimationClip) {
   const q = new T.Quaternion(), fix = new T.Quaternion(), e = new T.Euler()
   for (const t of clip.tracks) {
@@ -195,10 +205,14 @@ export function loadPeople(): Promise<Person[]> {
   ]).then(([m, f, a, ...hairs]) => {
     // Rotation only, plus the pelvis moving: the library's own bone
     // lengths would stretch these bodies.
+    // Rest (bind) rotation of every bone, by name.
+    const rest = new Map<string, T.Quaternion>()
+    m.scene.traverse(o => { if ((o as T.Bone).isBone) rest.set(o.name, o.quaternion.clone()) })
     const clips = a.animations.map(c => {
       const k = c.clone()
       k.tracks = k.tracks.filter(t => !t.name.endsWith('.position') || /^(pelvis|root)\./.test(t.name))
       if (k.name === 'Idle') relax(k)
+      if (k.name === 'Idle' || k.name === 'Walk') openHands(k, rest)
       return k
     })
     dress(m.scene); dress(f.scene)
