@@ -120,7 +120,7 @@ function sampleClips(root:T.Object3D, clips:T.AnimationClip[], bones:T.Bone[], i
 type Mode='pool'|'descend'|'walk'|'idle'|'sit'|'stand'|'ascend'|'aboard'
 type Goal='wait'|'browse'|'leave'|'board'|'seat'|'roam'|'exitCar'
 type Agent={
-  mode:Mode, x:number, y:number, z:number, heading:number, speed:number, scale:number,
+  mode:Mode, x:number, y:number, z:number, heading:number, speed:number, scale:number, pace:number,
   route:{x:number,z:number}[], goal:Goal, side:number, until:number, gait:number,
   sit:number, seatKey:string, seatFrom:{x:number,z:number}|null, seatTo:{x:number,z:number,h:number}|null,
   train:number, offX:number, offZ:number, offH:number, lane:number,
@@ -212,8 +212,10 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
   scene.add(group)
   lightMaterials(group,probes,true)
   // Near: full skinned clones with their own mixers, a few of each body.
+  // Bodies dealt out in a shuffled order, so the same person is rarely next to themselves.
+  const deal=Array.from({length:V},(_,i)=>i).sort(()=>Math.random()-.5)
   const slots=Array.from({length:budget},(_,i)=>{
-    const v=i%V, person=people[v]
+    const v=deal[(i+Math.floor(i/V)*3)%V], person=people[v]
     const root=cloneSkinned(person.scene)
     root.visible=false
     const clothMeshes:{mesh:T.Mesh,key:keyof Outfit}[]=[]
@@ -273,7 +275,7 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
   }
 
   const agents:Agent[]=Array.from({length:N},()=>({
-    mode:'pool',x:0,y:0,z:0,heading:0,speed:0,scale:rnd(.99,1.09),route:[],goal:'wait',side:1,until:0,gait:rnd(0,6),
+    mode:'pool',x:0,y:0,z:0,heading:0,speed:0,scale:rnd(.99,1.09),pace:rnd(.82,1.18),route:[],goal:'wait',side:1,until:0,gait:rnd(0,6),
     sit:0,seatKey:'',seatFrom:null,seatTo:null,train:-1,offX:0,offZ:0,offH:0,lane:0,
     headYaw:0,lookAt:0,nextLook:0,born:0,bored:0,
     clip:'Idle',clipT:rnd(0,3),prev:'Idle',prevT:0,blend:1,sitT0:-1,standT0:-1,rise:0,after:null,
@@ -302,23 +304,27 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
       if (k>=target) return
       const side=target===2?(k?1:-1):k%3-1
       a.side=side
-      a.z=((k*31+41)%79)-39+rnd(-1,1)
+      a.z=rnd(-42,42)
       if (!side) {
-        // Stagger walkers down the hall, including the stretch near spawn.
-        const row=Math.floor(k/3)
-        a.z=32-((20+row*17)%64)+rnd(-1,1)
-        a.x=(row%4<2?1:-1)*rnd(1.35,2.4)
-        a.heading=a.z>0?Math.PI:0
+        // Anywhere in the hall, each on a way of their own.
+        a.z=rnd(-36,36); a.x=rnd(-3,3)
+        a.heading=rnd(-Math.PI,Math.PI)
         stroll(a)
       } else {
-        a.x=side*rnd(7.5,8.6); a.heading=side*Math.PI/2
+        a.x=side*rnd(7.4,8.7); a.heading=side*Math.PI/2+rnd(-.5,.5)
         a.mode='idle'; a.route=[]; a.goal='wait'; a.until=Infinity; a.bored=t+rnd(10,45)
       }
     })
   }
+  // A wander through the hall to a random spot well away, by way of a
+  // random point in between, so walkers never fall into file.
   function stroll(a:Agent) {
     a.mode='walk';a.goal='roam'
-    a.route=[{x:clamp(a.x,-2.5,2.5),z:(a.z>0?-1:1)*rnd(26,39)}]
+    let z=rnd(-37,37)
+    for (let i=0;i<6 && Math.abs(z-a.z)<10;i++) z=rnd(-37,37)
+    const end={x:rnd(-3.3,3.3),z}
+    const mid={x:clamp((a.x+end.x)/2+rnd(-1.6,1.6),-3.4,3.4),z:(a.z+end.z)/2+rnd(-3,3)}
+    a.route=[mid,end]
   }
 
   // One exchange per dwell. Use different doors for the two streams and
@@ -419,7 +425,8 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     if (!target) {a.speed=damp(a.speed,0,8,dt);return true}
     const dx=target.x-a.x, dz=target.z-a.z, d=Math.hypot(dx,dz)
     if (d<.12) {a.route.shift();return a.route.length===0}
-    a.speed=damp(a.speed,WALK*(a.scale),5,dt)
+    // Everyone has their own pace: no two walk in step.
+    a.speed=damp(a.speed,WALK*a.scale*a.pace,5,dt)
     const s=Math.min(d,a.speed*dt)
     a.x+=dx/d*s; a.z+=dz/d*s
     a.heading+=wrap(Math.atan2(dx,dz)-a.heading)*Math.min(1,dt*7)
@@ -526,7 +533,9 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
             a.mode='idle';a.goal='wait';a.train=-1;a.until=Infinity;a.bored=t+rnd(10,45)
           }
           else if (a.goal==='exitCar') {Math.random()<.7?leave(a):plan(a,t)}
-          else if (!legacy && a.goal==='roam') stroll(a)
+          // After a wander: sometimes wander on, mostly do something else
+          // (wait on a platform, sit, look at the mosaics, leave).
+          else if (!legacy && a.goal==='roam' && Math.random()<.35) stroll(a)
           else if (a.goal==='roam') plan(a,t)
           else {a.mode='idle';a.until=a.goal==='browse'?t+rnd(6,18):t+1e6}
           break
