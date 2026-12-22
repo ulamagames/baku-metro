@@ -426,8 +426,23 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
       const {s,k}=pick(seats); taken.add('t'+i+k); a.seatKey='t'+i+k
       a.offX=dir*(REAL_PEOPLE?s.x+s.side*.08:s.x-s.side*SEAT_BACK); a.offZ=dir*s.z; a.offH=wrap((dir*s.side>0?-Math.PI/2:Math.PI/2)); a.sit=1; a.rise=REAL_PEOPLE?0:.51-SEAT_H
     } else {
-      const door=pick(tr.doors), dz=door-tr.front
-      a.offX=rnd(-.35,.35); a.offZ=dz+rnd(-.5,.5); a.offH=rnd(-Math.PI,Math.PI); a.sit=0; a.rise=0
+      // Standing: by a door or in the aisle, never inside someone else. Try a
+      // few spots and keep the one with the most room around it.
+      let best={x:0,z:0,room:-1}
+      for (let k=0;k<24;k++) {
+        const byDoor=Math.random()<.65, door=pick(tr.doors)
+        // By a door means beside it: the doorway itself stays clear for people getting off.
+        const z=byDoor?door-tr.front+(Math.random()<.5?-1:1)*rnd(.42,.8):dir*pick(trainSeats).z+rnd(-.3,.3)
+        const x=byDoor?rnd(-.55,.55):rnd(-.32,.32)
+        let room=9
+        for (const j of riding[i]) {
+          const b=agents[j]; if (b===a) continue
+          room=Math.min(room,Math.hypot(b.offX-x,b.offZ-z))
+        }
+        if (room>best.room) best={x,z,room}
+        if (room>.75) break
+      }
+      a.offX=best.x; a.offZ=best.z; a.offH=rnd(-Math.PI,Math.PI); a.sit=0; a.rise=0
     }
   }
 
