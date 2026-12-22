@@ -118,12 +118,12 @@ function sampleClips(root:T.Object3D, clips:T.AnimationClip[], bones:T.Bone[], i
 }
 
 type Mode='pool'|'descend'|'walk'|'idle'|'sit'|'stand'|'ascend'|'aboard'
-type Goal='wait'|'browse'|'leave'|'board'|'seat'|'roam'|'exitCar'
+type Goal='wait'|'browse'|'leave'|'board'|'boardWait'|'seat'|'roam'|'exitCar'
 type Agent={
   mode:Mode, x:number, y:number, z:number, heading:number, speed:number, scale:number, pace:number,
   route:{x:number,z:number}[], goal:Goal, side:number, until:number, gait:number,
   sit:number, seatKey:string, seatFrom:{x:number,z:number}|null, seatTo:{x:number,z:number,h:number}|null,
-  train:number, offX:number, offZ:number, offH:number, lane:number,
+  train:number, offX:number, offZ:number, offH:number, lane:number, door:number,
   headYaw:number, lookAt:number, nextLook:number, born:number, bored:number,
   clip:Clip, clipT:number, prev:Clip, prevT:number, blend:number,
   sitT0:number, standT0:number, rise:number, after:(()=>void)|null,
@@ -288,7 +288,7 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
 
   const agents:Agent[]=Array.from({length:N},()=>({
     mode:'pool',x:0,y:0,z:0,heading:0,speed:0,scale:rnd(.99,1.09),pace:rnd(.82,1.18),route:[],goal:'wait',side:1,until:0,gait:rnd(0,6),
-    sit:0,seatKey:'',seatFrom:null,seatTo:null,train:-1,offX:0,offZ:0,offH:0,lane:0,
+    sit:0,seatKey:'',seatFrom:null,seatTo:null,train:-1,offX:0,offZ:0,offH:0,lane:0,door:0,
     headYaw:0,lookAt:0,nextLook:0,born:0,bored:0,
     clip:'Idle',clipT:rnd(0,3),prev:'Idle',prevT:0,blend:1,sitT0:-1,standT0:-1,rise:0,after:null,
   }))
@@ -384,10 +384,12 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
       const spot={x:a.side*rnd(7.3,8.7),z:rnd(-44,44)}
       go(a,spot,'wait'); a.bored=t+rnd(25,60)
     } else if (r<.62) {
-      const free=platformSeats.filter(s=>!taken.has(s.key))
+      const free=platformSeats.filter(s=>!taken.has(s.key)&&Math.hypot(s.x-me.x,s.z-me.z)>.9)
       if (!free.length) return plan(a,t)
       const s=pick(free); taken.add(s.key); a.seatKey=s.key; a.side=Math.sign(s.x)
-      go(a,{x:Math.sign(s.x)*7.3,z:s.z},'seat'); a.seatTo={x:s.x+Math.sign(s.x)*SEAT_BACK,z:s.z,h:s.h}; a.rise=REAL_PEOPLE?0:.495-SEAT_H
+      // Real people's clips hold the hips at the root: put them on the seat,
+      // a little towards its back; the stylised ones stood the root at the feet.
+      go(a,{x:Math.sign(s.x)*7.3,z:s.z},'seat'); a.seatTo={x:REAL_PEOPLE?s.x-Math.sign(s.x)*.06:s.x+Math.sign(s.x)*SEAT_BACK,z:s.z,h:s.h}; a.rise=REAL_PEOPLE?0:.495-SEAT_H
     } else if (r<.84) {
       const s=Math.random()<.5?-1:1
       go(a,{x:s*(hall.half-.9),z:pick(pylonCentres)+rnd(-.6,.6)},'browse'); a.side=s
@@ -417,10 +419,12 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
   function ride(a:Agent, i:number, sitting:boolean, t:number) {
     const tr=trains[i], dir=tr.dir
     a.mode='aboard'; a.train=i; riding[i].add(agents.indexOf(a)); a.born=t
-    const seats=trainSeats.map((s,k)=>({s,k})).filter(({k})=>!taken.has('t'+i+k))
+    // Not the seat the player is on (or standing at).
+    const seats=trainSeats.map((s,k)=>({s,k})).filter(({s,k})=>!taken.has('t'+i+k)
+      && Math.hypot(tr.x+dir*s.x-me.x,tr.front+dir*s.z-me.z)>.9)
     if (sitting && seats.length) {
       const {s,k}=pick(seats); taken.add('t'+i+k); a.seatKey='t'+i+k
-      a.offX=dir*(s.x-s.side*SEAT_BACK); a.offZ=dir*s.z; a.offH=wrap((dir*s.side>0?-Math.PI/2:Math.PI/2)); a.sit=1; a.rise=REAL_PEOPLE?0:.51-SEAT_H
+      a.offX=dir*(REAL_PEOPLE?s.x+s.side*.08:s.x-s.side*SEAT_BACK); a.offZ=dir*s.z; a.offH=wrap((dir*s.side>0?-Math.PI/2:Math.PI/2)); a.sit=1; a.rise=REAL_PEOPLE?0:.51-SEAT_H
     } else {
       const door=pick(tr.doors), dz=door-tr.front
       a.offX=rnd(-.35,.35); a.offZ=dz+rnd(-.5,.5); a.offH=rnd(-Math.PI,Math.PI); a.sit=0; a.rise=0
@@ -434,6 +438,8 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
   const poses:({clip:string,f:number,at:number,m:Float32Array}|undefined)[]=[]
   let frame=0
   const cam=new T.Vector3()
+  // Where the player is, for seats and doors.
+  const me={x:1e4,z:1e4}
 
   function step(a:Agent, dt:number) {
     const target=a.route[0]
@@ -493,11 +499,13 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
       }
       if (tr.open>.85 && st.opened) {
         for (const a of agents) {
-          if (a.side!==s || (a.mode!=='idle'&&a.mode!=='sit') || a.goal==='browse' || a.goal==='board') continue
+          if (a.side!==s || (a.mode!=='idle'&&a.mode!=='sit') || a.goal==='browse' || a.goal==='board' || a.goal==='boardWait') continue
           if (Math.abs(a.x)<6) continue
           const door=tr.doors.reduce((u,v)=>Math.abs(v-a.z)<Math.abs(u-a.z)?v:u)
           if (Math.abs(door-a.z)>16 || Math.random()<.15*dt) continue
-          const board=()=>{a.sit=0;a.y=0;a.route=[{x:s*8.9,z:door+rnd(-.3,.3)},{x:tr.x-s*.2,z:door}];a.goal='board';a.mode='walk';a.train=i}
+          // Stand aside of the door (either side), let people off, then get on.
+          const aside=door+(a.z<door?-1:1)*rnd(.75,1.05)
+          const board=()=>{a.sit=0;a.y=0;a.route=[{x:s*8.75,z:aside}];a.goal='boardWait';a.mode='walk';a.train=i;a.door=door}
           if (a.mode==='sit') standUp(a,t,board); else {freeSeat(a);board()}
         }
       }
@@ -507,6 +515,7 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
   const view=new T.Frustum(), vp=new T.Matrix4(), bounds=new T.Sphere(new T.Vector3(),1.15)
   const update=(dt:number,t:number,player:{x:number,z:number,y:number})=>{
     camera.getWorldPosition(cam)
+    me.x=player.x; me.z=player.z
     if (legacy) waves(dt,t)
     else {
       if (t>=checkAt || station!==stationState.current) populate(t)
@@ -518,7 +527,7 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
         const inStation=agents.filter(a=>a.mode!=='pool'&&a.mode!=='aboard').length
         if (target && inStation<target-3 && t>nextSpawn) {spawnDown(t); nextSpawn=t+rnd(.8,3)}
         if (inStation>target+3 && t>nextLeave) {
-          const a=agents.find(a=>(a.mode==='idle'||a.mode==='walk')&&a.goal!=='board'&&a.goal!=='leave'); if (a) leave(a)
+          const a=agents.find(a=>(a.mode==='idle'||a.mode==='walk')&&a.goal!=='board'&&a.goal!=='boardWait'&&a.goal!=='leave'); if (a) leave(a)
           nextLeave=t+rnd(1.5,4)
         }
       }
@@ -544,7 +553,7 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
           break
         }
         case 'walk': {
-          if (a.goal==='board') {
+          if (a.goal==='board' || a.goal==='boardWait') {
             const tr=trains[a.train]
             if (tr.open<.6 || tr.moving) {
               a.x=a.side*Math.min(8.7,Math.abs(a.x))
@@ -558,6 +567,7 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
             const tr=trains[a.train]
             if (tr.open>.6) ride(a,a.train,Math.random()<.6,t); else {a.mode='idle';a.goal='wait'}
           }
+          else if (a.goal==='boardWait') {a.mode='idle'}
           else if (a.goal==='seat') {a.mode='sit';a.seatFrom={x:a.x,z:a.z};a.until=t+rnd(25,90);a.sitT0=t;a.sit=0}
           else if (!legacy && a.goal==='exitCar') {
             a.mode='idle';a.goal='wait';a.train=-1;a.until=Infinity;a.bored=t+rnd(10,45)
@@ -591,6 +601,16 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
         }
         case 'idle': {
           a.speed=damp(a.speed,0,8,dt)
+          if (a.goal==='boardWait') {
+            const tr=trains[a.train], s=Math.sign(tr?.x??a.x)
+            // Doors closing: missed it, wait for the next one.
+            if (!tr || tr.open<.6 || tr.moving) {a.goal='wait';a.train=-1;a.until=Infinity;a.bored=t+rnd(10,40);break}
+            a.heading+=wrap(Math.atan2(0,a.door-a.z)-a.heading)*Math.min(1,dt*4)
+            // Get on once nobody is still coming out of this door.
+            const coming=agents.some(b=>b.goal==='exitCar'&&b.mode==='walk'&&Math.abs(b.z-a.door)<1.6&&Math.abs(b.x)>Math.abs(tr.x)-1.6)
+            if (!coming) {a.route=[{x:s*9,z:a.door+rnd(-.15,.15)},{x:tr.x-s*.2,z:a.door}];a.goal='board';a.mode='walk'}
+            break
+          }
           if (a.goal==='browse') a.heading+=wrap((a.side>0?Math.PI/2:-Math.PI/2)-a.heading)*Math.min(1,dt*3)
           if (a.goal==='wait') {
             a.heading+=wrap((a.side>0?Math.PI/2:-Math.PI/2)-a.heading)*Math.min(1,dt*2)
