@@ -161,13 +161,24 @@ const trainSeats=seatLayout()
 
 const params=new URLSearchParams(location.search)
 const baku=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Baku',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
+// How many people are in the station by the clock in Baku, smoothly through
+// the day. The metro runs 06:00 to midnight: empty at night, filling after
+// opening, full at the morning and evening rush, quieter late in the evening.
+const PEAK=100
+const DAY:[number,number][]=[ // [hour, share of the rush]
+  [0,.06],[.99,.03],[1,0],[5.99,0],[6,.12],[7,.45],[8,1],[9.5,.9],[10.5,.45],[13,.5],[15,.42],
+  [17,.8],[18,1],[19.5,.85],[20.5,.5],[22,.25],[23.5,.1],[24,.06],
+]
 function density() {
   const clock=params.get('clock')??''
   const time=/^([01]\d|2[0-3]):[0-5]\d$/.test(clock)?clock:baku.format(new Date())
-  if (time>='01:00' && time<'06:00') return 0
-  if (time<'06:00' || time>='21:00') return isMobile?3:10
-  if (time>='07:30' && time<'10:00' || time>='17:00' && time<'20:00') return isMobile?14:60
-  return isMobile?8:30
+  const [h,m]=time.split(':').map(Number), x=h+m/60
+  let share=0
+  for (let i=1;i<DAY.length;i++) if (x<=DAY[i][0]) {
+    const [x0,y0]=DAY[i-1],[x1,y1]=DAY[i]
+    share=y0+(y1-y0)*(x-x0)/Math.max(1e-6,x1-x0); break
+  }
+  return Math.round(share*(isMobile?PEAK*.22:PEAK))
 }
 
 export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Camera) {
@@ -175,14 +186,15 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
   const fixed=clamp(Math.floor(Number(params.get('crowd'))||0),0,200)
   const legacy=params.has('warm') || params.get('crowdMode')==='legacy'
   const reserve=isMobile?2:4
-  const N=legacy?(fixed||100):Math.min(200,(fixed||(isMobile?14:60))+reserve)
+  // Station people, plus room for the passengers riding the two trains.
+  const N=legacy?(fixed||100):Math.min(200,(fixed||(isMobile?Math.round(PEAK*.22):PEAK))+reserve+(isMobile?8:28))
   // Near people are full rigs; everyone further away is drawn from cheap
   // instanced bone batches, so a rush-hour hall can be full.
   // Real people are drawn as full skinned rigs, everyone of them (one mesh and
   // one texture each, poses throttled with distance). The stylised bodies
   // used cheap instanced pieces for the far crowd.
   const batched=!REAL_PEOPLE && (legacy || N>8)
-  const budget=REAL_PEOPLE?Math.min(N,isMobile?16:64):isMobile?3:batched?6:4
+  const budget=REAL_PEOPLE?Math.min(N,isMobile?16:90):isMobile?3:batched?6:4
   const V=people.length
   const variantOf=(k:number)=>k%V
   const outfits=Array.from({length:N},(_,k)=>outfitFor(k))
@@ -295,6 +307,9 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     const count=fixed?Math.min(fixed,N-reserve):density()
     checkAt=t+15
     if (station===stationState.current && target===count) return
+    // Same station, the hour moved on: people arrive down the escalator or
+    // leave by it over the next minutes; nobody pops in or out.
+    if (station===stationState.current) {target=count; return}
     station=stationState.current
     target=count
     taken.clear()
@@ -447,7 +462,12 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
       nextLeave=t+rnd(2,5)
     }
 
-    // Trains: fill arriving trains, let people off, let waiting people on.
+    trainsTick(dt,t,busy)
+  }
+  // Trains: arriving trains carry passengers (seated and standing, visible
+  // through the windows); at the platform some get off and the people waiting
+  // by the doors get on and ride away with it.
+  function trainsTick(dt:number,t:number,busy:number) {
     trains.forEach((tr,i)=>{
       const st=trainState[i]
       if (tr.front>=1000) {
@@ -456,7 +476,7 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
       }
       if (!st.spawned) {
         st.spawned=true
-        const n=Math.round(4+busy*36)
+        const n=Math.round(legacy?4+busy*36:2+busy*26)
         for (let k=0;k<n;k++){const a=agents.find(a=>a.mode==='pool'); if(!a)break; ride(a,i,Math.random()<.75,t)}
       }
       const s=Math.sign(tr.x)
@@ -490,7 +510,18 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     if (legacy) waves(dt,t)
     else {
       if (t>=checkAt || station!==stationState.current) populate(t)
-      exchange(t)
+      // The first version only swapped a passenger or two at the doors.
+      if (params.has('lightTrains')) exchange(t)
+      else {
+        trainsTick(dt,t,target/Math.max(1,N))
+        // People who rode away are replaced by people coming down the escalator.
+        const inStation=agents.filter(a=>a.mode!=='pool'&&a.mode!=='aboard').length
+        if (target && inStation<target-3 && t>nextSpawn) {spawnDown(t); nextSpawn=t+rnd(.8,3)}
+        if (inStation>target+3 && t>nextLeave) {
+          const a=agents.find(a=>(a.mode==='idle'||a.mode==='walk')&&a.goal!=='board'&&a.goal!=='leave'); if (a) leave(a)
+          nextLeave=t+rnd(1.5,4)
+        }
+      }
     }
     for (const [k,a] of agents.entries()) {
       switch (a.mode) {
@@ -525,8 +556,7 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
           if (a.goal==='leave') {a.mode='ascend';a.x=a.lane-.24;a.z=lower+.05;a.heading=0}
           else if (a.goal==='board') {
             const tr=trains[a.train]
-            if (!legacy) {a.mode='pool';a.train=-1}
-            else if (tr.open>.6) ride(a,a.train,Math.random()<.6,t); else {a.mode='idle';a.goal='wait'}
+            if (tr.open>.6) ride(a,a.train,Math.random()<.6,t); else {a.mode='idle';a.goal='wait'}
           }
           else if (a.goal==='seat') {a.mode='sit';a.seatFrom={x:a.x,z:a.z};a.until=t+rnd(25,90);a.sitT0=t;a.sit=0}
           else if (!legacy && a.goal==='exitCar') {
