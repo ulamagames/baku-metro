@@ -306,7 +306,6 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     let sides=armBones.get(root)
     if (!sides) armBones.set(root,sides=['Left','Right'].map(n=>({arm:pick(n+'Arm'),fore:pick(n+'ForeArm'),hand:pick(n+'Hand'),finger:pick(n+'HandFinger1')})))
     if (sides.some(x=>!x.arm||!x.fore||!x.hand)) return
-    root.updateMatrixWorld(true)
     // Each car has its rail where its builder put it: the 81-765 along the
     // ceiling edge, the retro 81-717 a little lower and further out.
     root.updateMatrixWorld(true)
@@ -769,6 +768,8 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
           if (b.mode!=='walk'&&b.mode!=='idle') continue
           const dx=b.x-a.x, dz=b.z-a.z, d2=dx*dx+dz*dz
           if (d2>12.25||d2<1e-6) continue
+          // Looking ahead only matters when someone is walking.
+          if (d2>1.44 && a.mode!=='walk' && b.mode!=='walk') continue
           const d=Math.sqrt(d2)
           // Walkers read the people coming at them a few steps ahead: if the
           // paths would pass closer than shoulder room within ~2.5 s, both
@@ -898,7 +899,8 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
         act.time=LOOP[c]?time%act.getClip().duration:Math.min(time,act.getClip().duration)
       }
       s.mixer.update(0)
-      if (REAL_PEOPLE && a.mode==='aboard' && !a.sit && a.train>=0) holdRail(s.root,a)
+      // Hands on rails and poles only where they can be seen.
+      if (REAL_PEOPLE && a.mode==='aboard' && !a.sit && a.train>=0 && s.root.position.distanceToSquared(cam)<225) holdRail(s.root,a)
     }
     // Everyone else: instanced pieces from the sampled bone tables, packed so
     // each body draws only the passengers actually shown (hidden ones would
