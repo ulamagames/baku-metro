@@ -801,14 +801,15 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
           const push=(.8-d)*.5/d
           a.x-=dx*push; a.z-=dz*push; b.x+=dx*push; b.z+=dz*push
         }
-        // Getting on or off: go round the people standing inside the car.
-        if (a.mode==='walk' && Math.abs(a.x)>8.3 && (a.goal==='board'||a.goal==='exitCar')) {
+        // Getting off: ease round the people standing inside the car. (Those
+        // getting on squeeze past; once in, they take a free spot of their own.)
+        if (a.mode==='walk' && Math.abs(a.x)>9.4 && a.goal==='exitCar') {
           for (const [i,set] of riding.entries()) {
             const tr=trains[i]; if (Math.sign(tr.x)!==Math.sign(a.x)) continue
             for (const j of set) {
               const b=agents[j]; if (b.sit) continue
               const dx=a.x-(tr.x+b.offX), dz=a.z-(tr.front+b.offZ), d=Math.hypot(dx,dz)
-              if (d<.6&&d>1e-4) {a.x+=dx/d*(.6-d);a.z+=dz/d*(.6-d)}
+              if (d<.4&&d>1e-4) {const k=Math.min(.4-d,.6*dt);a.x+=dx/d*k;a.z+=dz/d*k}
             }
           }
         }
@@ -820,7 +821,7 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
         // Stay inside the walkable areas: the hall, the passages through the
         // arcade and the platforms (clear of the seats).
         const ax=Math.abs(a.x), sx=Math.sign(a.x)||1, pc=nearestPassage(a.z)
-        if (a.goal!=='board'&&a.goal!=='exitCar') {
+        if (a.goal!=='board'&&a.goal!=='exitCar'&&a.goal!=='boardWait') {
           if (ax<=4.05) {if (ax>2.9) a.z=clamp(a.z,-42.4,42.4)}
           else if (ax<7.05) {
             if (Math.abs(a.z-pc)<1.1) a.z=clamp(a.z,pc-1.1,pc+1.1)
