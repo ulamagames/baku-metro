@@ -406,7 +406,9 @@ async function boot() {
       cab.cctv.map=cctvTarget.texture;cab.cctv.color.setScalar(1.6);cab.cctv.needsUpdate=true
     }
   }
-  const people=enableCrowd?await crowd(scene,probes,camera).catch(err=>{console.warn('Crowd unavailable',err);return ()=>{}}):()=>{}
+  // The passengers stream in after the station opens: the game never waits for them.
+  let people:(dt:number,t:number,p:{x:number,z:number,y:number})=>void=()=>{}
+  if(enableCrowd)crowd(scene,probes,camera).then(f=>{people=f}).catch(err=>console.warn('Crowd unavailable',err))
   let heroNpc:((dt:number)=>void)=()=>{}
   const clocks=intervalClocks(scene)
   const notes=visitorNotes(KHAMSA)

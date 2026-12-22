@@ -191,7 +191,10 @@ function relax(clip: T.AnimationClip) {
 // people (CMU): standing, waiting, walking, sitting down, sitting, standing up.
 // ?people=legacy keeps the earlier stylised bodies.
 export const REAL_PEOPLE = new URLSearchParams(location.search).get('people') !== 'legacy'
-const PEOPLE = ['m1', 'f1', 'm2', 'f2', 'm3', 'f3', 'm4', 'f4', 'm5', 'f5', 'm6', 'm7']
+// Everyday Baku: young men in black (the "qaqa" look), older men in flat caps,
+// office workers, students, grandmothers in headscarves, women of every age.
+const PEOPLE = ['m1', 'f1', 'm2', 'f2', 'm3', 'f3', 'm4', 'f4', 'm5', 'f5', 'm6', 'm7',
+  'q1', 'q2', 'q3', 'o1', 'o2', 'w1', 'w2', 's1', 's2', 's3', 'n1', 'n2', 'b1', 'b2', 'g1', 'g2', 'k1', 'k2']
 let real: Promise<Person[]> | null = null
 function loadRealPeople(): Promise<Person[]> {
   if (real) return real

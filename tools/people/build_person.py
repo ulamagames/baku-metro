@@ -83,7 +83,7 @@ for k, m in enumerate(mats):
         px = np.ones((cell, cell, 4), np.float32) * np.array(col, np.float32)
     # Recolour a garment for variety: hue shift (turns), saturation and value factors.
     for key, (dh, ks, kv) in spec.get("recolor", {}).items():
-        if key in m.name:
+        if key in m.name or (img and key in (img.filepath or '')):
             rgb = px[..., :3]
             mx, mn = rgb.max(-1), rgb.min(-1); d = mx - mn + 1e-6
             r, g_, b_ = rgb[..., 0], rgb[..., 1], rgb[..., 2]
@@ -95,6 +95,11 @@ for k, m in enumerate(mats):
             recol = np.select([(i6 == k)[..., None] for k in range(6)],
                             [np.stack(x, -1) for x in [(val, t, p_), (q, val, p_), (p_, val, t), (p_, q, val), (t, p_, val), (val, p_, q)]])
             px = np.concatenate([recol, px[..., 3:]], -1)
+    # Only hair, brows and lashes are cut-outs: clothes and skin textures that
+    # carry a mask in their alpha must not open holes in the game.
+    path = (img.filepath if img else '') or ''
+    if not any(k in path for k in ('/hair/', '/eyebrows/', '/eyelashes/')):
+        px[..., 3] = 1
     atlas[cy * cell:(cy + 1) * cell, cx * cell:(cx + 1) * cell] = px
     print("CELL", k, m.name, img.name if img else "flat")
 
@@ -104,15 +109,22 @@ for o in meshes:
     for poly in o.data.polygons:
         k = mats.index(o.data.materials[poly.material_index])
         cx, cy = k % g, k // g
+        # Tiled UVs: move the whole face back into 0..1 by one whole-number
+        # offset (per corner would tear the face across the atlas).
+        us = [uv.data[li].uv[0] for li in poly.loop_indices]
+        vs = [uv.data[li].uv[1] for li in poly.loop_indices]
+        du, dv = np.floor(min(us)), np.floor(min(vs))
         for li in poly.loop_indices:
             u, v = uv.data[li].uv
-            u = min(max(u - np.floor(u) if (u < 0 or u > 1) else u, .002), .998)
-            v = min(max(v - np.floor(v) if (v < 0 or v > 1) else v, .002), .998)
+            u = min(max(u - du, .002), .998)
+            v = min(max(v - dv, .002), .998)
             uv.data[li].uv = ((cx + u) / g, (cy + v) / g)
 
 atlas_img = bpy.data.images.new("person_atlas", ATLAS, ATLAS, alpha=True)
 atlas_img.pixels.foreach_set(atlas.ravel())
 atlas_img.pack()
+if os.environ.get('DUMP_ATLAS'):
+    atlas_img.filepath_raw = os.environ['DUMP_ATLAS']; atlas_img.file_format = 'PNG'; atlas_img.save()
 mat = bpy.data.materials.new("Person"); mat.use_nodes = True
 nt = mat.node_tree; bsdf = nt.nodes["Principled BSDF"]
 tex = nt.nodes.new("ShaderNodeTexImage"); tex.image = atlas_img
