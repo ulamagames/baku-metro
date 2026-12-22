@@ -5,7 +5,8 @@ import { loadPeople, REAL_PEOPLE } from './humans'
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js'
 import { obstacles } from './parts'
 import { lightMaterials } from './materials'
-import { trains, seatLayout } from './train'
+import { trains, seatLayout, ride as playerRide } from './train'
+import { driver } from './driver'
 import { hall, passageCentres, pylonCentres } from './baku'
 import { NIZAMI_ESCALATOR as escalator, nizamiHeightAt as heightAt, nizamiLower as lower, nizamiUpper as upper } from './escalator'
 
@@ -18,9 +19,14 @@ import { NIZAMI_ESCALATOR as escalator, nizamiHeightAt as heightAt, nizamiLower 
 // platforms, sit, wander to look at the mosaics, get bored, board and leave
 // on trains, arrive on trains, and go back up. How busy it is rises and falls.
 
-type Clip='Idle'|'Walk'|'SitDown'|'Seated'|'StandUp'
+type Clip='Idle'|'Walk'|'SitDown'|'Seated'|'StandUp'|'Idle2'|'Idle4'|'Idle5'|'Walk2'
 const CLIPS:Clip[]=['Idle','Walk','SitDown','Seated','StandUp']
-const LOOP:Record<Clip,boolean>={Idle:true,Walk:true,SitDown:false,Seated:true,StandUp:false}
+const LOOP:Record<Clip,boolean>={Idle:true,Walk:true,SitDown:false,Seated:true,StandUp:false,Idle2:true,Idle4:true,Idle5:true,Walk2:true}
+// Real people have several ways of standing and walking; each person keeps
+// their own walk and picks a way of standing each time they stop.
+const IDLES:Clip[]=REAL_PEOPLE?['Idle','Idle2','Idle4']:['Idle']
+const WALKS:Clip[]=REAL_PEOPLE?['Walk','Walk2']:['Walk']
+const ALL_CLIPS:Clip[]=REAL_PEOPLE?[...CLIPS,'Idle2','Idle4','Walk2']:CLIPS
 // Measured from the clips: walk speed at 1x, seat height, and how far behind
 // the origin the seat is when seated.
 const STRIDE=.96, SEAT_H=.44, SEAT_BACK=.33, SIT_TIME=1.5
@@ -125,7 +131,7 @@ type Agent={
   sit:number, seatKey:string, seatFrom:{x:number,z:number}|null, seatTo:{x:number,z:number,h:number}|null,
   train:number, offX:number, offZ:number, offH:number, lane:number, door:number,
   headYaw:number, lookAt:number, nextLook:number, born:number, bored:number,
-  clip:Clip, clipT:number, prev:Clip, prevT:number, blend:number,
+  clip:Clip, clipT:number, prev:Clip, prevT:number, blend:number, idleClip:Clip, walkClip:Clip, tempo:number,
   sitT0:number, standT0:number, rise:number, after:(()=>void)|null,
 }
 
@@ -238,8 +244,10 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     // together, changing vertex colours only when a slot changes hands.
     const regions=clothMeshes.filter(c=>c.key!=='hair')
     if (!regions.length) {
-      // Real people come dressed: nothing to colour.
+      // Real people come dressed: nothing to colour. They ride trains out
+      // into the tunnel, so they take the saloon light there.
       scene.add(root)
+      root.traverse(o=>{if((o as T.Mesh).isMesh)((o as T.Mesh).material as T.Material).userData.carried=true})
       lightMaterials(root as T.Group,probes,true)
       return rig(root,v,person,[],()=>{})
     }
@@ -272,11 +280,63 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     const cloth=clothMeshes.filter(c=>c.key==='hair').map(({mesh,key})=>({mat:mesh.material as T.MeshStandardMaterial,key}))
     return rig(root,v,person,cloth,dress)
   })
+  // Standing in a moving car: the arm nearer the ceiling handrail (car side
+  // ±0.9 m, 2.12 m up) reaches up and holds it, the elbow a little soft.
+  const armV=new T.Vector3(), armC=new T.Vector3(), armT=new T.Vector3()
+  const armQ=new T.Quaternion(), armW=new T.Quaternion(), armP=new T.Quaternion()
+  const aimBone=(bone:T.Object3D, child:T.Object3D|null, target:T.Vector3)=>{
+    bone.getWorldPosition(armV)
+    // Without a child joint, the bone points along its own +Y (glTF bones).
+    if (child) child.getWorldPosition(armC).sub(armV).normalize()
+    else armC.set(0,1,0).applyQuaternion(bone.getWorldQuaternion(armW))
+    armT.copy(target).sub(armV).normalize()
+    armQ.setFromUnitVectors(armC,armT)
+    bone.getWorldQuaternion(armW).premultiply(armQ)
+    bone.parent!.getWorldQuaternion(armP).invert()
+    bone.quaternion.copy(armP.multiply(armW))
+    bone.updateMatrixWorld(true)
+  }
+  const railPoint=new T.Vector3(), elbowPoint=new T.Vector3()
+  const armBones=new WeakMap<T.Object3D,{arm?:T.Object3D,fore?:T.Object3D,hand?:T.Object3D,finger?:T.Object3D}[]>()
+  function holdRail(root:T.Object3D, a:Agent) {
+    const tr=trains[a.train]
+    const side=a.offX>=0?1:-1
+    const pick=(n:string)=>root.getObjectByName(n)
+    let sides=armBones.get(root)
+    if (!sides) armBones.set(root,sides=['Left','Right'].map(n=>({arm:pick(n+'Arm'),fore:pick(n+'ForeArm'),hand:pick(n+'Hand'),finger:pick(n+'HandFinger1')})))
+    if (sides.some(x=>!x.arm||!x.fore||!x.hand)) return
+    root.updateMatrixWorld(true)
+    // Each car has its rail where its builder put it: the 81-765 along the
+    // ceiling edge, the retro 81-717 a little lower and further out.
+    const retro=driver.model==='81-717'
+    const railX=tr.x+side*(retro?.95:.9), railY=retro?2.0:2.12
+    const near=sides.map(x=>Math.abs(x.arm!.getWorldPosition(armV).x-railX))
+    const use=sides[near[0]<near[1]?0:1]
+    const sh=use.arm!.getWorldPosition(new T.Vector3())
+    // Only someone standing under the rail reaches for it: an arm stretched
+    // out sideways across the aisle looks like nobody on a real train.
+    if (Math.abs(railX-sh.x)>.5) return
+    // The wrist stops just under the rail and the hand closes round it.
+    railPoint.set(railX,railY-.075,sh.z)
+    elbowPoint.copy(sh).lerp(railPoint,.5); elbowPoint.x+=(railX-sh.x>0?1:-1)*.06; elbowPoint.y-=.04
+    aimBone(use.arm!,use.fore!,elbowPoint)
+    aimBone(use.fore!,use.hand!,railPoint)
+    if (use.finger) {
+      // The palm comes up under the bar and the fingers hook over its top
+      // to the far side, whichever hand it is (the two are mirrored).
+      const away=railX-sh.x>0?1:-1
+      gripPoint.set(railX,railY+.06,sh.z)
+      aimBone(use.hand!,use.finger,gripPoint)
+      gripPoint.set(railX+away*.08,railY-.01,sh.z)
+      aimBone(use.finger,null,gripPoint)
+    }
+  }
+  const gripPoint=new T.Vector3()
   function rig(root:T.Object3D,v:number,person:typeof people[number],cloth:{mat:T.MeshStandardMaterial,key:keyof Outfit}[],dress:(o:Outfit)=>void) {
     const mixer=new T.AnimationMixer(root)
     const actions={} as Record<Clip,T.AnimationAction>
-    for (const c of CLIPS) {
-      const action=mixer.clipAction(person.animations.find(x=>x.name===c)!)
+    for (const c of ALL_CLIPS) {
+      const action=mixer.clipAction((person.animations.find(x=>x.name===c)??person.animations.find(x=>x.name===(c.startsWith('Walk')?'Walk':'Idle')))!)
       action.setLoop(LOOP[c]?T.LoopRepeat:T.LoopOnce,Infinity)
       action.clampWhenFinished=true
       action.play(); action.setEffectiveWeight(0)
@@ -290,10 +350,10 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     mode:'pool',x:0,y:0,z:0,heading:0,speed:0,scale:rnd(.99,1.09),pace:rnd(.82,1.18),route:[],goal:'wait',side:1,until:0,gait:rnd(0,6),
     sit:0,seatKey:'',seatFrom:null,seatTo:null,train:-1,offX:0,offZ:0,offH:0,lane:0,door:0,
     headYaw:0,lookAt:0,nextLook:0,born:0,bored:0,
-    clip:'Idle',clipT:rnd(0,3),prev:'Idle',prevT:0,blend:1,sitT0:-1,standT0:-1,rise:0,after:null,
+    clip:'Idle',clipT:rnd(0,30),idleClip:pick(IDLES),walkClip:pick(WALKS),tempo:rnd(.85,1.12),prev:'Idle',prevT:0,blend:1,sitT0:-1,standT0:-1,rise:0,after:null,
   }))
   const boxes=agents.map(()=>({x:1e4,z:0,w:.24,d:.22,height:1.9}))
-  if (params.has('debug')) Object.assign(window,{__crowd:agents,
+  if (params.has('debug')) Object.assign(window,{__crowd:agents,__slots:()=>slots,
     // Checks: send the nearest idle person to the nearest free bench seat.
     __sitOne:(x:number,z:number)=>{
       const free=platformSeats.filter(s=>!taken.has(s.key)).sort((u,v)=>Math.hypot(u.x-x,u.z-z)-Math.hypot(v.x-x,v.z-z))
@@ -323,9 +383,16 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     target=count
     taken.clear()
     for (const st of trainState) st.opened=false
+    // The car the player rides in arrives with the same people in it.
+    const mine=playerRide.aboard
+    const keep=new Set(mine>=0?riding[mine]:[])
+    for (const k of keep) if (agents[k].seatKey) taken.add(agents[k].seatKey)
+    riding.forEach((r,i)=>{if(i!==mine)r.clear()})
+    let placed=0
     agents.forEach((a,k)=>{
+      if (keep.has(k)) return
       a.mode='pool'; a.seatKey=''; a.train=-1; a.sit=0; a.y=0; a.speed=0; a.after=null
-      if (k>=target) return
+      if (placed++>=target-keep.size) return
       const side=target===2?(k?1:-1):k%3-1
       a.side=side
       a.z=rnd(-42,42)
@@ -434,24 +501,35 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     if (sitting && seats.length) {
       const {s,k}=pick(seats); taken.add('t'+i+k); a.seatKey='t'+i+k
       a.offX=dir*(REAL_PEOPLE?s.x+s.side*.08:s.x-s.side*SEAT_BACK); a.offZ=dir*s.z; a.offH=wrap((dir*s.side>0?-Math.PI/2:Math.PI/2)); a.sit=1; a.rise=REAL_PEOPLE?0:.51-SEAT_H
-    } else {
-      // Standing: by a door or in the aisle, never inside someone else. Try a
-      // few spots and keep the one with the most room around it.
+    } else standSpot(a,i)
+  }
+  // Standing: by a door or in the aisle, never inside someone else or the
+  // player. Try a few spots and keep the one with the most room around it.
+  function standSpot(a:Agent, i:number) {
+    const tr=trains[i], dir=tr.dir
+    {
       let best={x:0,z:0,room:-1}
       for (let k=0;k<24;k++) {
         const byDoor=Math.random()<.65, door=pick(tr.doors)
         // By a door means beside it: the doorway itself stays clear for people getting off.
-        const z=byDoor?door-tr.front+(Math.random()<.5?-1:1)*rnd(.42,.8):dir*pick(trainSeats).z+rnd(-.3,.3)
-        const x=byDoor?rnd(-.55,.55):rnd(-.32,.32)
+        const z=byDoor?door-tr.front+(Math.random()<.5?-1:1)*rnd(.75,.95):dir*pick(trainSeats).z+rnd(-.3,.3)
+        // In the aisle people stand under one of the ceiling handrails.
+        const x=byDoor?rnd(-.55,.55):(Math.random()<.5?-1:1)*rnd(.36,.5)
         let room=9
         for (const j of riding[i]) {
           const b=agents[j]; if (b===a) continue
           room=Math.min(room,Math.hypot(b.offX-x,b.offZ-z))
         }
+        // The player needs a little more: a body right at the camera fills the view.
+        room=Math.min(room,Math.hypot(tr.x+x-me.x,tr.front+z-me.z)-.5)
         if (room>best.room) best={x,z,room}
         if (room>.75) break
       }
-      a.offX=best.x; a.offZ=best.z; a.offH=rnd(-Math.PI,Math.PI); a.sit=0; a.rise=0
+      // Faces the way people really stand: under a rail, towards it and the
+      // window; beside a door, in towards the car. Never back to the aisle.
+      const under=Math.abs(best.x)>=.36
+      const toward=under?Math.sign(best.x):-Math.sign(best.x||1)
+      a.offX=best.x; a.offZ=best.z; a.offH=wrap(toward*Math.PI/2+rnd(-.35,.35)); a.sit=0; a.rise=0
     }
   }
 
@@ -501,6 +579,8 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     trains.forEach((tr,i)=>{
       const st=trainState[i]
       if (tr.front>=1000) {
+        // Between stations with the player aboard: keep the car as it is.
+        if (playerRide.aboard===i) return
         for (const k of riding[i]) {const a=agents[k]; freeSeat(a); a.mode='pool'; a.train=-1}
         riding[i].clear(); st.spawned=st.opened=st.boarded=false; return
       }
@@ -573,6 +653,8 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
         }
         case 'aboard': {
           const tr=trains[a.train]
+          // The player stepped up against someone standing: they shift over.
+          if (!a.sit && playerRide.aboard===a.train && Math.hypot(tr.x+a.offX-me.x,tr.front+a.offZ-me.z)<.85) standSpot(a,a.train)
           a.x=tr.x+a.offX; a.z=tr.front+a.offZ; a.heading=a.offH; a.speed=0; a.y=a.sit?a.rise:0
           break
         }
@@ -672,6 +754,17 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
           const push=(.8-d)*.5/d
           a.x-=dx*push; a.z-=dz*push; b.x+=dx*push; b.z+=dz*push
         }
+        // Getting on or off: go round the people standing inside the car.
+        if (a.mode==='walk' && Math.abs(a.x)>8.3 && (a.goal==='board'||a.goal==='exitCar')) {
+          for (const [i,set] of riding.entries()) {
+            const tr=trains[i]; if (Math.sign(tr.x)!==Math.sign(a.x)) continue
+            for (const j of set) {
+              const b=agents[j]; if (b.sit) continue
+              const dx=a.x-(tr.x+b.offX), dz=a.z-(tr.front+b.offZ), d=Math.hypot(dx,dz)
+              if (d<.6&&d>1e-4) {a.x+=dx/d*(.6-d);a.z+=dz/d*(.6-d)}
+            }
+          }
+        }
         if (Math.abs(player.y)<1) {
           const dx=a.x-player.x, dz=a.z-player.z, d=Math.hypot(dx,dz)
           if (d<.65&&d>1e-4) {a.x+=dx/d*(.65-d);a.z+=dz/d*(.65-d)}
@@ -698,17 +791,23 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     // ---------------------------------------------------------- animation
     for (const a of agents) {
       if (a.mode==='pool') continue
-      let want:Clip='Idle', time=0
+      let want:Clip=a.idleClip, time=0
       if (a.mode==='stand') {want='StandUp'; time=t-a.standT0}
       else if (a.mode==='sit' && a.sitT0>=0 && t-a.sitT0>=.5) {
         const e=t-a.sitT0-.5
         if (e<SIT_TIME) {want='SitDown'; time=e} else want='Seated'
       }
       else if (a.mode==='aboard' && a.sit) want='Seated'
-      else if (a.speed>.05) want='Walk'
-      if (want!==a.clip) {a.prev=a.clip; a.prevT=a.clipT; a.clip=want; a.clipT=0; a.blend=0}
+      else if (a.speed>.05) want=a.walkClip
+      if (want!==a.clip) {
+        // Stopping: a new way of standing, picked up somewhere in its loop,
+        // so nobody stands in time with anyone else.
+        if (IDLES.includes(want) && !IDLES.includes(a.clip)) {a.idleClip=want=pick(IDLES)}
+        a.prev=a.clip; a.prevT=a.clipT; a.clip=want; a.blend=0
+        a.clipT=LOOP[want]?rnd(0,30):0
+      }
       if (want==='SitDown'||want==='StandUp') a.clipT=time
-      else a.clipT+=dt*(want==='Walk'?a.speed/(STRIDE*a.scale):1)
+      else a.clipT+=dt*(WALKS.includes(want)?a.speed/(STRIDE*a.scale):a.tempo)
       a.prevT+=dt
       a.blend=Math.min(1,a.blend+dt/.25)
     }
@@ -745,7 +844,7 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
         if (t<s.poseAt) continue
         s.poseAt=t+.05
       }
-      for (const c of CLIPS) {
+      for (const c of ALL_CLIPS) {
         const act=s.actions[c]
         const w=c===a.clip?a.blend:(c===a.prev?1-a.blend:0)
         act.setEffectiveWeight(w)
@@ -753,6 +852,7 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
         act.time=LOOP[c]?time%act.getClip().duration:Math.min(time,act.getClip().duration)
       }
       s.mixer.update(0)
+      if (REAL_PEOPLE && a.mode==='aboard' && !a.sit && a.train>=0) holdRail(s.root,a)
     }
     // Everyone else: instanced pieces from the sampled bone tables, packed so
     // each body draws only the passengers actually shown (hidden ones would

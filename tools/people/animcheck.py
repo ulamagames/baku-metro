@@ -1,6 +1,6 @@
 # Put the exported clips on an exported person and render a few frames.
 # Usage: blender --background --python animcheck.py -- <person.glb> <anims.glb> <out_prefix> <clip> [clip...]
-import bpy, sys, math
+import bpy, sys, math, os
 args = sys.argv[sys.argv.index("--") + 1:]
 person, anims, prefix, names = args[0], args[1], args[2], args[3:]
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -28,9 +28,11 @@ for want in names:
     if hasattr(rig.animation_data, "action_slot") and act.slots:
         rig.animation_data.action_slot = act.slots[0]
     end = int(act.frame_range[1])
-    for i, f in enumerate([1, max(1, end // 3), max(1, 2 * end // 3)]):
+    frames_ = [1] if os.environ.get('QUICK') else [1, max(1, end // 3), max(1, 2 * end // 3)]
+    for i, f in enumerate(frames_):
         scene.frame_set(f)
-        for view, (x, y, rz) in {"f": (0, 5.4, math.pi), "s": (5.4, 0, math.pi / 2)}.items():
+        views = {os.environ.get("VIEW","b"): {"b": (0, -5.4, 0), "f": (0, 5.4, math.pi)}[os.environ.get("VIEW","b")]} if os.environ.get("QUICK") else {"f": (0, 5.4, math.pi), "s": (5.4, 0, math.pi / 2), "b": (0, -5.4, 0)}
+        for view, (x, y, rz) in views.items():
             cam.location = (x, y, 0.9); cam.rotation_euler = (math.radians(90), 0, rz)
             scene.render.filepath = f"{prefix}_{want}_{i}{view}.png"
             bpy.ops.render.render(write_still=True)

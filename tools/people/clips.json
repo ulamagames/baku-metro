@@ -1,8 +1,80 @@
 [
- {"name":"Idle","bvh":"bvh/111_28.bvh","start":1.0,"end":14.5,"loop":true,"inplace":true},
- {"name":"Idle2","bvh":"bvh/137_28.bvh","start":0.5,"end":11.0,"loop":true,"inplace":true},
- {"name":"Walk","bvh":"bvh/07_01.bvh","start":0.3,"end":2.6,"loop":true,"inplace":true,"cycle":[0.9,1.4]},
- {"name":"SitDown","bvh":"bvh/113_15.bvh","start":1.2,"end":3.2,"inplace":true},
- {"name":"Seated","bvh":"bvh/114_05.bvh","start":0.5,"end":12.0,"loop":true,"inplace":true},
- {"name":"StandUp","bvh":"bvh/113_15.bvh","start":4.2,"end":6.3,"inplace":true}
+ {
+  "name": "Idle",
+  "bvh": "bvh/111_28.bvh",
+  "start": 1.0,
+  "end": 14.5,
+  "loop": true,
+  "inplace": true
+ },
+ {
+  "name": "Idle2",
+  "bvh": "bvh/137_28.bvh",
+  "start": 0.5,
+  "end": 11.0,
+  "loop": true,
+  "inplace": true
+ },
+ {
+  "name": "Walk",
+  "bvh": "bvh/07_01.bvh",
+  "start": 0.3,
+  "end": 2.6,
+  "loop": true,
+  "inplace": true,
+  "cycle": [
+   0.9,
+   1.4
+  ]
+ },
+ {
+  "name": "SitDown",
+  "bvh": "bvh/113_15.bvh",
+  "start": 1.2,
+  "end": 3.2,
+  "inplace": true
+ },
+ {
+  "name": "Seated",
+  "bvh": "bvh/114_05.bvh",
+  "start": 0.5,
+  "end": 12.0,
+  "loop": true,
+  "inplace": true
+ },
+ {
+  "name": "StandUp",
+  "bvh": "bvh/113_15.bvh",
+  "start": 4.2,
+  "end": 6.3,
+  "inplace": true
+ },
+ {
+  "name": "Idle4",
+  "bvh": "bvh/77_02.bvh",
+  "start": 0.5,
+  "end": 7.5,
+  "loop": true,
+  "inplace": true
+ },
+ {
+  "name": "Idle5",
+  "bvh": "bvh/113_21.bvh",
+  "start": 0.5,
+  "end": 10.5,
+  "loop": true,
+  "inplace": true
+ },
+ {
+  "name": "Walk2",
+  "bvh": "bvh/02_01.bvh",
+  "start": 0.3,
+  "end": 2.8,
+  "loop": true,
+  "inplace": true,
+  "cycle": [
+   0.9,
+   1.5
+  ]
+ }
 ]

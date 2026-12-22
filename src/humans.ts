@@ -195,12 +195,15 @@ export const REAL_PEOPLE = new URLSearchParams(location.search).get('people') !=
 // office workers, students, grandmothers in headscarves, women of every age.
 const PEOPLE = ['m1', 'f1', 'm2', 'f2', 'm3', 'f3', 'm4', 'f4', 'm5', 'f5', 'm6', 'm7',
   'q1', 'q2', 'q3', 'o1', 'o2', 'w1', 'w2', 's1', 's2', 's3', 'n1', 'n2', 'b1', 'b2', 'g1', 'g2', 'k1', 'k2']
+const WOMEN = new Set(['f1', 'f2', 'f3', 'f4', 'f5', 'n1', 'n2', 'b1', 'b2', 'g1', 'g2', 'k1', 'k2'])
 let real: Promise<Person[]> | null = null
 function loadRealPeople(): Promise<Person[]> {
   if (real) return real
   const loader = new GLTFLoader(), base = import.meta.env.BASE_URL + 'people/'
-  real = Promise.all([loader.loadAsync(base + 'anims.glb'), ...PEOPLE.map(n => loader.loadAsync(base + n + '.glb'))])
-    .then(([anims, ...people]) => people.map(p => {
+  // Motion is retargeted twice, onto a man's and onto a woman's skeleton:
+  // played on the other build, the wider hips turn a woman's knees inward.
+  real = Promise.all([loader.loadAsync(base + 'anims.glb'), loader.loadAsync(base + 'anims-f.glb'), ...PEOPLE.map(n => loader.loadAsync(base + n + '.glb'))])
+    .then(([anims, animsF, ...people]) => people.map((p, i) => {
       p.scene.traverse(o => {
         if (!(o instanceof T.Mesh)) return
         const m = o.material as T.MeshStandardMaterial
@@ -208,7 +211,7 @@ function loadRealPeople(): Promise<Person[]> {
         m.transparent = false; m.alphaTest = .5; m.depthWrite = true
         m.name = 'Person'
       })
-      return { scene: p.scene, animations: anims.animations }
+      return { scene: p.scene, animations: WOMEN.has(PEOPLE[i]) ? animsF.animations : anims.animations }
     }))
   return real
 }

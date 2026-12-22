@@ -6,7 +6,7 @@ import { compressCanvases } from './compress'
 import { bendBasics, lightMaterials } from './materials'
 import { nose, trainLength, trainSpeed, trainMotion } from './daylight'
 import { wind } from './wind'
-import { currentStation } from './stations'
+import { currentStation, branch28 } from './stations'
 import { driver, STOP_Z, type TrainModel } from './driver'
 import { yieldPage } from './startup'
 
@@ -885,9 +885,12 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
     }
     const nowA=now-holdA, nowB=now-holdB
     const st=currentStation()
-    const r0=st.routes[0], r1=st.routes[1]
     const p=phase(nowA)
     const q=phase(nowB+half)
+    // 28 May westbound: every other train runs to İçərişəhər by Sahil, the
+    // rest to Dərnəgül by Nizami. A train the player is in keeps its route.
+    if(st.id==='28may' && ride.aboard!==1 && !(driver.active && driver.track===1)) branch28.toSahil=q.cycle%2!==0
+    const r0=st.routes[0], r1=st.routes[1]
     const drv0=driver.active && driver.track===0
     const drv1=driver.active && driver.track===1
     // Show the station being approached until the train actually stops there;

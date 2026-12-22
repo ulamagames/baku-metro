@@ -139,6 +139,38 @@ for clip in clips:
 
     act = bpy.data.actions.new(clip["name"])
     tgt.animation_data.action = act
+    # Straight legs on every body: knees never fall in past the hip-to-foot
+    # line, and standing feet never come in under the other hip. (The take is
+    # copied by direction; on wider hips the same directions read as X legs.)
+    def fix_legs(fr, stance):
+        up = Vector((0, 0, 1))
+        for side in ("Left", "Right"):
+            H, K, F = fr[side + "UpLeg"][1], fr[side + "Leg"][1], fr[side + "Foot"][1]
+            lat = fr["LeftUpLeg"][1] - fr["RightUpLeg"][1]; lat.z = 0
+            if lat.length < 1e-6: continue
+            lat.normalize()
+            if side == "Right": lat = -lat
+            axis = up.cross(lat).normalized()
+            def outward(v, ang):
+                q = Quaternion(axis, ang)
+                return q if (q @ v).dot(lat) >= (Quaternion(axis, -ang) @ v).dot(lat) else Quaternion(axis, -ang)
+            chain = [side + n for n in ("UpLeg", "Leg", "Foot", "ToeBase") if side + n in fr]
+            L = (K - H).length + (F - K).length
+            o = (F - H).dot(lat)
+            if stance and o < -.01 * L:
+                R = outward(F - H, math.atan2(-.01 * L - o, max(1e-6, (H - F).dot(up))))
+                for n in chain: fr[n] = (R @ fr[n][0], fr[n][1])
+                K, F = H + R @ (K - H), H + R @ (F - H)
+            t = (K - H).length / max(1e-6, L)
+            v = (H.lerp(F, t) - K).dot(lat)
+            if v > 0:
+                R1 = outward(K - H, math.asin(min(1, v / max(1e-6, (K - H).length))))
+                K2 = H + R1 @ (K - H)
+                R2 = (F - K).rotation_difference(F - K2)
+                fr[side + "UpLeg"] = (R1 @ fr[side + "UpLeg"][0], fr[side + "UpLeg"][1])
+                fr[side + "Leg"] = (R2 @ fr[side + "Leg"][0], fr[side + "Leg"][1])
+    stance = not any(w in clip["name"] for w in ("Sit", "Seated", "Stand"))
+    for fr in frames: fix_legs(fr, stance)
     for k, fr in enumerate(frames):
         arm = {}
         for name in order:

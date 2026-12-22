@@ -309,6 +309,14 @@ export const STATIONS: Record<StationId, StationMeta> = {
   },
 }
 
+// 28 May, westbound: the trains alternate between the two lines that meet
+// here: one to Dərnəgül by Nizami, the next to İçərişəhər by Sahil (in the cab
+// the driver sets the route). The other stations keep their one route a track.
+export const branch28 = { toSahil: false }
+const toDarnagul: TrackRoute = { terminus: 'Dərnəgül', nextStation: 'nizami', nextName: 'Nizami Gəncəvi' }
+const toIcherisheher: TrackRoute = { terminus: 'İçərişəhər', nextStation: 'sahil', nextName: 'Sahil' }
+Object.defineProperty(STATIONS['28may'].routes, 1, { get: () => branch28.toSahil ? toIcherisheher : toDarnagul, enumerable: true })
+
 const param = new URLSearchParams(location.search).get('station')
 const initial: StationId =
   param && param in STATIONS ? (param as StationId) : 'nizami'
@@ -325,3 +333,4 @@ export function currentStation(): StationMeta {
 export function isShallowStation(id: StationId = stationState.current): boolean {
   return !!STATIONS[id].shallow
 }
+if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { __lines: { STATIONS, branch28, stationState } })

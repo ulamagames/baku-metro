@@ -113,6 +113,11 @@ for k, m in enumerate(mats):
     # carry a mask in their alpha must not open holes in the game.
     path = (img.filepath if img else '') or ''
     if not any(k in path for k in ('/hair/', '/eyebrows/', '/eyelashes/')):
+        # Cut-outs (lacing, holes, ragged hems) become solid cloth of the
+        # garment's own colour instead of the black under the mask.
+        hole = px[..., 3] < .5
+        if hole.any() and (~hole).any():
+            px[hole, :3] = px[~hole, :3].mean(axis=0)
         px[..., 3] = 1
     atlas[cy * cell:(cy + 1) * cell, cx * cell:(cx + 1) * cell] = px
     print("CELL", k, m.name, img.name if img else "flat")

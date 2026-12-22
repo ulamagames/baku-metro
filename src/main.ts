@@ -3,6 +3,7 @@ import './hud.css'
 import { pickerPreview } from './pickerPreview'
 import { titleScreen } from './title'
 import { multiplayer } from './multiplayer'
+import { headphones } from './headphones'
 import { PMREMGenerator, WebGPURenderer } from 'three/webgpu'
 import { buildStationModel } from './stationModel'
 import { preloadStation } from './preload'
@@ -425,6 +426,7 @@ async function boot() {
   ui.syncPerf(showPerf)
   const walk=walker(canvas,camera,ui,avatar)
   // Other players in the same station (preset phrases only, no free chat).
+  headphones()
   const mp=await multiplayer(scene,probes,camera,()=>({x:walk.x,z:walk.z,y:walk.rise,aboard:walk.aboard,playing:stationPicked}))
   if(startInFuture){
     transit.travel()

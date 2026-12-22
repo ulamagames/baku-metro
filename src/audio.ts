@@ -58,6 +58,8 @@ export class Soundscape {
   private speedFront=nose.value
   private speedAt=0
   private muted=false
+  private ducked=false
+  private level(){return this.muted?0:this.ducked?volume*.2:volume}
 
   start(){
     if(this.ctx){
@@ -66,8 +68,13 @@ export class Soundscape {
     }
     const ctx=this.ctx=new AudioContext()
     this.master=ctx.createGain()
-    this.master.gain.value=this.muted?0:volume
+    this.master.gain.value=this.level()
     this.master.connect(ctx.destination)
+    // With headphones on, the station is heard only faintly underneath.
+    window.addEventListener('metro-headphones',e=>{
+      this.ducked=!!(e as CustomEvent<boolean>).detail
+      this.master?.gain.setTargetAtTime(this.level(),ctx.currentTime,.25)
+    })
     this.street=ctx.createGain()
     this.street.gain.value=1-transit.age.value
     this.street.connect(this.master)
@@ -176,6 +183,7 @@ export class Soundscape {
     const core=['depart-motor','depart','arrive','depart-28may']
     const st=currentStation()
     const ids=new Set<StationId>([st.id,st.routes[0].nextStation,st.routes[1].nextStation])
+    if(st.id==='28may')ids.add('sahil').add('nizami')
     await Promise.all([
       ...core.map(n=>this.fetchClip(n)),
       ...[...ids].flatMap(id=>[this.fetchClip('arrive-'+id),this.fetchClip('next-'+id)]),
@@ -515,7 +523,7 @@ export class Soundscape {
   }
   toggle(){
     this.muted=!this.muted
-    this.master?.gain.setTargetAtTime(this.muted?0:volume,this.ctx!.currentTime,.04)
+    this.master?.gain.setTargetAtTime(this.level(),this.ctx!.currentTime,.04)
     return this.muted
   }
   pause(){void this.ctx?.suspend()}

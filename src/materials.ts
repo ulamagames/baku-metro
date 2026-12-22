@@ -169,7 +169,7 @@ function proceduralStationLightTSL(preset:AmbientPreset, p:any, n:any, needBack:
   return {front,back}
 }
 
-function stationLightPairTSL(field:T.Data3DTexture, p:any, n:any, needBack:boolean, preset?:AmbientPreset){
+function stationLightPairTSL(field:T.Data3DTexture, p:any, n:any, needBack:boolean, preset?:AmbientPreset, carried=false){
   if(preset)return proceduralStationLightTSL(preset,p,n,needBack)
   // Underground: outside the probe grid there is only dark tunnel.
   const outdoors=smoothstep(13.3,13.7,abs(p.x)).add(smoothstep(56.6,57.4,abs(p.z)))
@@ -179,7 +179,10 @@ function stationLightPairTSL(field:T.Data3DTexture, p:any, n:any, needBack:boole
   // evenly lit ambient instead of tunnel darkness.
   const lit=smoothstep(6,11,p.y)
   const extFront=mix(mix(vec3(.004,.0035,.003),vec3(.006,.0055,.005),ny),mix(vec3(.16,.15,.135),vec3(.26,.25,.23),ny),lit)
-  const front=extFront.toVar()
+  // People riding a car out of the station carry its saloon light with them.
+  const inCar=carried?step(8.6,abs(p.x)).mul(step(abs(p.x),12.9)).mul(step(p.y,2.6)).mul(step(1,outdoors)):float(0)
+  const carLight=mix(vec3(.14,.135,.125),vec3(.27,.265,.25),ny)
+  const front=mix(extFront,carLight,inCar).toVar()
   const extBack=needBack?mix(mix(vec3(.004,.0035,.003),vec3(.006,.0055,.005),ny.oneMinus()),vec3(.2),lit):null
   const back=needBack?extBack!.toVar():null
   If(outdoors.lessThan(1),()=>{
@@ -223,6 +226,7 @@ const eclipseElectricalTSL=Fn(([atStation]:[any])=>{
 
 type StationMaterialOptions={
   field:T.Data3DTexture
+  carried?:boolean
   abrasions:T.Texture
   aggregate:T.Texture
   sunVec:T.Vector3
@@ -295,7 +299,7 @@ class StationLightingModel extends PhysicalLightingModel {
 
   indirectSpecular(builder:any){
     const {field,weather,ambientPreset}=this.opts
-    const {front:ibl,back:backside}=stationLightPairTSL(field,straightWorld,normalWorld,!!this.leafOpt,ambientPreset)
+    const {front:ibl,back:backside}=stationLightPairTSL(field,straightWorld,normalWorld,!!this.leafOpt,ambientPreset,!!this.opts.carried)
     builder.context.iblIrradiance.assign(weather?ibl.mul(1.28):ibl)
     super.indirectSpecular(builder)
     if(this.leafOpt && backside){
@@ -352,7 +356,7 @@ export class StationNodeMaterial extends MeshStandardNodeMaterial {
     this.cacheKey=[
       opts.moving,!!opts.weather,opts.organic,!!source.userData.sway,!!source.userData.swim,
       opts.aged,opts.finish,opts.packedRoughness,opts.packedAO,opts.hasEmissive,!!source.userData.atlasEmissive,!!source.userData.paintEmissive,!!opts.clipFloor,!!opts.reflection,
-      opts.ambientPreset??'nizami'
+      opts.ambientPreset??'nizami',!!source.userData.carried
     ].join('-')
     this.color.copy(source.color)
     this.roughness=source.roughness
@@ -577,7 +581,7 @@ export function lightMaterials(model:T.Group, field:T.Data3DTexture,moving=false
       nodeMat=new StationNodeMaterial(m,{
         field,abrasions,aggregate,sunVec,moving,weather,finish,organic,aged,floor,
         packedRoughness,packedAO,baseRoughness:m.roughness,baseAOIntensity:m.aoMapIntensity,
-        sourceMap:m.map,hasEmissive,ambientPreset
+        sourceMap:m.map,hasEmissive,ambientPreset,carried:!!m.userData.carried
       })
       converted.set(m,nodeMat)
     }
