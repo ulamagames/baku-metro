@@ -194,7 +194,7 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
   // one texture each, poses throttled with distance). The stylised bodies
   // used cheap instanced pieces for the far crowd.
   const batched=!REAL_PEOPLE && (legacy || N>8)
-  const budget=REAL_PEOPLE?Math.min(N,isMobile?16:90):isMobile?3:batched?6:4
+  const budget=REAL_PEOPLE?Math.min(N,isMobile?30:140):isMobile?3:batched?6:4
   const V=people.length
   const variantOf=(k:number)=>k%V
   const outfits=Array.from({length:N},(_,k)=>outfitFor(k))
@@ -387,7 +387,7 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
       const free=platformSeats.filter(s=>!taken.has(s.key))
       if (!free.length) return plan(a,t)
       const s=pick(free); taken.add(s.key); a.seatKey=s.key; a.side=Math.sign(s.x)
-      go(a,{x:Math.sign(s.x)*7.3,z:s.z},'seat'); a.seatTo={x:s.x+Math.sign(s.x)*SEAT_BACK,z:s.z,h:s.h}; a.rise=.495-SEAT_H
+      go(a,{x:Math.sign(s.x)*7.3,z:s.z},'seat'); a.seatTo={x:s.x+Math.sign(s.x)*SEAT_BACK,z:s.z,h:s.h}; a.rise=REAL_PEOPLE?0:.495-SEAT_H
     } else if (r<.84) {
       const s=Math.random()<.5?-1:1
       go(a,{x:s*(hall.half-.9),z:pick(pylonCentres)+rnd(-.6,.6)},'browse'); a.side=s
@@ -420,7 +420,7 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     const seats=trainSeats.map((s,k)=>({s,k})).filter(({k})=>!taken.has('t'+i+k))
     if (sitting && seats.length) {
       const {s,k}=pick(seats); taken.add('t'+i+k); a.seatKey='t'+i+k
-      a.offX=dir*(s.x-s.side*SEAT_BACK); a.offZ=dir*s.z; a.offH=wrap((dir*s.side>0?-Math.PI/2:Math.PI/2)); a.sit=1; a.rise=.51-SEAT_H
+      a.offX=dir*(s.x-s.side*SEAT_BACK); a.offZ=dir*s.z; a.offH=wrap((dir*s.side>0?-Math.PI/2:Math.PI/2)); a.sit=1; a.rise=REAL_PEOPLE?0:.51-SEAT_H
     } else {
       const door=pick(tr.doors), dz=door-tr.front
       a.offX=rnd(-.35,.35); a.offZ=dz+rnd(-.5,.5); a.offH=rnd(-Math.PI,Math.PI); a.sit=0; a.rise=0

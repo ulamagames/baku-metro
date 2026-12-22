@@ -156,9 +156,13 @@ for clip in clips:
                     lin = travel * (k / max(1, len(frames) - 1))
                     pos = pos - Vector((lin.x, lin.y, 0))
                 pos = turn @ (pos * scale)
+                # Height: the hips above the lower foot in the take, scaled, so a
+                # seated clip sits and a standing one stands (not relative to its
+                # own first frame).
+                foot = min(fr[s_][1].z for s_ in ("LeftToeBase", "RightToeBase", "LeftFoot", "RightFoot"))
+                foot_t = min(t_rest[s_].translation.z for s_ in ("LeftToeBase", "RightToeBase", "LeftFoot", "RightFoot"))
+                pos.z = (fr["Hips"][1].z - foot) * scale - (t_rest[name].translation.z - foot_t)
                 head = t_rest[name].translation + Vector((pos.x, pos.y, pos.z))
-                if not clip.get("inplace"):
-                    head = t_rest[name].translation + Vector((pos.x, pos.y, pos.z))
                 A = TW.inverted() @ Matrix.LocRotScale(head, wq, None)
                 basis = b.matrix_local.inverted() @ A
             else:
