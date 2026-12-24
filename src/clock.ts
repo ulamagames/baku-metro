@@ -20,7 +20,11 @@ export function intervalClocks(scene:T.Scene) {
     map.colorSpace=T.SRGBColorSpace
     map.anisotropy=8
     const material=new T.MeshBasicMaterial({map,color:new T.Color(1.9,1.9,1.9),toneMapped:false})
-    return {track,canvas,ctx:canvas.getContext('2d')!,map,material,shown:''}
+    // A CPU-backed canvas: the panels redraw every second, and uploading a
+    // GPU-backed canvas waits for the GPU (tens of milliseconds per upload
+    // on a busy machine). The text comes out the same to within 2/255.
+    const ctx=canvas.getContext('2d',{willReadFrequently:true})!
+    return {track,canvas,ctx,map,material,shown:''}
   })
   for(const {x,y,z,ry,track} of clockMounts()){
     const dial=new T.Mesh(geometry,panels.find(p=>p.track===track)!.material)

@@ -285,7 +285,33 @@ function lineFor(terminus:string, here:string) {
   }
   return {stops:GREEN,colour:'#1f9a48',dir:terminus==='Dərnəgül'?-1:1}
 }
-function drawRouteMap(s:ReturnType<typeof makeLiveScreen>, terminus:string, here:string, heading:number, lit:boolean){
+// The target stop blinks. Each blink state keeps its own canvas and texture,
+// so blinking swaps textures instead of uploading the canvas again: a canvas
+// upload waits for the GPU and cost tens of milliseconds on a busy machine.
+type LiveScreen=ReturnType<typeof makeLiveScreen>
+const unlitScreens=new WeakMap<LiveScreen,LiveScreen>()
+// Materials that draw a route screen. The cars swap in their own bent copies
+// of the screen material, so the swap has to reach those.
+type Mapped=T.Material&{map:T.Texture|null}
+const routeUsers=new WeakMap<LiveScreen,Mapped[]>()
+function findRouteUsers(screen:LiveScreen,root:T.Object3D){
+  const users=new Set<Mapped>([screen.material])
+  root.traverse(o=>{
+    const m=(o as T.Mesh).material as Mapped|undefined
+    if(m && !Array.isArray(m) && m.map===screen.map)users.add(m)
+  })
+  routeUsers.set(screen,[...users])
+}
+function drawRouteMap(screen:LiveScreen, terminus:string, here:string, heading:number, lit:boolean){
+  let unlit=unlitScreens.get(screen)
+  if(!unlit){
+    const c=screen.canvas
+    unlit=makeLiveScreen(c.width,c.height)
+    unlit.material.dispose()
+    unlitScreens.set(screen,unlit)
+  }
+  const s=lit?screen:unlit
+  for(const m of routeUsers.get(screen)??[screen.material])if(m.map!==s.map)m.map=s.map
   const key=[terminus,here,heading,lit].join('|')
   if(s.shown===key)return
   s.shown=key
@@ -775,6 +801,7 @@ async function consist(scene:T.Scene,probes:T.Data3DTexture,terminus:string,live
   // Attach live LED displays after batching/compression so they update dynamically.
   cars.add(liveDisplays)
   bendBasics(liveDisplays)
+  findRouteUsers(art.routeScreen,liveDisplays)
   // Plug doors: step out, then slide apart.
   const doors=(open:number)=>{
     const out=.05*Math.min(1,open*5), slide=.62*Math.max(0,(open-.15)/.85)
