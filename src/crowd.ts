@@ -355,6 +355,10 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     if (Math.abs(railX-sh.x)>.5) return
     // The wrist stops just under the rail and the hand closes round it.
     railPoint.set(railX,railY-.075,sh.z)
+    // Nor does anyone too short to get there with a bent elbow: no straining
+    // up on a straight arm at a rail out of reach.
+    const upper=sh.distanceTo(use.fore!.getWorldPosition(armV)), lower=armV.distanceTo(use.hand!.getWorldPosition(armT))
+    if (sh.distanceTo(railPoint)>(upper+lower)*.93) return
     elbowPoint.copy(sh).lerp(railPoint,.5); elbowPoint.x+=(railX-sh.x>0?1:-1)*.06; elbowPoint.y-=.04
     aimBone(use.arm!,use.fore!,elbowPoint)
     aimBone(use.fore!,use.hand!,railPoint)
@@ -601,6 +605,8 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
         if (room>best.room) best={x,z,room}
         if (room>.75) break
       }
+      // This car is full here: look along the whole train instead.
+      if (best.room<.42 && near!==undefined) {standSpot(a,i); return}
       // Faces the way people really stand: under a rail, towards it and the
       // window; beside a door, in towards the car. Never back to the aisle.
       const under=Math.abs(best.x)>=.36
@@ -879,9 +885,17 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
             }
           }
         }
-        if (Math.abs(player.y)<1) {
+        if (Math.abs(player.y-a.y)<1) {
+          // Walkers give the player a wider berth (a face right at the camera
+          // fills the view) and step round to the side instead of bumping.
           const dx=a.x-player.x, dz=a.z-player.z, d=Math.hypot(dx,dz)
-          if (d<.65&&d>1e-4) {a.x+=dx/d*(.65-d);a.z+=dz/d*(.65-d)}
+          const r=a.mode==='walk'?.9:.65
+          if (d<r&&d>1e-4) {
+            const k=a.mode==='walk'?Math.min(r-d,2.5*dt):r-d
+            a.x+=dx/d*k; a.z+=dz/d*k
+            if (a.mode==='walk') {a.x+=-dz/d*1.2*dt; a.z+=dx/d*1.2*dt}
+          }
+          if (d<.5&&d>1e-4) {a.x+=dx/d*(.5-d);a.z+=dz/d*(.5-d)}
         }
         // Stay inside the walkable areas.
         // Stay inside the walkable areas: the hall, the passages through the

@@ -75,7 +75,6 @@ for o in meshes:
         if not vg: continue
         inv = mod.invert_vertex_group
         idx = vg.index
-        print("MASKINFO", mod.name, mod.vertex_group, "invert", inv, "mode", mod.mode, "verts", len(o.data.vertices), "ingroup", sum(1 for v in o.data.vertices for g in v.groups if g.group == idx and g.weight > .5))
         kept = 0; freed = []
         for v in o.data.vertices:
             w = next((g.weight for g in v.groups if g.group == idx), 0)
