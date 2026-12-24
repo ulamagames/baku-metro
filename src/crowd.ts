@@ -125,7 +125,7 @@ function sampleClips(root:T.Object3D, clips:T.AnimationClip[], bones:T.Bone[], i
 }
 
 type Mode='pool'|'descend'|'walk'|'idle'|'sit'|'stand'|'ascend'|'aboard'
-type Goal='wait'|'browse'|'leave'|'board'|'boardWait'|'seat'|'roam'|'exitCar'
+type Goal='wait'|'browse'|'leave'|'board'|'boardWait'|'seat'|'roam'|'exitCar'|'takeSpot'
 type Agent={
   mode:Mode, x:number, y:number, z:number, heading:number, speed:number, scale:number, pace:number,
   route:{x:number,z:number}[], goal:Goal, side:number, until:number, gait:number,
@@ -133,7 +133,7 @@ type Agent={
   train:number, offX:number, offZ:number, offH:number, lane:number, door:number,
   headYaw:number, lookAt:number, nextLook:number, born:number, bored:number,
   clip:Clip, clipT:number, prev:Clip, prevT:number, blend:number, idleClip:Clip, walkClip:Clip, tempo:number,
-  sitT0:number, standT0:number, rise:number, after:(()=>void)|null,
+  sitT0:number, pendingSit:number, standT0:number, rise:number, after:(()=>void)|null,
 }
 
 const {clamp,damp,lerp}=T.MathUtils
@@ -407,7 +407,7 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     mode:'pool',x:0,y:0,z:0,heading:0,speed:0,scale:rnd(.99,1.09),pace:rnd(.82,1.18),route:[],goal:'wait',side:1,until:0,gait:rnd(0,6),
     sit:0,seatKey:'',seatFrom:null,seatTo:null,train:-1,offX:0,offZ:0,offH:0,lane:0,door:0,
     headYaw:0,lookAt:0,nextLook:0,born:0,bored:0,
-    clip:'Idle',clipT:rnd(0,30),idleClip:pick(IDLES),walkClip:pick(WALKS),tempo:rnd(.85,1.12),prev:'Idle',prevT:0,blend:1,sitT0:-1,standT0:-1,rise:0,after:null,
+    clip:'Idle',clipT:rnd(0,30),idleClip:pick(IDLES),walkClip:pick(WALKS),tempo:rnd(.85,1.12),prev:'Idle',prevT:0,blend:1,sitT0:-1,pendingSit:0,standT0:-1,rise:0,after:null,
   }))
   const boxes=agents.map(()=>({x:1e4,z:0,w:.24,d:.22,height:1.9}))
   if (params.has('debug')) Object.assign(window,{__crowd:agents,__slots:()=>slots,__poles:trainPoles,
@@ -549,28 +549,47 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     a.route=[]; a.sit=0
   }
   // Put someone in a train, sitting if a seat is free, otherwise standing.
-  function ride(a:Agent, i:number, sitting:boolean, t:number) {
+  // near: a world z to stay close to (the door someone stepped in by).
+  function ride(a:Agent, i:number, sitting:boolean, t:number, near?:number) {
     const tr=trains[i], dir=tr.dir
-    a.mode='aboard'; a.train=i; riding[i].add(agents.indexOf(a)); a.born=t
+    a.mode='aboard'; a.train=i; riding[i].add(agents.indexOf(a)); a.born=t; a.sitT0=-1; a.seatFrom=null
     // Not the seat the player is on (or standing at).
     const seats=trainSeats.map((s,k)=>({s,k})).filter(({s,k})=>!taken.has('t'+i+k)
-      && Math.hypot(tr.x+dir*s.x-me.x,tr.front+dir*s.z-me.z)>.9)
+      && Math.hypot(tr.x+dir*s.x-me.x,tr.front+dir*s.z-me.z)>.9
+      && (near===undefined || Math.abs(tr.front+dir*s.z-near)<7))
     if (sitting && seats.length) {
       const {s,k}=pick(seats); taken.add('t'+i+k); a.seatKey='t'+i+k
       a.offX=dir*(REAL_PEOPLE?s.x+s.side*.08:s.x-s.side*SEAT_BACK); a.offZ=dir*s.z; a.offH=wrap((dir*s.side>0?-Math.PI/2:Math.PI/2)); a.sit=1; a.rise=REAL_PEOPLE?0:.51-SEAT_H
-    } else standSpot(a,i)
+    } else standSpot(a,i,near)
+  }
+  // Stepping in: take a place (a free seat or a spot to stand) and walk to
+  // it down the aisle, instead of appearing there the moment the door is passed.
+  function walkIn(a:Agent, i:number, t:number) {
+    const tr=trains[i]
+    ride(a,i,Math.random()<.6,t,a.z)
+    a.pendingSit=a.sit; a.sit=0; a.y=0; a.mode='walk'; a.goal='takeSpot'
+    const aisle=clamp(a.offX,-.3,.3)
+    a.route=[{x:tr.x+aisle,z:a.z},{x:tr.x+aisle,z:tr.front+a.offZ}]
+    if (!a.pendingSit) a.route.push({x:tr.x+a.offX,z:tr.front+a.offZ})
+  }
+  function settle(a:Agent, t:number) {
+    const tr=trains[a.train]
+    a.mode='aboard'; a.route=[]; a.sit=a.pendingSit; a.pendingSit=0
+    if (a.sit) {a.sitT0=t; a.seatFrom={x:a.x-tr.x,z:a.z-tr.front}} else a.sitT0=-1
   }
   // Standing: by a door or in the aisle, never inside someone else or the
   // player. Try a few spots and keep the one with the most room around it.
-  function standSpot(a:Agent, i:number) {
+  function standSpot(a:Agent, i:number, near?:number) {
     const tr=trains[i], dir=tr.dir
+    const close=(z:number)=>near===undefined||Math.abs(tr.front+dir*z-near)<7
+    const poles=trainPoles.filter(q=>close(q.z)), seatsNear=trainSeats.filter(s=>close(s.z))
     {
       let best={x:0,z:0,room:-1}
       for (let k=0;k<24;k++) {
         // In a vestibule beside the pole at a bench end (clear of the seats
         // and of the doorway), or in the aisle under a ceiling handrail.
-        const byPole=Math.random()<.6, pole=pick(trainPoles)
-        const z=byPole?dir*(pole.z+pole.out*rnd(.18,.32)):dir*pick(trainSeats).z+rnd(-.3,.3)
+        const byPole=Math.random()<.6, pole=pick(poles.length?poles:trainPoles)
+        const z=byPole?dir*(pole.z+pole.out*rnd(.18,.32)):dir*pick(seatsNear.length?seatsNear:trainSeats).z+rnd(-.3,.3)
         const x=byPole?dir*pole.x*rnd(.5,.62):(Math.random()<.5?-1:1)*rnd(.36,.5)
         let room=9
         for (const j of riding[i]) {
@@ -666,6 +685,7 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
           if (a.mode==='pool'||a.mode==='aboard'||a.mode==='descend'||a.mode==='ascend') continue
           if (Math.sign(a.x)!==s || Math.abs(a.x)<9.15) continue
           if (a.mode==='sit') continue
+          if (a.goal==='takeSpot') {settle(a,t); continue}
           a.after=null; a.standT0=-1; a.sit=0; a.y=0; a.route=[]
           ride(a,i,false,t)
         }
@@ -724,7 +744,12 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
           const tr=trains[a.train]
           // The player stepped up against someone standing: they shift over.
           if (!a.sit && playerRide.aboard===a.train && Math.hypot(tr.x+a.offX-me.x,tr.front+a.offZ-me.z)<.85) standSpot(a,a.train)
-          a.x=tr.x+a.offX; a.z=tr.front+a.offZ; a.heading=a.offH; a.speed=0; a.y=a.sit?a.rise:0
+          a.x=tr.x+a.offX; a.z=tr.front+a.offZ; a.speed=0; a.y=a.sit?a.rise:0
+          if (a.sit && a.seatFrom && t-a.sitT0<.5) {
+            const k=(t-a.sitT0)/.5
+            a.x=lerp(tr.x+a.seatFrom.x,a.x,k); a.z=lerp(tr.front+a.seatFrom.z,a.z,k)
+            a.heading+=wrap(a.offH-a.heading)*Math.min(1,dt*8)
+          } else a.heading=a.offH
           break
         }
         case 'walk': {
@@ -740,9 +765,10 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
           if (a.goal==='leave') {a.mode='ascend';a.x=a.lane-.24;a.z=lower+.05;a.heading=0}
           else if (a.goal==='board') {
             const tr=trains[a.train]
-            if (tr.open>.6) ride(a,a.train,Math.random()<.6,t); else {a.mode='idle';a.goal='wait'}
+            if (tr.open>.6) walkIn(a,a.train,t); else {a.mode='idle';a.goal='wait'}
           }
           else if (a.goal==='boardWait') {a.mode='idle'}
+          else if (a.goal==='takeSpot') settle(a,t)
           else if (a.goal==='seat') {a.mode='sit';a.seatFrom={x:a.x,z:a.z};a.until=t+rnd(25,90);a.sitT0=t;a.sit=0}
           else if (!legacy && a.goal==='exitCar') {
             a.mode='idle';a.goal='wait';a.train=-1;a.until=Infinity;a.bored=t+rnd(10,45)
@@ -861,7 +887,7 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
         // Stay inside the walkable areas: the hall, the passages through the
         // arcade and the platforms (clear of the seats).
         const ax=Math.abs(a.x), sx=Math.sign(a.x)||1, pc=nearestPassage(a.z)
-        if (a.goal!=='board'&&a.goal!=='exitCar'&&a.goal!=='boardWait') {
+        if (a.goal!=='board'&&a.goal!=='exitCar'&&a.goal!=='boardWait'&&a.goal!=='takeSpot') {
           if (ax<=4.05) {if (ax>2.9) a.z=clamp(a.z,-42.4,42.4)}
           else if (ax<7.05) {
             if (Math.abs(a.z-pc)<1.1) a.z=clamp(a.z,pc-1.1,pc+1.1)
@@ -885,6 +911,7 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
         const e=t-a.sitT0-.5
         if (e<SIT_TIME) {want='SitDown'; time=e} else want='Seated'
       }
+      else if (a.mode==='aboard' && a.sit && a.sitT0>=0 && t-a.sitT0<SIT_TIME) {want='SitDown'; time=t-a.sitT0}
       else if (a.mode==='aboard' && a.sit) want='Seated'
       else if (a.speed>.05) want=a.walkClip
       if (want!==a.clip) {

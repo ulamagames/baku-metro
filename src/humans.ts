@@ -202,7 +202,9 @@ function loadRealPeople(): Promise<Person[]> {
   const loader = new GLTFLoader(), base = import.meta.env.BASE_URL + 'people/'
   // Motion is retargeted twice, onto a man's and onto a woman's skeleton:
   // played on the other build, the wider hips turn a woman's knees inward.
-  real = Promise.all([loader.loadAsync(base + 'anims.glb'), loader.loadAsync(base + 'anims-f.glb'), ...PEOPLE.map(n => loader.loadAsync(base + n + '.glb'))])
+  // Bump when the people are rebuilt: the server caches .glb files for a week.
+  const v = '?v=3'
+  real = Promise.all([loader.loadAsync(base + 'anims.glb' + v), loader.loadAsync(base + 'anims-f.glb' + v), ...PEOPLE.map(n => loader.loadAsync(base + n + '.glb' + v))])
     .then(([anims, animsF, ...people]) => people.map((p, i) => {
       p.scene.traverse(o => {
         if (!(o instanceof T.Mesh)) return
