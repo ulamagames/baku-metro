@@ -8,6 +8,7 @@ import { lightMaterials } from './materials'
 import { texture, uv, float } from 'three/tsl'
 import { trains, seatLayout, bayPoles, ride as playerRide } from './train'
 import { driver } from './driver'
+import { soundSources } from './soundSources'
 import { hall, passageCentres, pylonCentres } from './baku'
 import { NIZAMI_ESCALATOR as escalator, nizamiHeightAt as heightAt, nizamiLower as lower, nizamiUpper as upper } from './escalator'
 
@@ -414,6 +415,8 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     clip:'Idle',clipT:rnd(0,30),idleClip:pick(IDLES),walkClip:pick(WALKS),tempo:rnd(.85,1.12),prev:'Idle',prevT:0,blend:1,sitT0:-1,pendingSit:0,standT0:-1,rise:0,after:null,
   }))
   const boxes=agents.map(()=>({x:1e4,z:0,w:.24,d:.22,height:1.9}))
+  // The soundscape counts nearby people for the crowd murmur.
+  soundSources.crowd=agents
   if (params.has('debug')) Object.assign(window,{__crowd:agents,__slots:()=>slots,__poles:trainPoles,
     // Checks: send the nearest idle person to the nearest free bench seat.
     __sitOne:(x:number,z:number)=>{
