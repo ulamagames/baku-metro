@@ -156,9 +156,11 @@ export async function buildNasimi(root: T.Group) {
     }
   }
 
-  // Cream marble track walls banded with thin dark violet stripes.
+  // Cream marble track walls banded with thin dark violet stripes. Kept
+  // almost flush with the wall so the station name and the line maps
+  // mounted on it stay in front of the stripes instead of being cut by them.
   for (const s of [-1, 1]) for (const [y, h] of [[.95, .05], [1.55, .08], [2.2, .05], [2.75, .08], [3.15, .04]] as const) {
-    box(g, violetStripe, s * (hall.wall - .02), y, 0, .03, h, 2 * L)
+    box(g, violetStripe, s * (hall.wall - .004), y, 0, .006, h, 2 * L)
   }
   // Strict black marble horizontal border stripes framing the track walls.
   for (const s of [-1, 1]) {

@@ -12,9 +12,15 @@ const v = new T.Vector3()
 // end of the platform their physical gap to the casing can be smaller than one depth step.
 export const signFaceDepth = { polygonOffset: true, polygonOffsetUnits: -4 }
 
+const longCubes = new Map<number, T.BoxGeometry>()
 export function box(parent: T.Object3D, mat: T.Material, x: number, y: number, z: number,
                     width: number, height: number, depth: number, rx = 0, ry = 0, rz = 0) {
-  const m = new T.Mesh(cube, mat)
+  // Long runs along the track (cornices, rails, trays) get a vertex every two
+  // metres: the tunnel curve bends vertices, and a single span from end to
+  // end would cut across it as a skewed wedge.
+  const segs = !ry && depth > 4 ? Math.min(64, Math.ceil(depth / 2)) : 1
+  if (segs > 1 && !longCubes.has(segs)) longCubes.set(segs, new T.BoxGeometry(1, 1, 1, 1, 1, segs))
+  const m = new T.Mesh(segs > 1 ? longCubes.get(segs)! : cube, mat)
   m.position.set(x,y,z)
   m.scale.set(width,height,depth)
   m.rotation.set(rx,ry,rz)

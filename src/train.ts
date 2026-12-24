@@ -6,9 +6,10 @@ import { compressCanvases } from './compress'
 import { bendBasics, lightMaterials } from './materials'
 import { nose, trainLength, trainSpeed, trainMotion } from './daylight'
 import { wind } from './wind'
-import { currentStation } from './stations'
+import { currentStation, branch28 } from './stations'
 import { driver, STOP_Z, type TrainModel } from './driver'
 import { yieldPage } from './startup'
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Baku Metro 81-765 "Moskva": violet body with a lavender stripe, a black
 // front mask with a wide windscreen and LED lights, plug sliding doors with
@@ -220,8 +221,11 @@ function windowsOf(a:number,b:number) {
 }
 function wallShape(a:number,b:number,n:number,y0:number,y1:number) {
   const f=(z:number)=>n>0?-z:z
-  const s=new T.Shape()
-  rounded(s,Math.min(f(a),f(b)),y0,Math.max(f(a),f(b)),y1,0)
+  // Plain four-corner outline: drawing it with rounded() at radius 0 left
+  // stacks of repeated corner points, and the triangulator then bridged
+  // the window hole wrongly, so a wedge of wall lining covered some windows.
+  const za=Math.min(f(a),f(b)), zb=Math.max(f(a),f(b))
+  const s=new T.Shape([new T.Vector2(za,y0),new T.Vector2(zb,y0),new T.Vector2(zb,y1),new T.Vector2(za,y1)])
   const {z0,z1}=windowsOf(a,b)
   s.holes.push(rounded(new T.Path(),Math.min(f(z0),f(z1)),winBottom,Math.max(f(z0),f(z1)),winTop,winRadius) as T.Path)
   return new T.ShapeGeometry(s,6)
@@ -285,7 +289,33 @@ function lineFor(terminus:string, here:string) {
   }
   return {stops:GREEN,colour:'#1f9a48',dir:terminus==='Dərnəgül'?-1:1}
 }
-function drawRouteMap(s:ReturnType<typeof makeLiveScreen>, terminus:string, here:string, heading:number, lit:boolean){
+// The target stop blinks. Each blink state keeps its own canvas and texture,
+// so blinking swaps textures instead of uploading the canvas again: a canvas
+// upload waits for the GPU and cost tens of milliseconds on a busy machine.
+type LiveScreen=ReturnType<typeof makeLiveScreen>
+const unlitScreens=new WeakMap<LiveScreen,LiveScreen>()
+// Materials that draw a route screen. The cars swap in their own bent copies
+// of the screen material, so the swap has to reach those.
+type Mapped=T.Material&{map:T.Texture|null}
+const routeUsers=new WeakMap<LiveScreen,Mapped[]>()
+function findRouteUsers(screen:LiveScreen,root:T.Object3D){
+  const users=new Set<Mapped>([screen.material])
+  root.traverse(o=>{
+    const m=(o as T.Mesh).material as Mapped|undefined
+    if(m && !Array.isArray(m) && m.map===screen.map)users.add(m)
+  })
+  routeUsers.set(screen,[...users])
+}
+function drawRouteMap(screen:LiveScreen, terminus:string, here:string, heading:number, lit:boolean){
+  let unlit=unlitScreens.get(screen)
+  if(!unlit){
+    const c=screen.canvas
+    unlit=makeLiveScreen(c.width,c.height)
+    unlit.material.dispose()
+    unlitScreens.set(screen,unlit)
+  }
+  const s=lit?screen:unlit
+  for(const m of routeUsers.get(screen)??[screen.material])if(m.map!==s.map)m.map=s.map
   const key=[terminus,here,heading,lit].join('|')
   if(s.shown===key)return
   s.shown=key
@@ -607,7 +637,10 @@ function capShape(inset=0){
   return sh
 }
 function nose765(n:T.Group,lead:boolean,pal:LiveryPalette,art:ReturnType<typeof screens>,liveDisplays:T.Group,g:T.Group){
-  const shell=new T.ExtrudeGeometry(capShape(),{depth:.32,bevelEnabled:true,bevelThickness:.18,bevelSize:.16,bevelSegments:6,curveSegments:12})
+  // ExtrudeGeometry comes out with one flat normal per triangle, so the
+  // rounded bevel showed every facet as a block. Smooth across the bevel
+  // and keep only the real corners sharp.
+  const shell=toCreasedNormals(new T.ExtrudeGeometry(capShape(),{depth:.32,bevelEnabled:true,bevelThickness:.18,bevelSize:.16,bevelSegments:6,curveSegments:12}),Math.PI/5)
   n.add(new T.Mesh(shell,pal.body))
   // Black glass mask: rounded panel leaning back, framed by a thin silver line.
   const maskSh=new T.Shape(); rounded(maskSh,-1.12,1.02,1.12,2.62,.26)
@@ -775,6 +808,7 @@ async function consist(scene:T.Scene,probes:T.Data3DTexture,terminus:string,live
   // Attach live LED displays after batching/compression so they update dynamically.
   cars.add(liveDisplays)
   bendBasics(liveDisplays)
+  findRouteUsers(art.routeScreen,liveDisplays)
   // Plug doors: step out, then slide apart.
   const doors=(open:number)=>{
     const out=.05*Math.min(1,open*5), slide=.62*Math.max(0,(open-.15)/.85)
@@ -885,9 +919,12 @@ export async function passingTrain(scene:T.Scene,probes:T.Data3DTexture) {
     }
     const nowA=now-holdA, nowB=now-holdB
     const st=currentStation()
-    const r0=st.routes[0], r1=st.routes[1]
     const p=phase(nowA)
     const q=phase(nowB+half)
+    // 28 May westbound: every other train runs to İçərişəhər by Sahil, the
+    // rest to Dərnəgül by Nizami. A train the player is in keeps its route.
+    if(st.id==='28may' && ride.aboard!==1 && !(driver.active && driver.track===1)) branch28.toSahil=q.cycle%2!==0
+    const r0=st.routes[0], r1=st.routes[1]
     const drv0=driver.active && driver.track===0
     const drv1=driver.active && driver.track===1
     // Show the station being approached until the train actually stops there;
@@ -1038,4 +1075,17 @@ export function seatLayout() {
     for(let k=0;k<n;k++)seats.push({x:s*1.0,z:-10-20*i+c-l/2+w*(k+.5),side:s})
   }
   return seats
+}
+// Vertical grab poles at both ends of every bench (car frame, as seatLayout):
+// people standing in a vestibule hold one. `out` points from the bench into
+// the vestibule.
+export function bayPoles() {
+  const poles:{x:number,z:number,out:number}[]=[]
+  for(let i=0;i<count;i++) for(const s of [-1,1]) for(const [a,b] of wallSpans()) {
+    if((i===0 && a>7)||(i===count-1 && b<-7))continue
+    const l=b-a-.36, c=(a+b)/2
+    if(l<.8)continue
+    for(const e of [-1,1])poles.push({x:s*.82,z:-10-20*i+c+e*(l/2+.06),out:e})
+  }
+  return poles
 }

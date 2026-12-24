@@ -2,6 +2,8 @@ import * as T from 'three'
 import { label, paint, block, obstacles } from './parts'
 import { lightMaterials } from './materials'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js'
+import { loadPeople } from './humans'
 
 // A passenger waiting on the platform, built after a photo: a broad-
 // shouldered young man (about 1.80 m) in a black Replay T-shirt with a
@@ -141,8 +143,8 @@ export async function waitingPassenger(root:T.Group, x:number, z:number, facing:
 // The passenger as a full 3D model (portret.glb, ~1.80 m, feet at y = 0,
 // facing +z), standing on the platform.
 export async function portraitPassenger(root:T.Group, x:number, z:number, facing:number) {
-  const gltf=await new GLTFLoader().loadAsync(import.meta.env.BASE_URL+'mosaics/Xaliq.glb')
-  const g=gltf.scene
+  const people=await loadPeople()
+  const g=cloneSkinned(people[0].scene)
   g.position.set(x,0,z)
   g.rotation.y=facing
   g.traverse(o=>{
@@ -155,33 +157,20 @@ export async function portraitPassenger(root:T.Group, x:number, z:number, facing
   block(x,z,.6,.5,1.9)
 }
 
-// Spawn our rigged hero NPC (Xaliq.glb) in the central hall with his smooth Idle loop,
+// A passenger (one of the person looks) standing in the central hall, idling.
 // lit by the station probes and unaffected by station switches or initial load time.
 export function spawnHeroNpc(scene:T.Scene, probes:T.Data3DTexture, x=1.8, z=14.0, facing=-.12) {
   let mixer:T.AnimationMixer|null=null
-  const loader=new GLTFLoader()
-  void loader.loadAsync(import.meta.env.BASE_URL+'mosaics/Xaliq.glb').then(gltf=>{
-    const g=gltf.scene
+  void loadPeople().then(people=>{
+    const g=cloneSkinned(people[1].scene)
     g.position.set(x,0,z)
     g.rotation.y=facing
-    g.traverse(o=>{
-      if(o instanceof T.Mesh){
-        o.castShadow=false
-        o.frustumCulled=false
-        if(!(o.material instanceof T.MeshStandardMaterial)){
-          const m=o.material as T.MeshBasicMaterial
-          o.material=new T.MeshStandardMaterial({color:m.color,map:m.map,roughness:.7})
-        }
-      }
-    })
+    g.traverse(o=>{ if(o instanceof T.Mesh){ o.castShadow=false; o.frustumCulled=false } })
     scene.add(g)
-    lightMaterials(g,probes,true)
+    lightMaterials(g as T.Group,probes,true)
     obstacles.push({x,z,w:.3,d:.25,height:1.9,station:false})
-    const idle=gltf.animations.find(a=>a.name==='Idle')??gltf.animations[0]
-    if(idle){
-      mixer=new T.AnimationMixer(g)
-      mixer.clipAction(idle).play()
-    }
+    const idle=people[1].animations.find(a=>a.name==='Idle')
+    if(idle){ mixer=new T.AnimationMixer(g); mixer.clipAction(idle).play() }
   }).catch(err=>console.error('hero npc',err))
   return (dt:number)=>{mixer?.update(dt)}
 }

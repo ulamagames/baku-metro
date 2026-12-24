@@ -212,3 +212,62 @@ body.mobile #cabBranchBtn { order: 14 }
 .hit-veil.on div{animation:hit-note 3.2s ease-out forwards}
 @keyframes hit-veil{0%{opacity:1;background:#c4161c}12%{opacity:1;background:#000}75%{opacity:1;background:#000}100%{opacity:0;background:#000}}
 @keyframes hit-note{0%,15%{opacity:0}30%,70%{opacity:1}100%{opacity:0}}
+
+#missionBtn, #missionCard {
+  pointer-events: auto;
+  border: 1px solid #ffffff24;
+  border-radius: 8px;
+  color: #f4f6f5;
+  background: rgba(10, 14, 16, .91);
+  font: 600 13px/1.4 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+#missionBtn {
+  align-self: flex-start;
+  padding: 5px 9px;
+  color: #9ee6b4;
+  text-align: left;
+  cursor: pointer;
+}
+#missionCard {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(320px, calc(100vw - 32px));
+  max-height: 85dvh;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 18px;
+  color: #c1ccc7;
+  background: rgba(10, 14, 16, .97);
+  font-weight: 500;
+  z-index: 30;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, .55);
+}
+#missionCard strong { display: block; color: white; font-size: 18px; margin-bottom: 6px }
+#missionCard button {
+  cursor: pointer;
+  background: #ffffff0c;
+  border: 1px solid #ffffff20;
+  color: white;
+  font: 600 14px/1.4 system-ui, sans-serif;
+  border-radius: 6px;
+}
+#missionCard .mission-close { float: right; width: 28px; height: 28px; font-size: 18px }
+#missionCard button[data-stops] { display: flex; width: 100%; gap: 12px; align-items: center; padding: 8px 12px; margin-top: 9px; text-align: left }
+#missionBtn:disabled { cursor: default; opacity: 1 }
+#missionCard button:hover, #missionBtn:enabled:hover { border-color: #5ad17f; background: #173327 }
+#missionCard b { color: #9ee6b4 }
+#missionCard small { display: block; color: #c1ccc7; font-weight: 500 }
+#missionBtn kbd, #missionCard kbd { background: #ffce91; color: #22170e; box-shadow: none; font-weight: 700; margin: 0 2px; padding: 1px 5px; border-radius: 3px }
+#missionCard p { margin: 0 0 4px; color: #c1ccc7; line-height: 1.45 }
+.mission-stars { margin: 10px 0; color: #ffce91; font-size: 17px }
+#missionCard dl { display: grid; grid-template-columns: 1fr auto; margin: 0; gap: 6px }
+#missionCard dd { margin: 0; text-align: right; color: white }
+
+#passportBadges:not(:empty) { display: flex; gap: 8px; flex-wrap: wrap; padding: 14px 20px 0 }
+.pp-badge, .pp-award { font: 700 12px/1.35 system-ui, sans-serif; color: #ffce91 }
+.pp-badge { border-radius: 12px; padding: 4px 10px; background: #1e9b4b42; color: #9ee6b4 }
+.pp-badge.Red { background: #d4202a42; color: #ffc9cb }
+#passportToast:has(.pp-award) { width: max-content; max-width: 90vw; border-color: #ffce91 }

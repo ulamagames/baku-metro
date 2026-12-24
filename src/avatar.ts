@@ -11,6 +11,51 @@ import { webcam } from './webcam'
 
 const sample='AvatarSample_L.vrm'
 
+// Headphones on the player's own avatar while music plays (see headphones.ts):
+// a padded band over the head and two cups over the ears, built to the head
+// bone so they follow every turn and nod.
+let headphonesOn=false
+const headphoneSets=new Set<T.Object3D>()
+window.addEventListener('metro-headphones',e=>{
+  headphonesOn=!!(e as CustomEvent<boolean>).detail
+  for(const h of headphoneSets)h.visible=headphonesOn
+})
+function addHeadphones(vrm:VRM, eyes:T.Vector3, scale:number){
+  const head=vrm.humanoid.getRawBoneNode('head')
+  if(!head)return
+  const u=1/scale
+  const shell=new MToonNodeMaterial({color:new T.Color(0x16181c),shadeColorFactor:new T.Color(0x07080a)} as any)
+  const pad=new MToonNodeMaterial({color:new T.Color(0x2a2d33),shadeColorFactor:new T.Color(0x101114)} as any)
+  const accent=new MToonNodeMaterial({color:new T.Color(0xd9dde2),shadeColorFactor:new T.Color(0x8a9096)} as any)
+  ;(vrm.materials as T.Material[]|undefined)?.push(shell,pad,accent)
+  const set=new T.Group()
+  set.name='Headphones'
+  const half=.093*u, earY=eyes.y-.012*u, earZ=eyes.z*.18
+  const band=new T.Mesh(new T.TorusGeometry(half+.012*u,.011*u,8,40,Math.PI),shell)
+  band.scale.y=1.22
+  band.position.set(0,earY,earZ)
+  const cushion=new T.Mesh(new T.TorusGeometry(half+.006*u,.016*u,8,24,Math.PI*.42),pad)
+  cushion.rotation.z=Math.PI*.29; cushion.scale.y=1.22
+  cushion.position.copy(band.position)
+  set.add(band,cushion)
+  for(const sx of [-1,1]){
+    const cup=new T.Mesh(new T.CylinderGeometry(.043*u,.046*u,.034*u,24),shell)
+    cup.rotation.z=Math.PI/2
+    cup.position.set(sx*(half+.019*u),earY,earZ)
+    const ear=new T.Mesh(new T.TorusGeometry(.036*u,.011*u,8,24),pad)
+    ear.rotation.y=Math.PI/2
+    ear.position.set(sx*(half+.002*u),earY,earZ)
+    const ring=new T.Mesh(new T.TorusGeometry(.03*u,.0035*u,6,24),accent)
+    ring.rotation.y=Math.PI/2
+    ring.position.set(sx*(half+.037*u),earY,earZ)
+    set.add(cup,ear,ring)
+  }
+  set.traverse(o=>{if(o instanceof T.Mesh){o.frustumCulled=false;o.castShadow=true}})
+  set.visible=headphonesOn
+  head.add(set)
+  headphoneSets.add(set)
+}
+
 async function parse(data:ArrayBuffer){
   // A dropped VRM is self-contained. Don't resolve external glTF resources.
   const manager=new T.LoadingManager()
@@ -51,6 +96,7 @@ async function parse(data:ArrayBuffer){
     if(left && right)eyes.lerpVectors(left.position,right.position,.5)
     eyes.z=front*Math.max(.065/scale,front*eyes.z)
     const throat=new T.Vector3(0,.016,front*.028).divideScalar(scale)
+    addHeadphones(vrm,eyes,scale)
     return {vrm,pose:gait(vrm),perform:puppet(vrm,eyes),head,eyes,neck,throat}
   }catch(error){
     VRMUtils.deepDispose(gltf.scene)
@@ -112,6 +158,7 @@ export function createAvatar(){
         if(m instanceof MToonNodeMaterial)m.lightsNode=lighting
       }
       if(current){
+        current.vrm.scene.traverse(o=>headphoneSets.delete(o))
         current.vrm.scene.removeFromParent()
         VRMUtils.deepDispose(current.vrm.scene)
       }

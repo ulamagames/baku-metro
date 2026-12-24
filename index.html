@@ -172,7 +172,7 @@
     /* Read-only current station chip + Station Passport button shown after picking. */
     #topHud{position:fixed;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:7;
       display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 8px;
-      max-width:calc(100vw - 20px);opacity:0;visibility:hidden;pointer-events:none;
+      width:max-content;max-width:calc(100vw - 20px);opacity:0;visibility:hidden;pointer-events:none;
       transition:opacity .3s,visibility 0s .3s}
     .ready.station-locked:not(.driving) #topHud{opacity:1;visibility:visible;pointer-events:auto;transition-delay:0s}
     #stationBadge{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;
@@ -387,6 +387,8 @@
     .streaming #returnHint,.streaming:not(.help) :is(#date,#reflections,#perf,#avatarStatus),#retryCamera[hidden]{display:none}
     #cameraPanel{display:none;position:fixed;top:28px;left:28px;align-items:center;gap:12px;background:#101713d6;border:1px solid #ffffff30;border-radius:7px;backdrop-filter:blur(12px);font-size:13px;padding:11px 15px}
     .streaming.help #cameraPanel{display:flex}
+    /* The cab has its own HUD in that corner. */
+    body.driving #cameraPanel{display:none}
     .streaming.perf #cameraPanel{top:auto;bottom:110px}
     #cameraStatus:before{content:"";display:inline-block;width:8px;height:8px;background:#ffce91;border-radius:50%;margin-right:9px}
     #cameraStatus.tracking:before{background:#7de2b1}
@@ -614,7 +616,7 @@
         <span class="badge">M<b>2</b></span>
         <div class="picker-title">
           <h2 id="pickerHeading"><span lang="az">Başlanğıc stansiyanı seçin</span><span lang="en">Choose starting station</span></h2>
-          <p><span lang="az">Bir dəfə seçilir — sonra qatarla digər stansiyalara keçib pasportda aça bilərsiniz (20 stansiya)</span><span lang="en">Selected once — ride the train to unlock all 20 stations in your passport</span></p>
+          <p><span lang="az">Bir dəfə seçilir — sonra qatarla digər stansiyalara keçib pasportda aça bilərsiniz (20 stansiya)</span><span lang="en">Selected once — ride the train to unlock all 21 stations in your passport</span></p>
         </div>
       </div>
       <div class="picker-body">
@@ -672,7 +674,7 @@
   </div>
   <div id="topHud">
     <div id="stationBadge" aria-live="polite"><span class="dot"></span><span id="stationBadgeName"></span></div>
-    <button id="passportBtn" type="button" aria-keyshortcuts="L"><kbd>L</kbd><span lang="az">Pasport</span><span lang="en">Passport</span> · <span id="passportCount">0 / 20</span></button>
+    <button id="passportBtn" type="button" aria-keyshortcuts="L"><kbd>L</kbd><span lang="az">Pasport</span><span lang="en">Passport</span> · <span id="passportCount">0 / 21</span></button>
     <button id="trainModelBtn" type="button" title="Train model: 81-765 / 81-717">81-765</button>
     <button id="driverBtn" type="button" aria-keyshortcuts="G"><kbd>G</kbd><span lang="az">Maşinist</span><span lang="en">Drive</span></button>
     <button id="gfxBtn" type="button" aria-expanded="false" aria-controls="gfxModal" aria-label="Graphics settings" title="Graphics settings">
@@ -685,6 +687,7 @@
   <div id="cabSummary" role="status" aria-live="polite"></div>
   <div id="cabHud" aria-live="polite">
     <div id="cabMsg"></div>
+    <section id="missionCard" hidden></section>
     <div class="cab-deck">
       <div class="cab-speed-box"><span id="cabSpeed">00</span><small>km/h</small></div>
       <span id="cabNotch" class="cab-notch neu">N</span>
@@ -697,6 +700,7 @@
           <span id="cabDoor" class="cab-door open">DOORS OPEN</span>
           <span id="cabScore" class="cab-score">★ 100 · S</span>
         </div>
+        <button id="missionBtn" type="button" aria-keyshortcuts="I"></button>
       </div>
       <div class="cab-controls">
         <div class="cab-group" aria-label="Drive">
@@ -727,11 +731,12 @@
       <div class="pp-head">
         <div>
           <h2 id="passportTitle"><span lang="az">Stansiya pasportu</span><span lang="en">Station Passport</span></h2>
-          <small id="passportProgressLabel">0 / 20 stations discovered</small>
+          <small id="passportProgressLabel">0 / 21 stations discovered</small>
         </div>
         <button id="passportClose" type="button"><span lang="az">Bağla</span><span lang="en">Close</span> · Esc</button>
       </div>
       <div class="pp-bar"><div id="passportFill"></div></div>
+      <div id="passportBadges"></div>
       <div class="pp-body">
         <div>
           <h3 class="picker-sec-title"><span lang="az">Yaşıl / Ortaq xətt</span><span lang="en">Green / Shared line</span></h3>

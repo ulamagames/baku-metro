@@ -10,7 +10,7 @@ import { StepCycle, paceScale, runSpeed, walkSpeed } from './steps'
 import { escalator, heightAt, lower, upper } from './escalator'
 import { hall, pylonCentres, vestibule } from './baku'
 import { trains, ride, onTrack } from './train'
-import { CAB_VIEW, driver, toggleDriverMode, setNotch, emergencyBrake, toggleDriverDoors, flipDriverDirection, soundHorn, cycleCabCamera, toggleWiper, toggleHeadlight } from './driver'
+import { CAB_VIEW, driver, missions, toggleDriverMode, setNotch, emergencyBrake, toggleDriverDoors, flipDriverDirection, soundHorn, cycleCabCamera, toggleWiper, toggleHeadlight } from './driver'
 import { currentStation, isShallowStation, stationState } from './stations'
 
 const {damp,clamp}=T.MathUtils
@@ -225,8 +225,11 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
     pos.x=seatStandX
     last.copy(pos)
   }
+  // The old shortcut to Sahil (E at the sign) is kept behind ?teleport: the
+  // westbound trains now run on to İçərişəhər themselves, every other train.
+  const teleportTransfer=new URLSearchParams(location.search).has('teleport')
   const nearRedTransfer=()=>{
-    if(ride.aboard>=0 || stationState.current!=='28may')return false
+    if(!teleportTransfer || ride.aboard>=0 || stationState.current!=='28may')return false
     return Math.hypot(pos.x-2.92,pos.y+42.9)<2.6
   }
   // Down onto the tracks from the platform edge (never beside a standing
@@ -529,6 +532,7 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
       return
     }
     if(driver.active){
+      if(missions.key(e.code)){e.preventDefault();return}
       if(e.code==='KeyR'){driver.lookYaw=0;driver.lookPitch=CAB_VIEW.pitch;return}
       if(e.code==='KeyM'){const muted=audio.toggle();btnMute?.setAttribute('aria-pressed',String(muted));return}
       if(e.code==='KeyP'){ui.togglePerf();return}

@@ -1,3 +1,4 @@
+import { createMissions } from './missions'
 import { currentStation, stationState } from './stations'
 
 // Driver's Cab Mode controller (81-765 "Moskva" & classic retro 81-717).
@@ -107,8 +108,9 @@ export function alsSpeedLimitKmh(front = driver.front): number {
   return 72
 }
 
+const platformEnd = 66
 export function inPlatformZone() {
-  return driver.front >= 18 && driver.front <= 66
+  return driver.front >= 18 && driver.front <= platformEnd
 }
 
 export function distanceToStop() {
@@ -170,10 +172,11 @@ export function enterDriverMode(track: 0 | 1 = 0) {
   driver.approachTripped = false
   document.body.classList.add('driving')
   document.body.classList.remove('journey')
-  flash('Doors open — [O] close, [W/S] drive, [C] camera, [K] wiper')
+  flash('Doors open · <kbd>O</kbd> close doors · <kbd>W</kbd> <kbd>S</kbd> drive · <kbd>C</kbd> camera · <kbd>K</kbd> wiper')
 }
 
 export function exitDriverMode() {
+  missions.reset()
   const summary = driver.stops > 0
     ? `Shift ended · ${driver.score} pts (${driverGrade()}) · ${driver.perfectStops}/${driver.stops} on mark · ${driver.violations} ALS violations`
     : ''
@@ -205,7 +208,7 @@ export function setNotch(next: number) {
     driver.notch = 0
     driver.doorViolations++
     driver.score = Math.max(0, driver.score - 10)
-    flash('Close the doors first [O] (−10 pts)')
+    flash('Close the doors before departure <kbd>O</kbd> · −10 pts')
     return
   }
   if (clamped !== driver.notch) cue('notch-click')
@@ -244,7 +247,7 @@ export function toggleDriverDoors() {
       driver.announcedFor = key
       cue('next-' + route.nextStation)
     }
-    flash(route.nextStation === st.id ? 'Terminus — press [Q] to reverse direction' : `Doors closing · ${route.nextName}`)
+    flash(route.nextStation === st.id ? 'Terminus · press <kbd>Q</kbd> to change direction' : `Doors closing · ${route.nextName}`)
   } else {
     driver.doorsOpen = true
     driver.notch = 0
@@ -293,6 +296,36 @@ export function switchBranchAt28May() {
   flash('Red Line: Sahil · Toward İçərişəhər')
 }
 
+function rateStop() {
+  const err = Math.abs(STOP_Z - driver.front)
+  driver.stops++
+  let pts = 0
+  if (err <= 4.5) {
+    driver.perfectStops++
+    pts = 100
+    driver.stopRating = `Perfect stop! (±${err.toFixed(1)} m) +100`
+  } else if (err <= 10) {
+    pts = 60
+    driver.stopRating = `Good stop (±${err.toFixed(1)} m) +60`
+  } else {
+    pts = 20
+    driver.stopRating = `Off mark (±${err.toFixed(1)} m) +20`
+  }
+  if (!driver.approachTripped) {
+    pts += 15
+    driver.stopRating += ' · Clean ALS +15'
+  }
+  driver.score += pts
+  driver.stopRating += ` · Grade: ${driverGrade()}`
+  driver.stopRatingUntil = performance.now() + 4200
+  driver.announcedFor = ''
+  driver.motorPlayed = false
+  driver.approachTripped = false
+  return err
+}
+
+export const missions = createMissions(driver, inPlatformZone, rateStop)
+
 export function stepDriver(dt: number) {
   if (!driver.active) return
   // Smooth lever animation and optional windscreen wiper sweep.
@@ -316,7 +349,7 @@ export function stepDriver(dt: number) {
   if (atTerminus) {
     driver.notch = 0
     driver.speed = 0
-    flash('Terminus! Press [Q] to reverse direction')
+    flash('Terminus · press <kbd>Q</kbd> to change direction')
   }
 
   // ALS-ARS ATP speed-limit supervision.
@@ -360,33 +393,9 @@ export function stepDriver(dt: number) {
   }
   driver.front += driver.speed * dt
 
-  // Evaluate stop accuracy & discipline score when stopping in a station platform.
-  if (prevSpeed > 0.25 && driver.speed === 0 && inPlatformZone()) {
-    const err = Math.abs(STOP_Z - driver.front)
-    driver.stops++
-    let pts = 0
-    if (err <= 4.5) {
-      driver.perfectStops++
-      pts = 100
-      driver.stopRating = `Perfect stop! (±${err.toFixed(1)} m) +100`
-    } else if (err <= 10) {
-      pts = 60
-      driver.stopRating = `Good stop (±${err.toFixed(1)} m) +60`
-    } else {
-      pts = 20
-      driver.stopRating = `Off mark (±${err.toFixed(1)} m) +20`
-    }
-    if (!driver.approachTripped) {
-      pts += 15
-      driver.stopRating += ' · Clean ALS +15'
-    }
-    driver.score += pts
-    driver.stopRating += ` · Grade: ${driverGrade()}`
-    driver.stopRatingUntil = nowMs + 4200
-    driver.announcedFor = ''
-    driver.motorPlayed = false
-    driver.approachTripped = false
-  }
+  // Mission stops are scored once, when the full door cycle confirms service.
+  if (!missions.active && prevSpeed > 0.25 && driver.speed === 0 && inPlatformZone()) rateStop()
+  missions.step(dt, driver.front > platformEnd)
 
   // Preload next station in background as soon as we leave platform.
   if (driver.front > STOP_Z + 2 && route.nextStation !== st.id) {
@@ -429,7 +438,7 @@ export function stepDriver(dt: number) {
     driver.front = STOP_Z + 12
     driver.speed = 0
     driver.notch = 0
-    flash('Terminus! Press [Q] to reverse direction')
+    flash('Terminus · press <kbd>Q</kbd> to change direction')
   }
 }
 
@@ -507,7 +516,8 @@ export function renderDriverHud() {
     const text = now < driver.stopRatingUntil ? driver.stopRating
       : now < driver.noticeUntil ? driver.notice
       : ''
-    msgEl.textContent = text
+    // Messages are the game's own text, with <kbd> key labels.
+    if (msgEl.innerHTML !== text) msgEl.innerHTML = text
     msgEl.classList.toggle('on', !!text)
   }
   if (branchBtn) branchBtn.hidden = !(stationState.current === '28may' && driver.speed < 0.3)

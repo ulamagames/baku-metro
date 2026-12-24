@@ -294,10 +294,11 @@ function hallEnds28May(root:T.Group, f:Finishes, muralMat:T.Material) {
 
   const redTransfer = label(768,180,c=>{
     c.fillStyle='#191315'; c.fillRect(0,0,768,180)
-    c.fillStyle='#d4202a'; c.fillRect(0,0,28,180)
+    c.fillStyle='#d4202a'; c.fillRect(0,0,28,90)
+    c.fillStyle='#1f9e5a'; c.fillRect(0,90,28,90)
     c.fillStyle='#fff4f4'; c.textAlign='left'; c.textBaseline='middle'
-    c.font='700 44px Arial, sans-serif'; c.fillText('KEÇİD · Qırmızı xətt',58,64)
-    c.fillStyle='#ff9ea4'; c.font='600 32px Arial, sans-serif'; c.fillText('Sahil · İçərişəhər  [E]',58,126)
+    c.font='700 40px Arial, sans-serif'; c.fillText('İçərişəhər · Sahil',58,52,680)
+    c.fillStyle='#bff0d2'; c.font='700 40px Arial, sans-serif'; c.fillText('Dərnəgül · Nizami',58,128,680)
   }, 1.8)
   const trFrame = new T.Mesh(new T.BoxGeometry(1.96,.56,.05),paint(0xd4202a,.32,.2))
   trFrame.position.set(2.92,2.55,-hall.hallEnd+.04); root.add(trFrame)

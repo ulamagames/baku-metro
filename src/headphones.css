@@ -1,0 +1,28 @@
+/* Headphones: same look as the quick chat, mirrored into the bottom-right corner. */
+.hp-hint, .hp-list { position: fixed; right: max(16px, env(safe-area-inset-right)); z-index: 9; display: none }
+.hp-hint {
+  bottom: max(86px, calc(env(safe-area-inset-bottom) + 86px));
+  align-items: center; gap: 8px; height: 32px; padding: 0 11px 0 6px; border-radius: 8px; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, .14); background: rgba(10, 14, 16, .82); color: #f4f6f5;
+  font: 600 12.5px/1 system-ui, sans-serif; white-space: nowrap; max-width: 260px;
+}
+.hp-hint span { overflow: hidden; text-overflow: ellipsis }
+.hp-on::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: #9ee6b4; vertical-align: 1px }
+.hp-list {
+  bottom: max(126px, calc(env(safe-area-inset-bottom) + 126px));
+  flex-direction: column; align-items: stretch; gap: 2px; padding: 5px; border-radius: 8px; min-width: 220px;
+  background: rgba(10, 14, 16, .94); border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 14px 40px rgba(0, 0, 0, .45);
+}
+.hp-head { padding: 6px 8px 5px; color: rgba(244, 246, 245, .6); font: 700 10.5px/1 system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase }
+body.ready.station-locked:not(.driving) .hp-hint { display: inline-flex }
+body.hp-open.ready.station-locked:not(.driving) .hp-list { display: flex }
+.hp-list button {
+  display: flex; align-items: center; gap: 9px; height: 30px; padding: 0 10px 0 6px; border-radius: 6px;
+  border: 0; cursor: pointer; background: transparent; color: #f4f6f5; text-align: left; white-space: nowrap;
+  font: 600 12.5px/1 system-ui, sans-serif; touch-action: manipulation;
+}
+.hp-list button:hover { background: rgba(255, 255, 255, .1) }
+.hp-list button.on { color: #9ee6b4 }
+.hp-list em { font-style: normal; color: rgba(244, 246, 245, .55); font-weight: 500 }
+.hp-hint kbd, .hp-list kbd { background: #ffce91; color: #22170e; box-shadow: none; font: 700 11px/1 system-ui, sans-serif; padding: 3px 6px; margin: 0; border-radius: 3px; min-width: 9px; text-align: center }
+body.mobile .hp-hint kbd, body.mobile .hp-list kbd { display: none }

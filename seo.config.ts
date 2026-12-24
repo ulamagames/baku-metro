@@ -90,10 +90,12 @@ ${list.map(s => `- [${s.name}](${SITE}?station=${s.id}) — ${s.english}; ${s.li
 
 - W A S D move, Shift run, C crouch, V first/third person
 - E sit down or transfer between lines, G drive the train, L passport
+- 1–6 preset phrases to other players in the same station (no free chat)
 
 ## Notes
 
 - Fan project, not affiliated with Bakı Metropoliteni.
+- Other players in the same station are shown live; there is no free text chat.
 - Station links: ${SITE}?station=<id>, e.g. ${SITE}?station=nizami
 `
       this.emitFile({ type: 'asset', fileName: 'robots.txt', source: robots })

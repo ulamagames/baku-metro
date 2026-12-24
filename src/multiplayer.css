@@ -1,0 +1,39 @@
+/* Other players: tags and speech bubbles over their heads, the phrase bar. */
+.mp-layer { position: fixed; inset: 0; pointer-events: none; z-index: 8; overflow: hidden }
+.mp-tag, .mp-bubble { position: absolute; left: 0; top: 0; white-space: nowrap; will-change: transform }
+.mp-tag {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px;
+  background: rgba(10, 14, 16, .7); color: #f4f6f5; font: 600 12px/1.2 system-ui, sans-serif;
+}
+.mp-tag i { width: 8px; height: 8px; border-radius: 50% }
+.mp-bubble {
+  padding: 7px 13px; border-radius: 8px; background: rgba(10, 14, 16, .92); color: #f4f6f5;
+  border: 1px solid rgba(255, 206, 145, .45);
+  font: 600 13px/1.3 system-ui, sans-serif; box-shadow: 0 8px 24px rgba(0, 0, 0, .35);
+}
+.mp-bubble.mine { left: 50%; top: 58%; transform: translate(-50%, -50%) }
+/* Quick chat: a prompt in the bottom-left corner and, on Q, a short list
+   above it. Nothing sits in the middle of the screen. */
+.mp-hint, .mp-bar { position: fixed; left: max(16px, env(safe-area-inset-left)); z-index: 9; display: none }
+.mp-hint {
+  bottom: max(86px, calc(env(safe-area-inset-bottom) + 86px));
+  align-items: center; gap: 8px; height: 32px; padding: 0 11px 0 6px; border-radius: 8px; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, .14); background: rgba(10, 14, 16, .82); color: #f4f6f5;
+  font: 600 12.5px/1 system-ui, sans-serif; white-space: nowrap;
+}
+.mp-bar {
+  bottom: max(126px, calc(env(safe-area-inset-bottom) + 126px));
+  flex-direction: column; align-items: stretch; gap: 2px; padding: 5px; border-radius: 8px; min-width: 200px;
+  background: rgba(10, 14, 16, .94); border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 14px 40px rgba(0, 0, 0, .45);
+}
+body.mp-on.ready.station-locked:not(.driving) .mp-hint { display: inline-flex }
+body.mp-on.mp-chat.ready.station-locked:not(.driving) .mp-bar { display: flex }
+.mp-bar button {
+  display: flex; align-items: center; gap: 9px; height: 30px; padding: 0 10px 0 6px; border-radius: 6px;
+  border: 0; cursor: pointer; background: transparent; color: #f4f6f5; text-align: left; white-space: nowrap;
+  font: 600 12.5px/1 system-ui, sans-serif; touch-action: manipulation;
+}
+.mp-bar button:hover { background: rgba(255, 255, 255, .1) }
+.mp-hint kbd, .mp-bar kbd { background: #ffce91; color: #22170e; box-shadow: none; font: 700 11px/1 system-ui, sans-serif; padding: 3px 6px; margin: 0; border-radius: 3px; min-width: 9px; text-align: center }
+.mp-count:not(:empty) { margin-left: 2px; padding-left: 9px; border-left: 1px solid rgba(255, 255, 255, .16); color: #9ee6b4 }
+body.mobile .mp-hint kbd, body.mobile .mp-bar kbd { display: none }

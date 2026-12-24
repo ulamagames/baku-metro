@@ -2,6 +2,8 @@ import * as T from 'three'
 import './hud.css'
 import { pickerPreview } from './pickerPreview'
 import { titleScreen } from './title'
+import { multiplayer } from './multiplayer'
+import { headphones } from './headphones'
 import { PMREMGenerator, WebGPURenderer } from 'three/webgpu'
 import { buildStationModel } from './stationModel'
 import { preloadStation } from './preload'
@@ -40,17 +42,19 @@ import { crowd } from './crowd'
 import { spawnHeroNpc } from './npc'
 import { windAt } from './wind'
 import { KHAMSA } from './baku'
+import { skipHiddenMatrixUpdates } from './matrixUpdate'
 
 const params=new URLSearchParams(location.search)
 // Baku: the 2126 future mode is disabled.
 const startInFuture=false
 const showPerf=params.get('perf')==='1'
-const enableCrowd=params.has('crowd') && Number(params.get('crowd'))>0
+const enableCrowd=params.has('crowd') ? Number(params.get('crowd'))>0 : params.get('npc')!=='1'
 const ui=stationUI(startInFuture)
 
 async function boot() {
   const canvas=document.querySelector('canvas')!
   const scene=new T.Scene()
+  skipHiddenMatrixUpdates(scene)
   const camera=new T.PerspectiveCamera(61,innerWidth/innerHeight,.045,420)
   camera.coordinateSystem=T.WebGPUCoordinateSystem
   ;(camera as unknown as {_reversedDepth:boolean})._reversedDepth=true
@@ -405,7 +409,9 @@ async function boot() {
       cab.cctv.map=cctvTarget.texture;cab.cctv.color.setScalar(1.6);cab.cctv.needsUpdate=true
     }
   }
-  const people=enableCrowd?await crowd(scene,probes,camera):()=>{}
+  // The passengers stream in after the station opens: the game never waits for them.
+  let people:(dt:number,t:number,p:{x:number,z:number,y:number})=>void=()=>{}
+  if(enableCrowd)crowd(scene,probes,camera).then(f=>{people=f}).catch(err=>console.warn('Crowd unavailable',err))
   let heroNpc:((dt:number)=>void)=()=>{}
   const clocks=intervalClocks(scene)
   const notes=visitorNotes(KHAMSA)
@@ -421,6 +427,9 @@ async function boot() {
   document.getElementById('toggleStats')!.onclick=()=>ui.togglePerf()
   ui.syncPerf(showPerf)
   const walk=walker(canvas,camera,ui,avatar)
+  // Other players in the same station (preset phrases only, no free chat).
+  headphones()
+  const mp=await multiplayer(scene,probes,camera,()=>({x:walk.x,z:walk.z,y:walk.rise,aboard:walk.aboard,playing:stationPicked}))
   if(startInFuture){
     transit.travel()
     transit.age.value=1
@@ -558,6 +567,7 @@ async function boot() {
     if(stationPicked)notes(dt,walk.x,walk.z,walk.rise,camera)
     people(dt,elapsed,{x:walk.x,z:walk.z,y:walk.rise})
     heroNpc(dt)
+    mp(dt)
     // Feel the wind: the view sways a little as gusts push past.
     // No wind sway while riding inside a train.
     const gust=walk.aboard||params.has("nowind")?0:windAt(walk.x,walk.z)
