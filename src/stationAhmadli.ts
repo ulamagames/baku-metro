@@ -126,7 +126,9 @@ export async function buildAhmadli(root: T.Group) {
   if (chain.map) { chain.map.wrapS = T.RepeatWrapping; chain.map.repeat.set(2 * hall.platformEnd / 3.2, 1) }
   for (const s of [-1, 1]) {
     const m = new T.Mesh(new T.PlaneGeometry(2 * hall.platformEnd, .8), chain)
-    m.position.set(s * (hall.wall - .015), 2.3, 0); m.rotation.y = -s * Math.PI / 2; g.add(m)
+    // Above the station name (which tops out at 2.36 m) so the ornament
+    // runs over the lettering instead of through it.
+    m.position.set(s * (hall.wall - .015), 2.75, 0); m.rotation.y = -s * Math.PI / 2; g.add(m)
   }
   shallowEndBlocksAndStairs(g, f, CEIL, darkPlinth, muralMat, 'Məhəmməd Hadi küç.', 'Sarayevo küç.')
   sideHalls(g, f, stationNameplate('ƏHMƏDLİ'), [poster(0), poster(1), poster(2)], { vault: 'flat', lamp: false, wallTop: CEIL, here: 'Əhmədli' })
