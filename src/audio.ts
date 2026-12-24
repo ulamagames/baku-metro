@@ -33,6 +33,7 @@ const VOICE=new Set([
 const musicLevel=.55
 import { transit } from './transit'
 import { currentStation, isShallowStation, type StationId } from './stations'
+import { AudioSpace, audioFlags } from './audioSpace'
 
 // Spatially quiet layers of traffic, overhead air and fluorescent ballast.
 // Sound only starts on user interaction.
@@ -69,7 +70,19 @@ export class Soundscape {
     const ctx=this.ctx=new AudioContext()
     this.master=ctx.createGain()
     this.master.gain.value=this.level()
-    this.master.connect(ctx.destination)
+    const noise=this.noise=ctx.createBuffer(1,ctx.sampleRate*6,ctx.sampleRate)
+    const data=noise.getChannelData(0)
+    const rand=random(39)
+    for(let i=0;i<data.length;i++) data[i]=rand()*2-1
+    // Hall reverb, limiter, spatial trains, ride and crowd layers.
+    try{
+      this.space=new AudioSpace(ctx,this.master,noise)
+      this.master.connect(this.space.input)
+    }catch(e){
+      console.warn('Spatial audio unavailable',e)
+      this.master.connect(ctx.destination)
+    }
+    if(new URLSearchParams(location.search).has('debug'))Object.assign(window,{__sound:this})
     // With headphones on, the station is heard only faintly underneath.
     window.addEventListener('metro-headphones',e=>{
       this.ducked=!!(e as CustomEvent<boolean>).detail
@@ -88,10 +101,6 @@ export class Soundscape {
     this.music.connect(this.master)
     void score().then(buffer=>this.cue=buffer)
     void this.loadSteps(ctx).catch(e=>console.warn('水たまりの足音を読み込めません',e))
-    const noise=this.noise=ctx.createBuffer(1,ctx.sampleRate*6,ctx.sampleRate)
-    const data=noise.getChannelData(0)
-    const rand=random(39)
-    for(let i=0;i<data.length;i++) data[i]=rand()*2-1
     // Underground: a low ventilation drone instead of street wind.
     this.wind(142,.35,.065,33)
     this.wind(285,.46,.071,109,this.canopy)
@@ -104,10 +113,14 @@ export class Soundscape {
     this.train.gain.value=0
     this.direction=ctx.createStereoPanner()
     this.train.connect(this.direction).connect(this.street)
-    this.wind(85,1.36,.149,5,this.train)
-    this.wind(320,.41,.21,15,this.train)
-    this.wind(1260,.115,.115,38,this.train)
-    this.wind(4450,.042,.081,145,this.train)
+    // The single-train rumble is replaced by the spatial layer of both
+    // trains; the bus stays for the wheel clicks over the joints.
+    if(!audioFlags.trains){
+      this.wind(85,1.36,.149,5,this.train)
+      this.wind(320,.41,.21,15,this.train)
+      this.wind(1260,.115,.115,38,this.train)
+      this.wind(4450,.042,.081,145,this.train)
+    }
     void this.loadClips(ctx)
     window.addEventListener('metro-cue',e=>{
       const {name,x,z,offset,inCar}=(e as CustomEvent).detail
@@ -117,6 +130,7 @@ export class Soundscape {
       const d=(e as CustomEvent<StationId|{id:StationId}>).detail
       const id=typeof d==='string'?d:d?.id
       if(id)this.prefetchStation(id)
+      this.fadePlatformClips()
     })
     window.addEventListener('metro-preload',e=>{
       const id=(e as CustomEvent<StationId>).detail
@@ -155,6 +169,22 @@ export class Soundscape {
   }
   // Recorded platform sounds and announcements, lazy-loaded per station so boot
   // avoids downloading and decoding all 40+ MP3 clips upfront.
+  private space?:AudioSpace
+  // Platform recordings still sounding, faded out when the station changes so
+  // the old platform's arrival never overlaps the new one.
+  private platformClips=new Set<{source:AudioBufferSourceNode,gain:GainNode}>()
+  private fadePlatformClips(){
+    const ctx=this.ctx
+    if(!ctx)return
+    const now=ctx.currentTime
+    for(const c of this.platformClips){
+      c.gain.gain.cancelScheduledValues(now)
+      c.gain.gain.setValueAtTime(c.gain.gain.value,now)
+      c.gain.gain.setTargetAtTime(0,now,.12)
+      try{c.source.stop(now+.8)}catch{}
+    }
+    this.platformClips.clear()
+  }
   private clips=new Map<string,AudioBuffer>()
   private loadingClips=new Map<string,Promise<AudioBuffer|null>>()
   private listener={x:0,z:0,yaw:0}
@@ -337,11 +367,22 @@ export class Soundscape {
     // In-car speakers play cleanly at full level from any carriage; platform
     // announcements drop off quickly with distance so the opposite track stays quiet.
     const isArriveVoice=name.startsWith('arrive-')
-    gain.gain.value=name==='arrive'?14/(1+d/22):(isArriveVoice||inCar)?8.5:VOICE.has(name)?9/(1+d*d/55):7/(1+d/22)
+    const level=name==='arrive'?14/(1+d/22):(isArriveVoice||inCar)?8.5:VOICE.has(name)?9/(1+d*d/55):7/(1+d/22)
+    const start=Math.max(0,Math.min(offset,buffer.duration-.1))
+    // Starting part-way into a recording: a short fade in instead of a click.
+    if(start>0){
+      gain.gain.setValueAtTime(0,ctx.currentTime)
+      gain.gain.linearRampToValueAtTime(level,ctx.currentTime+.04)
+    }else gain.gain.value=level
     const pan=ctx.createStereoPanner()
     pan.pan.value=d>.1?.6*(dx*Math.cos(yaw)-dz*Math.sin(yaw))/d:0
     source.connect(gain).connect(pan).connect(this.master!)
-    source.start(0,Math.max(0,Math.min(offset,buffer.duration-.1)))
+    source.start(0,start)
+    if(name==='arrive'){
+      const entry={source,gain}
+      this.platformClips.add(entry)
+      source.onended=()=>this.platformClips.delete(entry)
+    }
     // While the announcer speaks, the loudspeaker music drops so her words
     // come through, then fades back in.
     if(VOICE.has(name) && this.music2){
@@ -509,6 +550,7 @@ export class Soundscape {
     const pan=dist>1e-4?(dx*Math.cos(yaw)-dz*Math.sin(yaw))/dist:0
     this.direction!.pan.setTargetAtTime(pan*.72,this.ctx.currentTime,.052)
     this.joints(z)
+    this.space?.update(this.listener)
     // The train stops at the platform: scale the rumble with its actual speed
     // and leave only a faint compressor hum while it stands.
     const now=this.ctx.currentTime, dt=now-this.speedAt
@@ -523,6 +565,7 @@ export class Soundscape {
   }
   toggle(){
     this.muted=!this.muted
+    if(this.space)this.space.muted=this.muted
     this.master?.gain.setTargetAtTime(this.level(),this.ctx!.currentTime,.04)
     window.dispatchEvent(new CustomEvent('metro-muted',{detail:this.muted}))
     return this.muted
