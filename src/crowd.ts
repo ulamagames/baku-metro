@@ -9,6 +9,7 @@ import { texture, uv, float } from 'three/tsl'
 import { trains, seatLayout, bayPoles, ride as playerRide } from './train'
 import { driver } from './driver'
 import { hall, passageCentres, pylonCentres } from './baku'
+import { turnHead, holdPhone, makePhone } from './crowdLife'
 import { NIZAMI_ESCALATOR as escalator, nizamiHeightAt as heightAt, nizamiLower as lower, nizamiUpper as upper } from './escalator'
 
 // A crowd of passengers built from two bodies, a man and a woman
@@ -134,6 +135,12 @@ type Agent={
   headYaw:number, lookAt:number, nextLook:number, born:number, bored:number,
   clip:Clip, clipT:number, prev:Clip, prevT:number, blend:number, idleClip:Clip, walkClip:Clip, tempo:number,
   sitT0:number, pendingSit:number, standT0:number, rise:number, after:(()=>void)|null,
+  // Small talk: the people (indices) this one stands with, and until when.
+  mates:number[], chatUntil:number,
+  // A phone in hand now and then (0..1 eased), which hand, and how keen.
+  phone:number, phoneOn:boolean, phoneHand:number, phoneLike:number, phoneUntil:number,
+  // Turns to see the train coming; when the way of standing next changes.
+  curious:boolean, nextIdle:number,
 }
 
 const {clamp,damp,lerp}=T.MathUtils
@@ -168,6 +175,10 @@ const trainSeats=seatLayout()
 const trainPoles=bayPoles()
 
 const params=new URLSearchParams(location.search)
+// People standing about look alive: friends talking in twos and threes, heads
+// turning, phones out, everyone watching the train come in and stepping back
+// from the edge. ?noLife turns all of it off.
+const LIVELY=!params.has('noLife')
 const baku=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Baku',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
 // How many people are in the station by the clock in Baku, smoothly through
 // the day. The metro runs 06:00 to midnight: empty at night, filling after
@@ -412,6 +423,7 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     sit:0,seatKey:'',seatFrom:null,seatTo:null,train:-1,offX:0,offZ:0,offH:0,lane:0,door:0,
     headYaw:0,lookAt:0,nextLook:0,born:0,bored:0,
     clip:'Idle',clipT:rnd(0,30),idleClip:pick(IDLES),walkClip:pick(WALKS),tempo:rnd(.85,1.12),prev:'Idle',prevT:0,blend:1,sitT0:-1,pendingSit:0,standT0:-1,rise:0,after:null,
+    mates:[],chatUntil:0,phone:0,phoneOn:false,phoneHand:Math.random()<.7?1:0,phoneLike:Math.random(),phoneUntil:0,curious:Math.random()<.75,nextIdle:rnd(15,40),
   }))
   const boxes=agents.map(()=>({x:1e4,z:0,w:.24,d:.22,height:1.9}))
   if (params.has('debug')) Object.assign(window,{__crowd:agents,__slots:()=>slots,__poles:trainPoles,
@@ -467,6 +479,76 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
         a.mode='idle'; a.route=[]; a.goal='wait'; a.until=Infinity; a.bored=t+rnd(10,45)
       }
     })
+    if (LIVELY) {
+      for (const a of agents) a.mates.length=0
+      // Some of them came together and stand talking.
+      const platform=agents.filter(a=>a.mode==='idle'&&a.goal==='wait'&&a.side)
+      for (let i=0;i+1<platform.length;i++) {
+        if (Math.random()>.2) continue
+        const g=platform.slice(i,i+(Math.random()<.35?3:2)); i+=g.length-1
+        const s=g[0].side
+        huddle(g,{x:s*7.85,z:clamp(g[0].z,-43,43)},t,Infinity)
+      }
+      const hallWalkers=agents.filter(a=>a.mode==='walk'&&a.goal==='roam'&&Math.abs(a.z)<34)
+      for (let i=0;i+1<hallWalkers.length;i++) {
+        if (Math.random()>.15) continue
+        const g=hallWalkers.slice(i,i+(Math.random()<.3?3:2)); i+=g.length-1
+        huddle(g,{x:clamp(g[0].x,-2.4,2.4),z:g[0].z},t,t+rnd(20,70))
+      }
+    }
+  }
+  // Stand a few people in a small ring facing each other, a step apart.
+  // until: when the hall ones move on (platform ones wait for their train).
+  function huddle(g:Agent[], c:{x:number,z:number}, t:number, until:number) {
+    const n=g.length, R=n===2?.5:.6, hall=zone(c.x)===0
+    // On a platform they stand along it, never a step nearer the edge.
+    const a0=hall?rnd(-Math.PI,Math.PI):Math.PI/2+rnd(-.4,.4)
+    const chat=t+rnd(40,150)
+    g.forEach((a,j)=>{
+      const ang=a0+j*2*Math.PI/n
+      a.x=c.x+Math.cos(ang)*R; a.z=c.z+Math.sin(ang)*R
+      a.heading=Math.atan2(c.x-a.x,c.z-a.z)
+      a.mode='idle'; a.route=[]; a.goal='wait'; a.speed=0; a.side=hall?0:Math.sign(c.x)
+      a.until=until; a.bored=t+rnd(10,45); a.chatUntil=hall?until:chat
+      a.mates=g.filter(b=>b!==a).map(b=>agents.indexOf(b))
+    })
+  }
+  // Two people walking through the hall stop to talk now and then.
+  let nextMeet=0
+  function meetUp(t:number) {
+    nextMeet=t+rnd(5,12)
+    let groups=0
+    for (const a of agents) if (a.mates.length && zone(a.x)===0) groups++
+    if (groups/2>=Math.max(1,target/18)) return
+    const walkers=agents.filter(a=>a.mode==='walk'&&a.goal==='roam'&&Math.abs(a.x)<3.3&&Math.abs(a.z)<34)
+    if (walkers.length<2) return
+    const a=pick(walkers)
+    let b:Agent|null=null, best=25
+    for (const w of walkers) {const d=(w.x-a.x)**2+(w.z-a.z)**2; if (w!==a && d<best) {best=d; b=w}}
+    if (!b) return
+    const cx=clamp((a.x+b.x)/2,-2.4,2.4), cz=clamp((a.z+b.z)/2,-34,34), ang=rnd(-Math.PI,Math.PI)
+    const until=t+rnd(20,60)
+    for (const [w,o,sg] of [[a,b,1],[b,a,-1]] as const) {
+      w.route=[{x:cx+Math.cos(ang)*.5*sg,z:cz+Math.sin(ang)*.5*sg}]; w.goal='wait'; w.side=0
+      w.mates=[agents.indexOf(o)]; w.chatUntil=until; w.until=until
+    }
+  }
+  // Someone coming to wait on a platform finds a friend already there.
+  function joinFriend(a:Agent, t:number) {
+    const ai=agents.indexOf(a)
+    const lone=agents.filter(b=>b!==a&&b.mode==='idle'&&b.goal==='wait'&&b.side&&zone(b.x)!==0&&b.mates.length<2&&Math.abs(b.z)<42)
+    if (!lone.length) return false
+    const b=pick(lone), group=[b,...b.mates.map(j=>agents[j])]
+    // Beside them along the platform, on the side away from anyone with them.
+    const other=group[1]
+    const dz=Math.random()<.5?-1:1
+    const spot=other?{x:b.side*clamp(Math.min(Math.abs(b.x),Math.abs(other.x))-.85,7.1,8.4),z:(b.z+other.z)/2}
+      :{x:b.side*clamp(Math.abs(b.x),7.5,8.2),z:b.z+dz}
+    a.side=b.side; go(a,spot,'wait'); a.bored=t+rnd(25,60)
+    const chat=Math.max(b.chatUntil,t+rnd(40,120))
+    for (const m of group) {m.mates.push(ai); a.mates.push(agents.indexOf(m)); m.chatUntil=chat}
+    a.chatUntil=chat
+    return true
   }
   // A wander through the hall to a random spot well away, by way of a
   // random point in between, so walkers never fall into file.
@@ -517,6 +599,7 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
   function plan(a:Agent, t:number) {
     const r=Math.random()
     if (r<.5) {
+      if (LIVELY && Math.random()<.3 && joinFriend(a,t)) return
       a.side=Math.random()<.5?-1:1
       const spot={x:a.side*rnd(7.3,8.7),z:rnd(-44,44)}
       go(a,spot,'wait'); a.bored=t+rnd(25,60)
@@ -711,6 +794,24 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     })
   }
 
+  const arriving=[0,0], tunnel=[0,0]
+  // Groups, phones: who is still with whom, and who has a phone out.
+  function life(a:Agent, k:number, dt:number, t:number) {
+    if (a.mates.length) {
+      if (a.goal!=='wait' || (a.mode!=='idle'&&a.mode!=='walk') || t>a.chatUntil) a.mates.length=0
+      else for (let i=a.mates.length-1;i>=0;i--) {
+        const b=agents[a.mates[i]]
+        if (!b.mates.includes(k) || b.goal!=='wait' || (b.mode!=='idle'&&b.mode!=='walk') || Math.abs(b.x-a.x)+Math.abs(b.z-a.z)>10) a.mates.splice(i,1)
+      }
+    }
+    const seated=(a.mode==='sit' && a.sitT0>=0 && t-a.sitT0>.5+SIT_TIME) || (a.mode==='aboard' && a.sit>0 && (a.sitT0<0 || t-a.sitT0>SIT_TIME))
+    const standing=a.mode==='idle' && a.goal==='wait' && !a.mates.length && !(a.side && zone(a.x)!==0 && arriving[a.side>0?1:0]===2)
+    const can=seated || standing
+    if (t>a.phoneUntil) {a.phoneOn=Math.random()<.25+a.phoneLike*.5; a.phoneUntil=t+rnd(8,30)}
+    a.phone=damp(a.phone,can&&a.phoneOn?1:0,a.phone<.5&&can?2:4,dt)
+    if (a.phone<.002) a.phone=0
+  }
+  const phones:(T.Object3D|null)[]=[]
   const view=new T.Frustum(), vp=new T.Matrix4(), bounds=new T.Sphere(new T.Vector3(),1.15)
   const update=(dt:number,t:number,player:{x:number,z:number,y:number})=>{
     camera.getWorldPosition(cam)
@@ -731,7 +832,17 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
         }
       }
     }
+    // A train on its way in, per platform side (0: the -x side, 1: +x):
+    // 1 while its lights show in the tunnel, 2 once it is pulling in.
+    arriving[0]=arriving[1]=0
+    for (const tr of trains) {
+      const sk=tr.x>0?1:0, along=tr.dir*tr.front
+      tunnel[sk]=tr.dir>0?Math.PI:0
+      if (tr.front<1000 && tr.moving && tr.open<.05 && along<49 && along>-320) arriving[sk]=along>-90?2:1
+    }
+    if (LIVELY && !legacy && t>nextMeet) meetUp(t)
     for (const [k,a] of agents.entries()) {
+      if (LIVELY && a.mode!=='pool') life(a,k,dt,t)
       switch (a.mode) {
         case 'pool': continue
         case 'descend': {
@@ -782,6 +893,12 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
           else if (a.goal==='exitCar') {Math.random()<.7?leave(a):plan(a,t)}
           // After a wander: sometimes wander on, mostly do something else
           // (wait on a platform, sit, look at the mosaics, leave).
+          // Meeting someone in the hall: stand and talk until it is time to go.
+          else if (a.goal==='wait' && zone(a.x)===0) {a.mode='idle';a.until=a.mates.length?a.chatUntil:t+rnd(8,25)}
+          // Or stop for a look at the phone before walking on.
+          else if (LIVELY && !legacy && a.goal==='roam' && Math.random()<.12) {
+            a.mode='idle';a.goal='wait';a.side=0;a.until=t+rnd(10,30);a.phoneOn=true;a.phoneUntil=a.until
+          }
           else if (!legacy && a.goal==='roam' && Math.random()<.35) stroll(a)
           else if (a.goal==='roam') plan(a,t)
           else {a.mode='idle';a.until=a.goal==='browse'?t+rnd(6,18):t+1e6}
@@ -820,9 +937,25 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
           }
           if (a.goal==='browse') a.heading+=wrap((a.side>0?Math.PI/2:-Math.PI/2)-a.heading)*Math.min(1,dt*3)
           if (a.goal==='wait') {
-            a.heading+=wrap((a.side>0?Math.PI/2:-Math.PI/2)-a.heading)*Math.min(1,dt*2)
+            const inHall=zone(a.x)===0, sk=a.side>0?1:0, coming=LIVELY&&a.side&&!inHall?arriving[sk]:0
+            let face=a.side>0?Math.PI/2:-Math.PI/2
+            if (a.mates.length) {
+              // Talking: face the middle of the group.
+              let cx=0, cz=0
+              for (const j of a.mates) {cx+=agents[j].x; cz+=agents[j].z}
+              cx=cx/a.mates.length-a.x; cz=cz/a.mates.length-a.z
+              if (cx*cx+cz*cz>.01) face=Math.atan2(cx,cz)
+            }
+            // The train is coming: turn a little towards the tunnel to see it.
+            else if (coming && a.curious) face+=clamp(wrap(tunnel[sk]-face),-.6,.6)
+            if (!inHall || a.mates.length) a.heading+=wrap(face-a.heading)*Math.min(1,dt*2)
+            // It is pulling in: anyone right at the edge steps back from it.
+            if (coming===2 && Math.abs(a.x)>8.45) {
+              a.route=[{x:a.side*rnd(7.85,8.25),z:a.z+rnd(-.2,.2)}]; a.mode='walk'; break
+            }
+            if (inHall || a.mates.length) {if (t>a.bored) a.bored=t+rnd(20,50)}
             // Bored of waiting: shuffle along, or give up and go.
-            if (t>a.bored) {
+            else if (t>a.bored) {
               a.bored=t+rnd(20,50)
               if (legacy && Math.random()<.25) {leave(a);break}
               a.route=[{x:clamp(a.x+a.side*rnd(-.6,.6),a.side>0?7.2:-8.7,a.side>0?8.7:-7.2),z:clamp(a.z+rnd(-4,4),-45,45)}]
@@ -911,8 +1044,23 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
       }
       // Look at the player when close, otherwise glance around now and then.
       const pdx=player.x-a.x, pdz=player.z-a.z
-      if (t>a.nextLook) {a.lookAt=Math.random()<.5?0:rnd(-1,1);a.nextLook=t+rnd(2.5,8)}
-      const want=Math.hypot(pdx,pdz)<4&&Math.abs(player.y-a.y)<2?wrap(Math.atan2(pdx,pdz)-a.heading):a.lookAt
+      if (t>a.nextLook) {
+        a.lookAt=Math.random()<.5?0:rnd(-1,1);a.nextLook=t+rnd(2.5,8)
+        // Talking: look at one of the others, then another.
+        if (LIVELY && a.mates.length && Math.random()<.8) {
+          const b=agents[pick(a.mates)]; a.lookAt=wrap(Math.atan2(b.x-a.x,b.z-a.z)-a.heading)
+        }
+      }
+      let want=Math.hypot(pdx,pdz)<4&&Math.abs(player.y-a.y)<2?wrap(Math.atan2(pdx,pdz)-a.heading):a.lookAt
+      if (LIVELY) {
+        const sk=a.side>0?1:0
+        // Everyone waiting on that side watches the train come in.
+        if (a.mode==='idle' && a.goal==='wait' && a.side && zone(a.x)!==0 && arriving[sk] && (a.curious||arriving[sk]===2)) want=wrap(tunnel[sk]-a.heading)
+        // Eyes on the phone.
+        else if (a.phone>.5) want=a.lookAt*.2
+        // Walking, people mostly look where they are going.
+        if (a.mode==='walk') want*=.4
+      }
       a.headYaw=damp(a.headYaw,clamp(want,-1.1,1.1),4,dt)
     }
 
@@ -935,10 +1083,16 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
         a.prev=a.clip; a.prevT=a.clipT; a.clip=want; a.blend=0
         a.clipT=LOOP[want]?rnd(0,30):0
       }
+      // Standing a long while: shift to another way of standing now and then.
+      if (LIVELY && IDLES.length>1 && IDLES.includes(want) && a.clip===want && a.blend>=1 && t>a.nextIdle) {
+        a.nextIdle=t+rnd(15,40)
+        const next=pick(IDLES.filter(c=>c!==a.clip))
+        a.idleClip=next; a.prev=a.clip; a.prevT=a.clipT; a.clip=next; a.blend=0; a.clipT=rnd(0,30); want=next
+      }
       if (want==='SitDown'||want==='StandUp') a.clipT=time
       else a.clipT+=dt*(WALKS.includes(want)?a.speed/(STRIDE*a.scale):a.tempo)
       a.prevT+=dt
-      a.blend=Math.min(1,a.blend+dt/.25)
+      a.blend=Math.min(1,a.blend+dt/(LIVELY&&IDLES.includes(a.prev)&&IDLES.includes(a.clip)?1.2:.25))
     }
 
     // ---------------------------------------------------------- drawing
@@ -960,7 +1114,8 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
       const s=slots.find(s=>s.agent<0&&s.v===variantOf(k)) ?? (!batched && slots.find(s=>s.agent<0))
       if (s) {s.agent=k;s.poseAt=0}
     }
-    for (const s of slots) {
+    for (const ph of phones) if (ph) ph.visible=false
+    for (const [si,s] of slots.entries()) {
       if (s.agent<0) continue
       const a=agents[s.agent]
       if(s.dressed!==s.agent){s.dressed=s.agent;const o=outfits[s.agent];s.dress(o);for(const c of s.cloth)c.mat.color.copy(o[c.key])}
@@ -984,6 +1139,17 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
       if (REAL_PEOPLE && s.root.position.distanceToSquared(cam)<400) levelHead(s.root,a)
       // Hands on rails and poles only where they can be seen.
       if (REAL_PEOPLE && a.mode==='aboard' && !a.sit && a.train>=0 && s.root.position.distanceToSquared(cam)<225) holdRail(s.root,a)
+      // Heads turn and tip over phones, a hand holds the phone: close by only.
+      const near2=s.root.position.distanceToSquared(cam)
+      if (LIVELY && REAL_PEOPLE && near2<225) {
+        const holding=a.phone>.01 && near2<144 && !(a.mode==='aboard' && !a.sit)
+        if (holding) {
+          let ph=phones[si]
+          if (!ph) {ph=phones[si]=makePhone(); scene.add(ph)}
+          holdPhone(s.root,a.heading,a.scale,a.phoneHand,T.MathUtils.smoothstep(a.phone,0,1),ph)
+        }
+        turnHead(s.root,a.heading,a.headYaw*(1-.7*a.phone),.45*(holding?a.phone:0))
+      }
     }
     // Everyone else: instanced pieces from the sampled bone tables, packed so
     // each body draws only the passengers actually shown (hidden ones would
