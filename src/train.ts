@@ -221,8 +221,11 @@ function windowsOf(a:number,b:number) {
 }
 function wallShape(a:number,b:number,n:number,y0:number,y1:number) {
   const f=(z:number)=>n>0?-z:z
-  const s=new T.Shape()
-  rounded(s,Math.min(f(a),f(b)),y0,Math.max(f(a),f(b)),y1,0)
+  // Plain four-corner outline: drawing it with rounded() at radius 0 left
+  // stacks of repeated corner points, and the triangulator then bridged
+  // the window hole wrongly, so a wedge of wall lining covered some windows.
+  const za=Math.min(f(a),f(b)), zb=Math.max(f(a),f(b))
+  const s=new T.Shape([new T.Vector2(za,y0),new T.Vector2(zb,y0),new T.Vector2(zb,y1),new T.Vector2(za,y1)])
   const {z0,z1}=windowsOf(a,b)
   s.holes.push(rounded(new T.Path(),Math.min(f(z0),f(z1)),winBottom,Math.max(f(z0),f(z1)),winTop,winRadius) as T.Path)
   return new T.ShapeGeometry(s,6)
