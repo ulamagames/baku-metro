@@ -42,6 +42,7 @@ import { crowd } from './crowd'
 import { spawnHeroNpc } from './npc'
 import { windAt } from './wind'
 import { KHAMSA } from './baku'
+import { skipHiddenMatrixUpdates } from './matrixUpdate'
 
 const params=new URLSearchParams(location.search)
 // Baku: the 2126 future mode is disabled.
@@ -53,6 +54,7 @@ const ui=stationUI(startInFuture)
 async function boot() {
   const canvas=document.querySelector('canvas')!
   const scene=new T.Scene()
+  skipHiddenMatrixUpdates(scene)
   const camera=new T.PerspectiveCamera(61,innerWidth/innerHeight,.045,420)
   camera.coordinateSystem=T.WebGPUCoordinateSystem
   ;(camera as unknown as {_reversedDepth:boolean})._reversedDepth=true
