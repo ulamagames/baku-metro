@@ -250,6 +250,7 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     const v=deal[(i+Math.floor(i/V)*3)%V], person=people[v]
     const root=cloneSkinned(person.scene)
     root.visible=false
+    root.userData.lazyMatrix=true
     const clothMeshes:{mesh:T.Mesh,key:keyof Outfit}[]=[]
     root.traverse(o=>{if(o instanceof T.Mesh){o.frustumCulled=false;o.castShadow=false
       const key=part((o.material as T.Material).name)
