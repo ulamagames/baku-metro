@@ -94,10 +94,27 @@ export function holdPhone(root:T.Object3D, heading:number, scale:number, hand:nu
     tipAt.copy(handAt).addScaledVector(fwd,.1*scale).addScaledVector(UP,.03*scale)
     aim(s.hand,s.finger,tipAt,w)
   }
+  if (phone && s.finger) {
+    // Turn the palm up towards the face (the arm aim leaves it facing out):
+    // roll the hand half a turn about its own length.
+    s.hand.getWorldPosition(v0); s.finger.getWorldPosition(v1)
+    v1.sub(v0).normalize()
+    qR.setFromAxisAngle(v1,Math.PI*w)
+    s.hand.getWorldQuaternion(qW).premultiply(qR)
+    s.hand.parent!.getWorldQuaternion(qP).invert()
+    s.hand.quaternion.copy(qP.multiply(qW))
+    s.hand.updateMatrixWorld(true)
+  }
   if (phone) {
     s.hand.getWorldPosition(v0)
     if (s.finger) s.finger.getWorldPosition(v1); else v1.copy(v0).addScaledVector(fwd,.08)
-    phone.position.copy(v0).lerp(v1,.65).addScaledVector(UP,.012*scale)
+    // Lying on the palm (between wrist and knuckles), not out past the fingers.
+    phone.position.copy(v0).lerp(v1,.5).addScaledVector(UP,.022*scale)
+    // Fingers close up round the far edge of the phone.
+    if (s.finger) {
+      tipAt.copy(v1).addScaledVector(UP,.06*scale).addScaledVector(inward,.015*scale).addScaledVector(fwd,.015*scale)
+      aim(s.finger,null,tipAt,w)
+    }
     // Screen tilted up towards the eyes.
     b.head!.getWorldPosition(v2)
     phone.up.copy(fwd)
