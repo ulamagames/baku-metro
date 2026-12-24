@@ -9,6 +9,7 @@ import { wind } from './wind'
 import { currentStation, branch28 } from './stations'
 import { driver, STOP_Z, type TrainModel } from './driver'
 import { yieldPage } from './startup'
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Baku Metro 81-765 "Moskva": violet body with a lavender stripe, a black
 // front mask with a wide windscreen and LED lights, plug sliding doors with
@@ -220,8 +221,11 @@ function windowsOf(a:number,b:number) {
 }
 function wallShape(a:number,b:number,n:number,y0:number,y1:number) {
   const f=(z:number)=>n>0?-z:z
-  const s=new T.Shape()
-  rounded(s,Math.min(f(a),f(b)),y0,Math.max(f(a),f(b)),y1,0)
+  // Plain four-corner outline: drawing it with rounded() at radius 0 left
+  // stacks of repeated corner points, and the triangulator then bridged
+  // the window hole wrongly, so a wedge of wall lining covered some windows.
+  const za=Math.min(f(a),f(b)), zb=Math.max(f(a),f(b))
+  const s=new T.Shape([new T.Vector2(za,y0),new T.Vector2(zb,y0),new T.Vector2(zb,y1),new T.Vector2(za,y1)])
   const {z0,z1}=windowsOf(a,b)
   s.holes.push(rounded(new T.Path(),Math.min(f(z0),f(z1)),winBottom,Math.max(f(z0),f(z1)),winTop,winRadius) as T.Path)
   return new T.ShapeGeometry(s,6)
@@ -607,7 +611,10 @@ function capShape(inset=0){
   return sh
 }
 function nose765(n:T.Group,lead:boolean,pal:LiveryPalette,art:ReturnType<typeof screens>,liveDisplays:T.Group,g:T.Group){
-  const shell=new T.ExtrudeGeometry(capShape(),{depth:.32,bevelEnabled:true,bevelThickness:.18,bevelSize:.16,bevelSegments:6,curveSegments:12})
+  // ExtrudeGeometry comes out with one flat normal per triangle, so the
+  // rounded bevel showed every facet as a block. Smooth across the bevel
+  // and keep only the real corners sharp.
+  const shell=toCreasedNormals(new T.ExtrudeGeometry(capShape(),{depth:.32,bevelEnabled:true,bevelThickness:.18,bevelSize:.16,bevelSegments:6,curveSegments:12}),Math.PI/5)
   n.add(new T.Mesh(shell,pal.body))
   // Black glass mask: rounded panel leaning back, framed by a thin silver line.
   const maskSh=new T.Shape(); rounded(maskSh,-1.12,1.02,1.12,2.62,.26)
