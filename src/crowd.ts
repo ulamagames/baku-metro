@@ -947,7 +947,8 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
               if (cx*cx+cz*cz>.01) face=Math.atan2(cx,cz)
             }
             // The train is coming: turn a little towards the tunnel to see it.
-            else if (coming && a.curious) face+=clamp(wrap(tunnel[sk]-face),-.6,.6)
+            // Some turn right round, some only half; the head does the rest.
+            else if (coming && a.curious) {const turn=.25+.07*a.gait; face+=clamp(wrap(tunnel[sk]-face),-turn,turn)}
             if (!inHall || a.mates.length) a.heading+=wrap(face-a.heading)*Math.min(1,dt*2)
             // It is pulling in: anyone right at the edge steps back from it.
             if (coming===2 && Math.abs(a.x)>8.45) {
