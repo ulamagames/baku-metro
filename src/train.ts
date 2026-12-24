@@ -9,6 +9,7 @@ import { wind } from './wind'
 import { currentStation, branch28 } from './stations'
 import { driver, STOP_Z, type TrainModel } from './driver'
 import { yieldPage } from './startup'
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Baku Metro 81-765 "Moskva": violet body with a lavender stripe, a black
 // front mask with a wide windscreen and LED lights, plug sliding doors with
@@ -607,7 +608,10 @@ function capShape(inset=0){
   return sh
 }
 function nose765(n:T.Group,lead:boolean,pal:LiveryPalette,art:ReturnType<typeof screens>,liveDisplays:T.Group,g:T.Group){
-  const shell=new T.ExtrudeGeometry(capShape(),{depth:.32,bevelEnabled:true,bevelThickness:.18,bevelSize:.16,bevelSegments:6,curveSegments:12})
+  // ExtrudeGeometry comes out with one flat normal per triangle, so the
+  // rounded bevel showed every facet as a block. Smooth across the bevel
+  // and keep only the real corners sharp.
+  const shell=toCreasedNormals(new T.ExtrudeGeometry(capShape(),{depth:.32,bevelEnabled:true,bevelThickness:.18,bevelSize:.16,bevelSegments:6,curveSegments:12}),Math.PI/5)
   n.add(new T.Mesh(shell,pal.body))
   // Black glass mask: rounded panel leaning back, framed by a thin silver line.
   const maskSh=new T.Shape(); rounded(maskSh,-1.12,1.02,1.12,2.62,.26)
