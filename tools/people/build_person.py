@@ -48,6 +48,97 @@ meshes = [o for o in bpy.data.objects if o.type == 'MESH']
 stats = {o.name: (len(o.data.vertices), len(o.data.polygons), [m.name for m in o.data.materials]) for o in meshes}
 print("PARTS", json.dumps(stats))
 
+# Clothes hide the body under them with a mask (MPFB delete groups). Some
+# community garments delete far more than they cover (a short-sleeved top that
+# deletes the arm to the elbow), which leaves holes you can see through. Keep
+# the mask only where a garment really covers the skin: cast a ray outwards
+# from each masked vertex and drop it from the mask unless cloth is close by.
+from mathutils.bvhtree import BVHTree
+dg = bpy.context.evaluated_depsgraph_get()
+def cover_tree(objs):
+    trees = []
+    for g in objs:
+        e = g.evaluated_get(dg); m = e.to_mesh()
+        mw = g.matrix_world
+        verts = [mw @ v.co for v in m.vertices]; polys = [tuple(p.vertices) for p in m.polygons]
+        trees.append(BVHTree.FromPolygons(verts, polys)); e.to_mesh_clear()
+    return trees
+for o in meshes:
+    masks = [m for m in o.modifiers if m.type == 'MASK' and m.vertex_group]
+    if not masks: continue
+    garments = [g for g in meshes if g is not o and not g.name.lower().startswith(('eye', 'low-poly')) and 'hair' not in g.name.lower()
+                and 'brow' not in g.name.lower() and 'lash' not in g.name.lower()]
+    trees = cover_tree(garments)
+    mw = o.matrix_world; nm = mw.to_3x3().inverted().transposed()
+    for mod in masks:
+        vg = o.vertex_groups.get(mod.vertex_group)
+        if not vg: continue
+        inv = mod.invert_vertex_group
+        idx = vg.index
+        print("MASKINFO", mod.name, mod.vertex_group, "invert", inv, "mode", mod.mode, "verts", len(o.data.vertices), "ingroup", sum(1 for v in o.data.vertices for g in v.groups if g.group == idx and g.weight > .5))
+        kept = 0; freed = []
+        for v in o.data.vertices:
+            w = next((g.weight for g in v.groups if g.group == idx), 0)
+            masked = (w > .5) == inv  # the vertex would be hidden
+            if not masked: continue
+            co = mw @ v.co; n = (nm @ v.normal).normalized()
+            hit = any(t.ray_cast(co - n * .002, n, .035)[0] is not None for t in trees)
+            if hit: kept += 1
+            else: freed.append(v.index)
+        if freed:
+            # Inverted mask hides the group: leave it. Plain mask shows the group: join it.
+            if inv: vg.remove(freed)
+            else: vg.add(freed, 1.0, 'REPLACE')
+        print("MASK", o.name, mod.name, "hidden", kept, "shown again", len(freed))
+
+# Layers: where an inner garment pokes out through the one over it (trouser
+# waist through a sweater hem), pull those vertices back just under the outer
+# cloth. Outer = higher MakeHuman z_depth; on a tie the upper-body garment is
+# worn over the lower one, unless it is a tucked-in shirt.
+CLO = os.path.expanduser('~/.config/blender/5.2/extensions/.user/user_default/mpfb/data/clothes')
+def zdepth(name):
+    f = os.path.join(CLO, name, name + '.mhclo')
+    try:
+        for line in open(f):
+            if line.startswith('z_depth'): return int(line.split()[1])
+    except Exception: pass
+    return 50
+def world(o):
+    mw = o.matrix_world
+    return [mw @ v.co for v in o.data.vertices]
+clothes = [o for o in meshes if o.name.startswith('Human.') and any(c.endswith(o.name[6:].split('.')[0] + '.mhclo') for c in spec.get('clothes', []))]
+info = {}
+for o in clothes:
+    nm = o.name[6:].split('.')[0]; ws = world(o)
+    info[o] = (zdepth(nm), sum(v.z for v in ws) / len(ws), 'tuck' in nm and 'untuck' not in nm)
+def outer_of(a, b):
+    za, ha, ta = info[a]; zb, hb, tb = info[b]
+    # A tucked-in shirt goes under whatever it is tucked into.
+    if ta != tb: return b if ta else a
+    ua, ub = 'untuck' in a.name, 'untuck' in b.name
+    if ua != ub: return a if ua else b
+    # Top over bottom (shirt hem over the waistband, trousers over shoes);
+    # z_depth only orders garments on the same part of the body.
+    if abs(ha - hb) > .25: return a if ha > hb else b
+    if za != zb: return a if za > zb else b
+    return a if ha > hb else b
+for o in clothes:
+    for g in clothes:
+        if o is g or outer_of(o, g) is not g or 'glasses' in o.name or 'glasses' in g.name: continue
+        gw = world(g); tree = BVHTree.FromPolygons(gw, [tuple(p.vertices) for p in g.data.polygons])
+        mw = o.matrix_world; inv = mw.inverted(); nm = mw.to_3x3().inverted().transposed()
+        moved = 0
+        for v in o.data.vertices:
+            co = mw @ v.co; n = (nm @ v.normal).normalized()
+            # Keep 12 mm under the outer cloth: the two are skinned a little
+            # differently and a walk would otherwise push one through the other.
+            gap = .012
+            start = co + n * .03
+            hit, _, _, t = tree.ray_cast(start, -n, .03 + gap)
+            if hit is None: continue
+            v.co = inv @ (hit - n * gap); moved += 1
+        if moved: print("LAYER", o.name, "under", g.name, "moved", moved)
+
 # Apply everything but the skin (masks hide body under clothes).
 for o in meshes:
     bpy.context.view_layer.objects.active = o

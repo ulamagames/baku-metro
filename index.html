@@ -165,7 +165,7 @@
     /* Read-only current station chip + Station Passport button shown after picking. */
     #topHud{position:fixed;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:7;
       display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 8px;
-      max-width:calc(100vw - 20px);opacity:0;visibility:hidden;pointer-events:none;
+      width:max-content;max-width:calc(100vw - 20px);opacity:0;visibility:hidden;pointer-events:none;
       transition:opacity .3s,visibility 0s .3s}
     .ready.station-locked:not(.driving) #topHud{opacity:1;visibility:visible;pointer-events:auto;transition-delay:0s}
     #stationBadge{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;

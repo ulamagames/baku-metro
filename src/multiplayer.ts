@@ -165,6 +165,7 @@ export async function multiplayer(scene: T.Scene, probes: T.Data3DTexture, camer
     if ((e.target as HTMLElement)?.closest?.('input,textarea')) return
     if (document.body.classList.contains('driving') || !document.body.classList.contains('mp-on')) return
     if (e.code === 'KeyQ') { toggleChat(); return }
+    if (e.code === 'KeyI') { toggleChat(false); return }
     if (e.code === 'Escape') { toggleChat(false); return }
     const n = Number(e.code.replace('Digit', '')) - 1
     if (document.body.classList.contains('mp-chat') && e.code.startsWith('Digit') && n >= 0 && n < EMOTES.length) emote(n)

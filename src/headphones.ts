@@ -31,6 +31,8 @@ export function headphones() {
   const el = new Audio()
   el.preload = 'none'
   el.volume = .8
+  // Mute (M) silences the headphones as well.
+  window.addEventListener('metro-muted', e => { el.muted = !!(e as CustomEvent<boolean>).detail })
   let playing = -1, open = false, closeAt = 0
 
   const hint = document.createElement('div')
@@ -79,6 +81,8 @@ export function headphones() {
     if ((e.target as HTMLElement)?.closest?.('input,textarea')) return
     if (document.body.classList.contains('driving')) return
     if (e.code === 'KeyI') { toggle(); return }
+    // One list at a time: the quick chat takes the digits while it is open.
+    if (e.code === 'KeyQ') { toggle(false); return }
     if (!open) return
     if (e.code === 'Escape') { toggle(false); return }
     if (e.code.startsWith('Digit')) {

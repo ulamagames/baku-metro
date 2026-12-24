@@ -524,6 +524,7 @@ export class Soundscape {
   toggle(){
     this.muted=!this.muted
     this.master?.gain.setTargetAtTime(this.level(),this.ctx!.currentTime,.04)
+    window.dispatchEvent(new CustomEvent('metro-muted',{detail:this.muted}))
     return this.muted
   }
   pause(){void this.ctx?.suspend()}

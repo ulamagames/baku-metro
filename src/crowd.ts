@@ -5,6 +5,7 @@ import { loadPeople, REAL_PEOPLE } from './humans'
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js'
 import { obstacles } from './parts'
 import { lightMaterials } from './materials'
+import { texture, uv, float } from 'three/tsl'
 import { trains, seatLayout, bayPoles, ride as playerRide } from './train'
 import { driver } from './driver'
 import { hall, passageCentres, pylonCentres } from './baku'
@@ -250,6 +251,13 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
       scene.add(root)
       root.traverse(o=>{if((o as T.Mesh).isMesh)((o as T.Mesh).material as T.Material).userData.carried=true})
       lightMaterials(root as T.Group,probes,true)
+      // Cut-outs (hair, brows, lashes) read their alpha from the full-size
+      // texture. The small mip levels blend a hair cell's transparency into
+      // the skin beside it in the atlas, and the alpha test then ate whole
+      // stretches of arms seen from a few metres away.
+      root.traverse(o=>{const m=(o as T.Mesh).material as T.MeshStandardMaterial&{opacityNode?:unknown}
+        if (!(o as T.Mesh).isMesh || !m.map || m.userData.fullAlpha) return
+        m.opacityNode=texture(m.map,uv()).level(float(0)).a; m.userData.fullAlpha=true; m.needsUpdate=true})
       return rig(root,v,person,[],()=>{})
     }
     const body=regions[0].mesh
@@ -361,6 +369,26 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
     }
   }
   const gripPoint=new T.Vector3()
+  // Some takes tip the head back as if staring at the ceiling. Nobody in a
+  // metro does that for long: keep the face within a few degrees of level.
+  const heads=new WeakMap<T.Object3D,T.Object3D|null>()
+  const headUp=new T.Vector3(), headFix=new T.Vector3(), bodyFwd=new T.Vector3()
+  function levelHead(root:T.Object3D, a:Agent) {
+    let head=heads.get(root)
+    if (head===undefined) heads.set(root,head=root.getObjectByName('Head')??null)
+    if (!head) return
+    head.updateWorldMatrix(true,false)
+    headUp.set(0,1,0).applyQuaternion(head.getWorldQuaternion(armW))
+    bodyFwd.set(Math.sin(a.heading),0,Math.cos(a.heading))
+    const t=headUp.dot(bodyFwd), limit=-.09
+    if (t>=limit) return
+    headFix.copy(headUp).addScaledVector(bodyFwd,limit-t).normalize()
+    armQ.setFromUnitVectors(headUp,headFix)
+    armW.premultiply(armQ)
+    head.parent!.getWorldQuaternion(armP).invert()
+    head.quaternion.copy(armP.multiply(armW))
+    head.updateMatrixWorld(true)
+  }
   function rig(root:T.Object3D,v:number,person:typeof people[number],cloth:{mat:T.MeshStandardMaterial,key:keyof Outfit}[],dress:(o:Outfit)=>void) {
     const mixer=new T.AnimationMixer(root)
     const actions={} as Record<Clip,T.AnimationAction>
@@ -615,7 +643,8 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
       }
       if (!st.spawned) {
         st.spawned=true
-        const n=Math.round(legacy?4+busy*36:2+busy*26)
+        // Closed hours (empty station): the trains run empty too.
+        const n=busy<.01?0:Math.round(legacy?4+busy*36:2+busy*26)
         for (let k=0;k<n;k++){const a=agents.find(a=>a.mode==='pool'); if(!a)break; ride(a,i,Math.random()<.75,t)}
       }
       const s=Math.sign(tr.x)
@@ -628,6 +657,17 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
           const door=tr.doors.reduce((u,v)=>Math.abs(v-a.z)<Math.abs(u-a.z)?v:u)
           const out=()=>{a.sit=0;a.y=0;a.mode='walk';a.route=[{x:tr.x,z:door},{x:s*8.4,z:door+rnd(-.4,.4)}];a.goal='exitCar';a.until=t}
           if (a.sit) {a.y=a.rise;standUp(a,t,out)} else {freeSeat(a);out()}
+        }
+      }
+      // Doors closing: anyone still inside the car (too slow getting off, or
+      // just stepped in) rides on with it instead of being left in the tunnel.
+      if (st.opened && tr.open<.6) {
+        for (const a of agents) {
+          if (a.mode==='pool'||a.mode==='aboard'||a.mode==='descend'||a.mode==='ascend') continue
+          if (Math.sign(a.x)!==s || Math.abs(a.x)<9.15) continue
+          if (a.mode==='sit') continue
+          a.after=null; a.standT0=-1; a.sit=0; a.y=0; a.route=[]
+          ride(a,i,false,t)
         }
       }
       if (tr.open>.85 && st.opened) {
@@ -690,7 +730,7 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
         case 'walk': {
           if (a.goal==='board' || a.goal==='boardWait') {
             const tr=trains[a.train]
-            if (tr.open<.6 || tr.moving) {
+            if ((tr.open<.6 || tr.moving) && Math.abs(a.x)<9.15) {
               a.x=a.side*Math.min(8.7,Math.abs(a.x))
               a.mode='idle'; a.route=[]; a.goal='wait'; a.train=-1
               a.until=legacy?t+rnd(4,10):Infinity; break
@@ -900,6 +940,7 @@ export async function crowd(scene:T.Scene, probes:T.Data3DTexture, camera:T.Came
         act.time=LOOP[c]?time%act.getClip().duration:Math.min(time,act.getClip().duration)
       }
       s.mixer.update(0)
+      if (REAL_PEOPLE && s.root.position.distanceToSquared(cam)<400) levelHead(s.root,a)
       // Hands on rails and poles only where they can be seen.
       if (REAL_PEOPLE && a.mode==='aboard' && !a.sit && a.train>=0 && s.root.position.distanceToSquared(cam)<225) holdRail(s.root,a)
     }
